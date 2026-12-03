@@ -534,6 +534,26 @@ What's new를 `listing.md`에서 채우고 다시 열어 860자 일치(기능 15
   탭이 떴다 — 앱이나 제출과 무관하다. 다음에도 뜨면 닫으면 된다(프로필의 동기화를 끄면 다시 생기지 않는다).
 - Playwright `page.screenshot`이 Partner Center 개요에서 30초 타임아웃에 걸릴 때가 있다 — 상태는 화면 글자로 판단했다.
 
+### 24차 제출 (1.27.4.0, 2026-12-03)
+
+내용: 터미널이 에이전트가 작업하는 git 워크트리에 속한다 — Claude나 Codex가 워크트리로 옮겨 가면 사이드바의 "지금 여기"
+표시와 SESSIONS 묶음이 그 워크트리로 가고, 워크트리 행을 누르면 거기서 작업하는 터미널로 간다. `codex --worktree` 탭 인식,
+워크트리로 옮겨간 세션의 재개(그 워크트리에서 시작), 다른 탭이 열고 있는 세션의 중복 재개 방지, Agent Stage의 워크트리
+태그와 좁은 영역의 이름 그리드, 재시작 없는 플러그인 갱신(`-cli plugin sync` / `reload`). Partner Center는 Submission 21.
+개인정보 처리방침은 그대로 — 새로 읽는 것은 이미 적혀 있는 `.claude`·`.codex` 세션 파일과 워크스페이스의 git 파일이고
+(워크트리 폴더 기준으로 한 번 더 볼 뿐이다), 플러그인에 넘기는 워크트리 이름·경로는 이미 넘기던 워크스페이스 경로의
+하위다. 새 권한·네트워크 흐름 없음. GitHub 릴리스 `v0.27.4`와 같은 커밋에서 빌드했고, 릴리스 워크플로가 도는 동안
+제출했다(linux·macos 잡은 제출 시점에 성공, windows 잡은 진행 중이었다). 패키지 151.7 MB(159,116,588바이트)를 CDP로
+**한 번만** 넣고 약 60초 뒤 목록에 `v1.27.4.0, X64`가 있었다. Save 뒤 1.27.4.0만 Validated. What's new를 `listing.md`에서
+채우고 다시 열어 1,136자 일치(기능 15줄 그대로), 첫 Submit 클릭에 In certification.
+
+이번에 확인한 것:
+
+- 9333 Edge는 꺼져 있었고, 다시 띄우니 "Sign in to your account"(계정 선택이 아니라 로그인 화면)가 나와 운영자가 로그인했다.
+- **Start update 직후 개요의 Packages 줄이 "Something went wrong. Please try again."** 이었다 — Packages 페이지를 직접
+  열면 정상이고, 저장 뒤에는 개요에도 패키지가 나온다.
+- 업로드 직후 `input[type=file].files`를 읽으면 비어 있다(페이지가 이미 가져갔다) — 실패가 아니다. 목록의 버전 줄로 판단한다.
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>

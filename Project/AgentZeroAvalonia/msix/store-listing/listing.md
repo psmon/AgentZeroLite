@@ -24,7 +24,17 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.27.3.0 — submission 23)
+## What's new in this version (1.27.4.0 — submission 24)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- A terminal now belongs to the git worktree its agent works in. When Claude Code or Codex moves into a worktree, the sidebar marks that worktree as "here", the sessions of a workspace are grouped per worktree, and clicking a worktree goes to the terminal working there instead of opening a second workspace. The terminal's right-click menu names the worktree.
+- Codex started with --worktree is recognised: its state and its worktree are shown like Claude's.
+- Resuming follows the worktree: when a terminal starts again, the sessions that moved into a worktree are offered too, marked with the branch, and the agent starts in that worktree.
+- One conversation, one terminal: a session that another running terminal already has open is marked "OPEN IN" and cannot be resumed a second time, so two agents no longer write the same conversation.
+- Agent Stage shows a short worktree tag on an agent that works in one, and with "all workspaces" on, small workspace boxes list their terminals by name so they stay readable.
+- Plugin authors can update a plugin without restarting the app (plugin sync / plugin reload from the command line).
+
+## What's new in version 1.27.3.0 (submission 23)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - The assistant's conversation is easier to read: its answers are shown with headings, lists and code blocks, and what a tool was asked and what it returned appear as labelled fields and short lists instead of raw JSON. A failed tool stands out in red with its error open, long results fold away, and what you and the agents say is shown in a larger size.
