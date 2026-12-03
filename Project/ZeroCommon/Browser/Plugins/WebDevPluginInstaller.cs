@@ -99,6 +99,91 @@ public static class WebDevPluginInstaller
         }
     }
 
+    /// <summary>What <see cref="SyncFromFolder"/> did: the versions before and after, and how many files it wrote and removed.</summary>
+    public sealed record SyncResult(bool Ok, string? PluginId, string? Name, string? Error,
+        string? VersionBefore = null, string? VersionAfter = null, int Written = 0, int Removed = 0, int Unchanged = 0);
+
+    /// <summary>
+    /// Bring an installed copy of a plugin up to a source folder — the plugin author's loop: edit the
+    /// files in the repository, sync, reload the page. Unlike the zip and Git installs it updates
+    /// <em>in place</em>: the folder is never deleted, so a page that has the plugin open keeps
+    /// working and only needs a reload (the asset server answers <c>no-store</c>). Before this the
+    /// loop was copy the files by hand and restart the app — and with it every terminal a session
+    /// test needs. A file whose bytes are already the same is left alone; a file the source no
+    /// longer has is removed. Dot-folders and dot-files are not copied.
+    /// </summary>
+    public static SyncResult SyncFromFolder(string sourceFolder)
+    {
+        try
+        {
+            var source = Path.GetFullPath(sourceFolder);
+            if (!Directory.Exists(source)) return new SyncResult(false, null, null, $"folder not found: {sourceFolder}");
+            var manifestPath = Path.Combine(source, "manifest.json");
+            if (!File.Exists(manifestPath)) return new SyncResult(false, null, null, "manifest.json not found in the folder");
+            var manifest = PluginManifest.Parse(File.ReadAllText(manifestPath));
+            if (!File.Exists(Path.Combine(source, manifest.Entry.Replace('/', Path.DirectorySeparatorChar))))
+                return new SyncResult(false, manifest.Id, manifest.Name, $"entry file '{manifest.Entry}' not found in the folder");
+
+            var pluginsRoot = WebDevSampleCatalog.PluginsRoot;
+            var target = Path.GetFullPath(Path.Combine(pluginsRoot, manifest.Id));
+            if (!target.StartsWith(Path.GetFullPath(pluginsRoot + Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                return new SyncResult(false, manifest.Id, manifest.Name, "unsafe plugin id");
+            if (target.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(target, source, StringComparison.OrdinalIgnoreCase))
+                return new SyncResult(false, manifest.Id, manifest.Name, "the folder is the installed copy itself");
+
+            string? before = null;
+            try
+            {
+                var installed = Path.Combine(target, "manifest.json");
+                if (File.Exists(installed)) before = PluginManifest.Parse(File.ReadAllText(installed)).Version;
+            }
+            catch { /* a broken installed manifest is what the sync is about to replace */ }
+
+            static bool Hidden(string relative) =>
+                relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(p => p.StartsWith('.'));
+
+            var files = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
+                .Select(f => Path.GetRelativePath(source, f)).Where(r => !Hidden(r)).ToList();
+            if (files.Count > MaxFiles) return new SyncResult(false, manifest.Id, manifest.Name, $"more than {MaxFiles} files");
+
+            int written = 0, unchanged = 0, removed = 0;
+            Directory.CreateDirectory(target);
+            foreach (var relative in files)
+            {
+                var from = Path.Combine(source, relative);
+                var to = Path.Combine(target, relative);
+                if (new FileInfo(from).Length > MaxFileBytes)
+                    return new SyncResult(false, manifest.Id, manifest.Name, $"file too large: {relative}");
+                if (File.Exists(to) && new FileInfo(to).Length == new FileInfo(from).Length
+                    && File.ReadAllBytes(to).AsSpan().SequenceEqual(File.ReadAllBytes(from)))
+                {
+                    unchanged++;
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(from, to, overwrite: true);
+                written++;
+            }
+            var keep = files.ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (var stale in Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories).ToList())
+            {
+                var relative = Path.GetRelativePath(target, stale);
+                if (keep.Contains(relative) || Hidden(relative)) continue;
+                File.Delete(stale);
+                removed++;
+            }
+
+            AppLogger.Log($"[WebDev] plugin synced | id={manifest.Id} {before ?? "(new)"} -> {manifest.Version} | written={written} removed={removed} unchanged={unchanged} | from={source}");
+            return new SyncResult(true, manifest.Id, manifest.Name, null, before, manifest.Version, written, removed, unchanged);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log($"[WebDev] plugin sync failed: {ex.GetType().Name}: {ex.Message}");
+            return new SyncResult(false, null, null, ex.Message);
+        }
+    }
+
     public static InstallResult InstallFromZip(
         string zipPath,
         bool allowOverwrite = true,

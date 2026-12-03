@@ -65,10 +65,12 @@ public partial class TerminalsView : UserControl
             _vm.TerminalAppearanceChanged -= OnAppearanceChanged;
             _vm.HotkeysChanged -= OnHotkeysChanged;
             _vm.FloatRequested -= OnFloatRequested;
+            _vm.TabTreeChanged -= OnTabTreeChanged;
         }
         _vm = vm;
         if (_vm is null) return;
         _vm.FloatRequested += OnFloatRequested;
+        _vm.TabTreeChanged += OnTabTreeChanged;
         _vm.ActiveTerminalChanged += OnActiveTerminalChanged;
         _vm.TabClosed += OnTabClosed;
         _vm.WorkspaceRemoved += OnWorkspaceRemoved;
@@ -157,7 +159,8 @@ public partial class TerminalsView : UserControl
         var tab = ws?.ActiveTab;
         _vm.StatusText = tab is null || ws is null
             ? "Ready"
-            : $"{ws.DisplayName}/{tab.Title}" + (tab.HealthText.Length > 0 ? $" · {tab.HealthText}" : "")
+            : $"{ws.DisplayName}/{tab.Title}" + (tab.TreeLabel.Length > 0 ? $" · ⎇ {tab.TreeLabel}" : "")
+              + (tab.HealthText.Length > 0 ? $" · {tab.HealthText}" : "")
               + (ws.Layout.PaneCount > 1 ? $" · {ws.Layout.PaneCount} panes" : "");
     }
 
@@ -165,6 +168,7 @@ public partial class TerminalsView : UserControl
     {
         LayoutRoot.Children.Clear();
         _slots.Clear();
+        _tabTitles.Clear();
         _builtFor = ws;
         if (ws is null || ws.Tabs.Count == 0) return;
         LayoutRoot.Children.Add(BuildNode(ws, ws.Layout.Root));
@@ -291,9 +295,9 @@ public partial class TerminalsView : UserControl
         var chip = new Border { Classes = { "tab" } };
         chip.Classes.Set("selected", ReferenceEquals(pane.ActiveTab, tab));
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        var title = new Button { Classes = { "tabtitle" }, Content = tab.IsFloating ? "⧉ " + tab.Title : tab.Title };
-        if (tab.HealthText.Length > 0) ToolTip.SetTip(title, tab.HealthText);
-        else if (tab.IsFloating) ToolTip.SetTip(title, "In its own window — click to bring it forward");
+        var title = new Button { Classes = { "tabtitle" } };
+        _tabTitles[tab] = title;
+        ApplyTabCaption(title, tab);
         title.Click += (_, _) => _vm?.SelectTab(tab);
         title.ContextFlyout = BuildTabMenu(ws, tab);
         var close = new Button { Classes = { "tabclose" }, Content = "✕" };
@@ -302,6 +306,31 @@ public partial class TerminalsView : UserControl
         row.Children.Add(close);
         chip.Child = row;
         return chip;
+    }
+
+    /// <summary>The title buttons of the tab strips now on screen, so a tab's caption can change without rebuilding the panes.</summary>
+    private readonly Dictionary<TerminalTabViewModel, Button> _tabTitles = new();
+
+    /// <summary>
+    /// A tab's caption: its title, and a bare ⎇ when its agent moved to another worktree. The
+    /// worktree's name is not here — a branch name made the strip too long — but in the tab's
+    /// menu, its tooltip, the status line and the sidebar.
+    /// </summary>
+    private static void ApplyTabCaption(Button title, TerminalTabViewModel tab)
+    {
+        title.Content = (tab.IsFloating ? "⧉ " : "") + tab.Title + (tab.TreeLabel.Length > 0 ? " ⎇" : "");
+        ToolTip.SetTip(title,
+            tab.HealthText.Length > 0 ? tab.HealthText
+            : tab.Tree is { } away ? $"Working in worktree '{away.Label}'\n{away.Path}"
+            : tab.IsFloating ? "In its own window — click to bring it forward"
+            : null);
+    }
+
+    /// <summary>A tab's agent moved to another working tree (or came back): redraw its caption and the status line.</summary>
+    private void OnTabTreeChanged(TerminalTabViewModel tab)
+    {
+        if (_tabTitles.TryGetValue(tab, out var title)) ApplyTabCaption(title, tab);
+        if (ReferenceEquals(_vm?.ActiveWorkspace?.ActiveTab, tab)) RefreshStatusText();
     }
 
     private MenuFlyout BuildTabMenu(WorkspaceViewModel ws, TerminalTabViewModel tab)
@@ -326,6 +355,18 @@ public partial class TerminalsView : UserControl
         restart.Click += (_, _) => Restart(ws, tab);
         var close = new MenuItem { Header = "Close" };
         close.Click += (_, _) => _vm?.CloseTab(ws, tab);
+        // Where this tab works. Read when the menu opens: the menu is built with the strip, and
+        // the agent may move to a worktree long after.
+        var tree = new MenuItem { IsEnabled = false };
+        var treeRule = new Separator();
+        menu.Opening += (_, _) =>
+        {
+            var name = _vm?.TreeNameOf(ws, tab);
+            tree.Header = name is null ? null : (tab.Tree is null ? $"⎇ {name}" : $"⎇ {name}  (worktree)");
+            tree.IsVisible = treeRule.IsVisible = name is not null;
+        };
+        menu.Items.Add(tree);
+        menu.Items.Add(treeRule);
         menu.Items.Add(rename);
         menu.Items.Add(new Separator());
         menu.Items.Add(splitRight);
@@ -552,7 +593,9 @@ public partial class TerminalsView : UserControl
                 {
                     if (StillOurs() && await DialogOwnerAsync() is { } owner)
                     {
-                        var dialog = new ResumeSessionDialog(target.DisplayName, $"{ws.DisplayName}/{tab.Title} · {ws.DirectoryPath}", sessions, tool.Name, tabLast);
+                        var dialog = new ResumeSessionDialog(target.DisplayName, $"{ws.DisplayName}/{tab.Title} · {ws.DirectoryPath}", sessions, tool.Name, tabLast,
+                            // Asked now, with the question on screen: the tabs queued before this one have chosen.
+                            _vm?.SessionsOpenElsewhere(tab));
                         choice = await dialog.ShowDialog<ResumeChoice?>(owner) ?? dialog.Result;
                     }
                 }
@@ -572,16 +615,22 @@ public partial class TerminalsView : UserControl
                 }
                 if (choice?.SessionId is { } id)
                 {
+                    // A session recorded for a worktree is reopened there: the agent looks its
+                    // conversation up by the folder it starts in, and from the workspace folder
+                    // there is none to find. The folder was just listed by the scan, so it exists.
+                    var folder = sessions.FirstOrDefault(s => s.Id == id)?.Folder ?? ws.DirectoryPath;
                     var resumed = target.WithResume(def, id) is { } d
-                        ? TerminalLaunchPlanner.Plan(d, ws.DirectoryPath, AppContext.BaseDirectory, out _)
+                        ? TerminalLaunchPlanner.Plan(d, folder, AppContext.BaseDirectory, out _)
                         : null;
                     if (resumed is not null)
                     {
                         launch = resumed;
+                        tab.SetOpenSession(id, confirmed: false);
                         AppLogger.Log($"[Terminals] {ws.DisplayName}/{tab.Title} resumes {target.DisplayName} session {id}"
-                                      + (tabLast?.Id == id ? " (this tab's last)" : ""));
+                                      + (tabLast?.Id == id ? " (this tab's last)" : "")
+                                      + (folder != ws.DirectoryPath ? $" in worktree {folder}" : ""));
                         // Known now, before the agent's live status names it: a tab closed right away keeps it.
-                        _vm?.RememberTabSession(ws, tab, new AgentSessionRef(tool.Command, target.ConfigDir ?? "", id, ws.DirectoryPath));
+                        _vm?.RememberTabSession(ws, tab, new AgentSessionRef(tool.Command, target.ConfigDir ?? "", id, folder));
                     }
                     else AppLogger.Log($"[Terminals] {ws.DisplayName}/{tab.Title}: could not put a resume of {id} into '{def.Arguments}' — starting new");
                 }
@@ -604,10 +653,13 @@ public partial class TerminalsView : UserControl
         AgentResumeTarget target, TerminalTabViewModel tab, string cwd, IReadOnlyDictionary<string, string>? env)
     {
         const int page = 30;
-        var sessions = target.ListSessions(cwd, env, page);
+        // The workspace's worktrees too: a session whose agent moved into one is recorded there.
+        var trees = Agent.Common.Platform.PathAvailability.DirectoryExistsFast(cwd)
+            ? Agent.Common.Workspace.GitWorktreeScanner.Scan(cwd) : null;
+        var sessions = target.ListSessionsWithWorktrees(cwd, trees, env, page);
         var last = TabSessionMemory.Pick(tab.AgentSessions, target.Tool, sessions);
         if (last is null && sessions.Count >= page && TabSessionMemory.Has(tab.AgentSessions, target.Tool)
-            && TabSessionMemory.Pick(tab.AgentSessions, target.Tool, target.ListSessions(cwd, env, 300)) is { } older)
+            && TabSessionMemory.Pick(tab.AgentSessions, target.Tool, target.ListSessionsWithWorktrees(cwd, trees, env, 300)) is { } older)
             return (sessions.Append(older).ToList(), older);
         return (sessions, last);
     }
@@ -691,6 +743,7 @@ public partial class TerminalsView : UserControl
         try { tab.Session?.Dispose(); } catch { }
         tab.Session = null;
         tab.IsTerminalStarted = false;
+        tab.SetOpenSession(null, confirmed: false);
     }
 
     private void OnTabClosed(WorkspaceViewModel ws, TerminalTabViewModel tab) => Teardown(ws, tab);

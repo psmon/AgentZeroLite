@@ -449,6 +449,50 @@ What differs from the WPF host, and why:
 - **Split panes**: `WorkspaceLayout<T>` + one Canvas that positions every renderer over its pane slot — no native re-parenting. The stored `CliGroup.LayoutJson` is byte-identical to what WPF writes.
 - **CLI**: same request/response JSON as WPF over the pipe `AgentZeroLite.cli` (not WM_COPYDATA), so `-cli help agentzero` applies; extra verbs `bot-ask`, `layout`, `mcp`, `plugin`, `worktree` (the sidebar's git worktrees: `list|open|close`) and `code` (the code view — the bottom panel is tabbed,
   🤖 BOT | 📄 CODE, sharing one dock; file rules in ZeroCommon `Workspace/WorkspaceFiles`).
+- **A terminal belongs to the worktree its agent works in** (`ZeroCommon/Workspace/WorktreeAffiliation`,
+  `MainWindowViewModel.TreeAffiliation.cs`). Measured: Claude told to work in a worktree switches its session to
+  `.claude/worktrees/<name>` and its status file's `cwd` follows within seconds, while the tab — and the shell
+  below it — stay in the main tree; the sidebar listed the new worktree but still marked the workspace as "here",
+  and a click on the worktree opened a second, empty workspace on the folder the agent was already in. The tab does
+  **not** move (its pane, CLI index and stored row stay); its *tree* is the deepest worktree containing the agent's
+  reported cwd, re-read on the 1.5 s detection pass, and the marks go by it: `IsCurrentTree` / worktree row
+  `IsCurrent`, a bare `⎇` on the tab caption with the name in the tab's right-click menu (the name on the caption made the strip too long), a worktree row click goes to a terminal working there (opening it
+  as a workspace is the fallback and a menu item; `-cli worktree open` still opens the workspace), and the SESSIONS
+  chips are grouped per tree (`SessionGroups`). A tab keeps its tree for 4 passes without a reported cwd (a status
+  file read mid-write). Live only — nothing is stored, and only agents whose live status names a cwd take part.
+  **Claude and Codex make worktrees differently** (measured, Claude 2.1.334 / Codex 0.172): Claude switches
+  *mid-session*, to `<repo>/.claude/worktrees/<name>` on a branch `worktree-<name>`, and its status file's cwd
+  changes; Codex takes `--worktree` *at launch*, makes `$CODEX_HOME/worktrees/<id>/<repo>` (outside the
+  repository, detached HEAD) before the thread exists, and the thread's `session_meta.cwd` is that folder from
+  its first record. So `CodexLiveStatusSource` matched no thread for such a tab (it required the workspace
+  folder) — no state, no tree. It now also admits a thread whose cwd is a Codex-pool tree of the workspace's
+  repository (`IsTabsFolder`; not any tree — a codex started by hand in another checkout is not the tab's) and
+  reports the newest `turn_context` cwd. **Resume follows the worktree too**: a session
+  that moved into a worktree is recorded for that folder (measured: Claude's transcript is under the worktree's
+  `projects/<slug>` and the starting folder's has none; `claude --resume <id>` finds it only from there), so
+  a restarted tab was offered nothing and began a new session in main. A workspace on the **main** tree now
+  lists its linked worktrees' sessions as well (`AgentResumeTarget.ListSessionsWithWorktrees` →
+  `AgentSessionCatalog.ListAcross`, one pass over Codex's rollouts); those carry `AgentSessionInfo.Folder` /
+  `Tree`, the dialog marks them `⎇ <branch>`, and choosing one starts the agent **in that folder** — the tab
+  stays in its workspace and the affiliation marks follow from the reported cwd. A workspace that is itself a
+  linked worktree lists only its own. A removed worktree's sessions are not offered (its folder is gone).
+  **One conversation, one tab**: measured, three tabs restored in a row each took the pre-selected newest
+  session of one worktree, and three agents then wrote one transcript. A tab's open conversation is known from
+  the moment a resume is chosen (`TerminalTabViewModel.OpenSessionId`, confirmed and later cleared by the live
+  status), and the dialog shows a session another running tab has open as `OPEN IN <ws/tab>`, dimmed, never
+  pre-selected and not resumable (`MainWindowViewModel.SessionsOpenElsewhere`). Only tabs of this window are
+  known — a `claude --resume` typed by hand is not. **Agent Stage** gets the tree as
+  `sessions.list` → `worktree { name, tag, path }`; `Workspace/WorktreeTag` is the name in at most three
+  characters (first letters of the first three hyphenated words, else the first three letters, Claude's
+  `worktree-` prefix dropped: `worktree-analysis-doc` → `AD`), drawn on the avatar's lower-right corner. With
+  *all workspaces* on, a zone too small for avatars lists its tabs as a grid of names (state dot + title; the
+  rest in the tooltip) — measured down to ~92×90 px zones.
+- **Plugin development without a restart**: `-cli plugin sync <folder>` makes the installed copy match a source
+  folder in place (`WebDevPluginInstaller.SyncFromFolder`: changed files written, dropped ones removed, the
+  folder never deleted) and reloads the open page; `-cli plugin reload <id>` reloads only. Plugin files are
+  served `no-store`, so a reload is enough. Before this a plugin change meant copying files by hand and
+  restarting the app — and every terminal a session-driven plugin needs on screen with it. A host change (a
+  new bridge op or `sessions.list` field) still needs a rebuild.
 - **ACTIVE SESSIONS** (sidebar): every started terminal across workspaces with its detected agent state —
   `ZeroCommon/Agents/AgentActivityTracker` (moved down from WPF's `AgentStateMonitor`, which wraps it), run on a
   1.5 s UI-thread timer in `MainWindowViewModel.ActiveSessions.cs`. Its record is `TerminalAgentState`, not

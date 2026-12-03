@@ -44,9 +44,14 @@
             <ListBox x:Name="SessionList" Background="Transparent">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="v:ResumeSessionItem">
-                        <Grid ColumnDefinitions="*,Auto" Margin="2,3">
+                        <Grid ColumnDefinitions="*,Auto" Margin="2,3" Opacity="{Binding RowOpacity}">
                             <StackPanel Spacing="1">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Border IsVisible="{Binding IsOpen}" BorderBrush="{DynamicResource TextDim}" BorderThickness="1" CornerRadius="2"
+                                            Padding="4,0" VerticalAlignment="Center"
+                                            ToolTip.Tip="Another running tab has this conversation open — two agents on one session overwrite each other">
+                                        <TextBlock Text="{Binding OpenText}" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}" />
+                                    </Border>
                                     <Border IsVisible="{Binding IsTabLast}" Background="{DynamicResource CyberTealBrush}" CornerRadius="2"
                                             Padding="4,0" VerticalAlignment="Center">
                                         <TextBlock Text="THIS TAB" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource CyberBgDeep}" />

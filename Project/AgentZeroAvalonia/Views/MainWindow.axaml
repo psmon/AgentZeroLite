@@ -231,7 +231,9 @@
                                 <!-- A workspace that is a worktree of a repository another row hosts is
                                      drawn under that row (below), not here. -->
                                 <StackPanel IsVisible="{Binding !IsNested}">
-                                    <Border Classes="ws wsrow" Classes.selected="{Binding IsActive}" Classes.holds="{Binding HoldsActiveWorktree}">
+                                    <!-- "selected" is where the focused terminal works, not which workspace is shown:
+                                         a tab whose agent moved to a worktree marks that worktree's sub-row. -->
+                                    <Border Classes="ws wsrow" Classes.selected="{Binding IsCurrentTree}" Classes.holds="{Binding HoldsActiveWorktree}">
                                         <Border.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
@@ -259,9 +261,11 @@
                                     <ItemsControl ItemsSource="{Binding Worktrees}" IsVisible="{Binding HasWorktrees}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:WorktreeEntryViewModel">
-                                                <Border Classes="ws wsrow" Classes.selected="{Binding Workspace.IsActive, FallbackValue=False}" Margin="20,1,6,1">
+                                                <Border Classes="ws wsrow" Classes.selected="{Binding IsCurrent}" Margin="20,1,6,1">
                                                     <Border.ContextMenu>
                                                         <ContextMenu>
+                                                            <MenuItem Header="Open as its own workspace" Command="{Binding OpenAsWorkspaceCommand}"
+                                                                      IsVisible="{Binding CanOpenAsWorkspace}" />
                                                             <MenuItem Header="Open worktree folder" Command="{Binding OpenFolderCommand}" />
                                                             <Separator />
                                                             <MenuItem Header="{Binding CopyAbsoluteHeader}" Command="{Binding CopyAbsolutePathCommand}" />
@@ -276,6 +280,9 @@
                                                             <!-- A DockPanel, not a horizontal StackPanel: only a bounded width lets a long branch name end in "…". -->
                                                             <DockPanel Opacity="{Binding LabelOpacity}">
                                                                 <TextBlock DockPanel.Dock="Left" Text="⎇" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource CyberTealBrush}" VerticalAlignment="Center" />
+                                                                <!-- How many terminals work in this tree, wherever their tab lives. -->
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding TerminalBadge, StringFormat='▣ {0}'}" IsVisible="{Binding HasTerminals}"
+                                                                           FontSize="9" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource CyberTealBrush}" />
                                                                 <TextBlock Classes="wsname" Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                             </DockPanel>
                                                         </Button>
@@ -315,7 +322,7 @@
                                                     <TextBlock Classes="title" Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
                                                                VerticalAlignment="Center" />
                                                 </DockPanel>
-                                                <TextBlock Text="{Binding Workspace}" FontSize="9" Opacity="0.7" Margin="14,0,0,0"
+                                                <TextBlock Text="{Binding Where}" FontSize="9" Opacity="0.7" Margin="14,0,0,0"
                                                            Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Button>
@@ -328,27 +335,47 @@
                          chips three to a row — a workspace with six tabs takes two lines, not six. The
                          focused one carries the accent; the full title and health are in the tooltip. -->
                     <Border Height="1" Background="{DynamicResource BorderColor}" Margin="10,8" />
-                    <TextBlock Text="{Binding ActiveWorkspace.DisplayName, StringFormat='SESSIONS · {0}', FallbackValue=SESSIONS}" FontSize="10" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                    <!-- The unit is the working tree: the repository's main tree, then each worktree that
+                         has a terminal — a tab is filed under the tree its agent works in. One group
+                         (no worktree in play) shows no label and looks as it always did. -->
+                    <TextBlock Text="{Binding SessionsHeader}" FontSize="10" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextDim}" Margin="12,4" />
-                    <ItemsControl ItemsSource="{Binding ActiveWorkspace.Tabs}" Margin="8,0,8,0">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="3" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                    <ItemsControl ItemsSource="{Binding SessionGroups}" Margin="8,0,8,0">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:TerminalTabViewModel">
-                                <Border Classes="ws chip" Classes.selected="{Binding IsActive}">
-                                    <Button Classes="side chip" Command="{Binding ActivateCommand}">
-                                        <ToolTip.Tip>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding HealthText}" FontSize="11" />
-                                            </StackPanel>
-                                        </ToolTip.Tip>
-                                        <TextBlock Classes="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
-                                    </Button>
-                                </Border>
+                            <DataTemplate x:DataType="vm:SessionGroupViewModel">
+                                <StackPanel>
+                                    <DockPanel IsVisible="{Binding ShowLabel}" Margin="4,4,4,1">
+                                        <TextBlock DockPanel.Dock="Left" Text="⎇" FontSize="10" Margin="0,0,4,0"
+                                                   Foreground="{DynamicResource CyberTealBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Label}" FontSize="10" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextDim}"
+                                                   FontWeight="{Binding IsCurrent, Converter={x:Static vm:AttentionWeight.Instance}}" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Tabs}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="3" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TerminalTabViewModel">
+                                                <Border Classes="ws chip" Classes.selected="{Binding IsFocused}">
+                                                    <Button Classes="side chip" Command="{Binding ActivateCommand}">
+                                                        <ToolTip.Tip>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding TreeLabel, StringFormat='⎇ working in {0}'}" FontSize="11"
+                                                                           IsVisible="{Binding TreeLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                                <TextBlock Text="{Binding HealthText}" FontSize="11" />
+                                                            </StackPanel>
+                                                        </ToolTip.Tip>
+                                                        <TextBlock Classes="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                                    </Button>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

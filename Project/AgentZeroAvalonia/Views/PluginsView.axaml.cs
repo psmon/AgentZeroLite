@@ -254,6 +254,14 @@ public partial class PluginsView : UserControl
 
     internal IEnumerable<string> OpenIds => _slots.Keys;
 
+    /// <summary>Reload an open plugin's page where it is (docked or in its own window); false when it is not open.</summary>
+    internal bool Reload(string id)
+    {
+        if (!_slots.TryGetValue(id, out var slot)) return false;
+        try { slot.View.Refresh(); return true; }
+        catch (Exception ex) { AppLogger.Log($"[Plugins] reload of '{id}' failed: {ex.Message}"); return false; }
+    }
+
     /// <summary>Drop a plugin's view (before uninstall / after reinstall) so its files are let go.</summary>
     private void Release(string sampleId)
     {

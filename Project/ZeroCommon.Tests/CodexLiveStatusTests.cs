@@ -93,6 +93,41 @@ public sealed class CodexLiveStatusTests : IDisposable
     }
 
     [Fact]
+    public void A_worktree_session_is_the_tabs_thread_and_names_the_managed_tree()
+    {
+        // codex --worktree (measured 0.172): the thread's cwd is $CODEX_HOME/worktrees/<id>/<repo>, never the tab's folder.
+        var pool = Path.Combine(_home, ".codex", "worktrees", "63a1", "repo");
+        var byHand = Path.Combine(_home, "repo-fix");
+        var set = new Agent.Common.Workspace.GitWorktreeSet(_work, new[]
+        {
+            new Agent.Common.Workspace.GitWorktreeInfo(_work, "main", null, true),
+            new Agent.Common.Workspace.GitWorktreeInfo(pool, null, "b4258fb", false),
+            new Agent.Common.Workspace.GitWorktreeInfo(byHand, "fix", null, false),
+        });
+        CodexLiveStatusSource Src() => new(_home, Tree, nowMs: () => 0, selfPid: 1,
+            startTimeOf: pid => pid == 120 ? _t0 : null, treesOf: f => f == _work ? set : null) { RefreshMs = 0 };
+
+        var path = Rollout("in-pool", _t0.AddSeconds(1), pool, events: new[] { "task_started" });
+        var status = Src().StatusOf("tab", 100, _work, false)!;
+        Assert.Equal(AgentActivity.Working, status.Activity);
+        Assert.Equal(pool, status.Session!.Cwd);
+
+        // A later turn names its own cwd; the newest one is where the thread works.
+        var moved = Path.Combine(pool, "sub");
+        File.AppendAllLines(path, new[]
+        {
+            "{\"type\":\"turn_context\",\"payload\":{\"turn_id\":\"t2\",\"cwd\":" + System.Text.Json.JsonSerializer.Serialize(moved) + ",\"approval_policy\":\"on-request\"}}",
+        });
+        Assert.Equal(moved, Src().StatusOf("tab", 100, _work, false)!.Session!.Cwd);
+
+        // A pool tree of another repository, and a tree made by hand, are not this tab's.
+        File.Delete(path);
+        Rollout("other-repo", _t0.AddSeconds(1), Path.Combine(_home, ".codex", "worktrees", "9f00", "elsewhere"), events: new[] { "task_started" });
+        Rollout("by-hand", _t0.AddSeconds(1), byHand, events: new[] { "task_started" });
+        Assert.Null(Src().StatusOf("tab", 100, _work, false));
+    }
+
+    [Fact]
     public void A_thread_before_any_turn_reads_idle_and_a_tab_without_codex_says_nothing()
     {
         Rollout("fresh", _t0.AddSeconds(1), _work);
