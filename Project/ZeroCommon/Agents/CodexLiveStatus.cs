@@ -34,6 +34,7 @@ public sealed class CodexLiveStatusSource : IAgentLiveStatusSource
     private readonly Func<long> _now;
     private readonly int _selfPid;
     private readonly Func<int, DateTime?> _startOf;
+    private readonly Func<string, GitWorktreeSet?> _treesOf;
 
     private ProcessTable? _table;
     private long _tableAt = long.MinValue;
@@ -48,9 +49,11 @@ public sealed class CodexLiveStatusSource : IAgentLiveStatusSource
 
     /// <param name="codexHome"><c>$CODEX_HOME</c>, else <c>~/.codex</c>.</param>
     /// <param name="startTimeOf">A process's start time in UTC (tests pass their own).</param>
+    /// <param name="treesOf">A folder's repository as worktrees (tests pass their own); the scanner by default.</param>
     public CodexLiveStatusSource(string? codexHome = null, Func<ProcessTable>? snapshot = null, Func<long>? nowMs = null,
-        int? selfPid = null, Func<int, DateTime?>? startTimeOf = null)
+        int? selfPid = null, Func<int, DateTime?>? startTimeOf = null, Func<string, GitWorktreeSet?>? treesOf = null)
     {
+        _treesOf = treesOf ?? ScanTrees;
         codexHome ??= Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } h
             ? h.Trim().Trim('"')
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
@@ -83,20 +86,57 @@ public sealed class CodexLiveStatusSource : IAgentLiveStatusSource
             .ToList();
 
         var mine = Index(started)
-            .Where(r => GitWorktreeScanner.SameFolder(r.Cwd, workingDirectory))
+            .Where(r => IsTabsFolder(r.Cwd, workingDirectory))
             .Where(r => r.Created >= started - StartSlack)
             .Where(r => OwnerOf(r.Created, tuiStarts) == tui)
             .OrderByDescending(r => r.LastWrite)
             .FirstOrDefault();
         if (mine is null) return null;
 
-        // The thread is named so its sub-agents can be found (CodexSubagentReader) and the tab is known as Codex.
-        var session = new AgentSessionRef("codex", _home, mine.Id, mine.Cwd);
         if (!_turns.TryGetValue(mine.Path, out var turn)) _turns[mine.Path] = turn = new TurnTail(mine.Path);
-        return turn.CatchUp() is { } activity
-            ? new AgentLiveStatus(activity.State, "codex-rollout:" + activity.Event, session)
+        var activity = turn.CatchUp();
+        // The thread is named so its sub-agents can be found (CodexSubagentReader) and the tab is known as Codex.
+        // Its folder is the newest turn's (every turn records its cwd), else the one it was created in — with
+        // --worktree that is the managed worktree, which is how the sidebar knows which tree the tab works in.
+        var session = new AgentSessionRef("codex", _home, mine.Id, turn.Cwd ?? mine.Cwd);
+        return activity is { } a
+            ? new AgentLiveStatus(a.State, "codex-rollout:" + a.Event, session)
             : new AgentLiveStatus(AgentActivity.Idle, "codex-rollout:no turn yet", session);
     }
+
+    /// <summary>
+    /// A thread's folder is the tab's: the workspace folder, or — <c>codex --worktree</c> — a
+    /// Codex-managed worktree of the workspace's repository. Measured on 0.172: the flag makes
+    /// <c>$CODEX_HOME/worktrees/&lt;id&gt;/&lt;repo&gt;</c> (detached HEAD) before the thread exists and
+    /// the thread's session_meta names that folder, never the one the tab was opened in — so the
+    /// workspace-folder match alone left such a tab with no thread, no state and no tree. Only
+    /// Codex's own pool is admitted, not every tree of the repository: a codex started by hand in
+    /// another checkout is not this tab's.
+    /// </summary>
+    private bool IsTabsFolder(string cwd, string workingDirectory)
+    {
+        if (GitWorktreeScanner.SameFolder(cwd, workingDirectory)) return true;
+        if (WorktreeOrigins.Of(cwd) != WorktreeOrigin.Codex) return false;
+        return TreesOf(workingDirectory) is { } set
+               && set.Worktrees.Any(t => t.Origin == WorktreeOrigin.Codex
+                                         && (GitWorktreeScanner.SameFolder(t.Path, cwd) || GitWorktreeScanner.SameFolder(t.Real, cwd)));
+    }
+
+    /// <summary>The workspace's repository as worktrees, cached: asked on every pass, but only for a thread in Codex's pool.</summary>
+    private GitWorktreeSet? TreesOf(string workingDirectory)
+    {
+        if (_trees.TryGetValue(workingDirectory, out var cached) && _now() - cached.At < TreesTtlMs) return cached.Set;
+        var set = _treesOf(workingDirectory);
+        _trees[workingDirectory] = (_now(), set);
+        return set;
+    }
+
+    private const long TreesTtlMs = 5_000;
+    private readonly Dictionary<string, (long At, GitWorktreeSet? Set)> _trees = new(StringComparer.OrdinalIgnoreCase);
+
+    // A workspace on a disconnected share must not stall the pass (PathAvailability has the time budget).
+    private static GitWorktreeSet? ScanTrees(string folder) =>
+        PathAvailability.DirectoryExistsFast(folder) ? GitWorktreeScanner.Scan(folder) : null;
 
     public void Forget(string key) { }
 
@@ -123,12 +163,15 @@ public sealed class CodexLiveStatusSource : IAgentLiveStatusSource
         private readonly StringBuilder _partial = new();
         private (AgentActivity State, string Event)? _last;
 
+        /// <summary>The cwd of the newest turn (<c>turn_context</c>), or null before the first one.</summary>
+        public string? Cwd { get; private set; }
+
         public (AgentActivity State, string Event)? CatchUp()
         {
             try
             {
                 using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                if (fs.Length < _offset) { _offset = 0; _partial.Clear(); _last = null; }   // rewritten: start over
+                if (fs.Length < _offset) { _offset = 0; _partial.Clear(); _last = null; Cwd = null; }   // rewritten: start over
                 if (fs.Length == _offset) return _last;
                 fs.Seek(_offset, SeekOrigin.Begin);
                 var buf = new byte[fs.Length - _offset];
@@ -144,6 +187,7 @@ public sealed class CodexLiveStatusSource : IAgentLiveStatusSource
             _partial.Clear().Append(text, lastNl + 1, text.Length - lastNl - 1);
             foreach (var line in text[..lastNl].Split('\n'))
             {
+                if (line.Contains("\"type\":\"turn_context\"") && TurnCwd(line) is { } cwd) Cwd = cwd;
                 if (!line.Contains("\"event_msg\"")) continue;
                 foreach (var (marker, state) in TurnEvents)
                 {
@@ -154,6 +198,21 @@ public sealed class CodexLiveStatusSource : IAgentLiveStatusSource
             }
             return _last;
         }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex CwdField =
+        new("\"cwd\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// The cwd of a <c>turn_context</c> record, read by pattern: the record carries the turn's whole
+    /// permission profile and can run to tens of KB, and the field sits near its start.
+    /// </summary>
+    private static string? TurnCwd(string line)
+    {
+        var m = CwdField.Match(line);
+        if (!m.Success) return null;
+        try { return JsonSerializer.Deserialize<string>(m.Groups[1].Value) is { Length: > 0 } cwd ? cwd : null; }
+        catch (JsonException) { return null; }
     }
 
     private static readonly (string Marker, AgentActivity State)[] TurnEvents =

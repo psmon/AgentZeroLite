@@ -10,22 +10,25 @@ namespace AgentZeroAvalonia.ViewModels;
 
 /// <summary>
 /// One git working tree listed under the workspace row that hosts its repository. Clicking
-/// it switches to that folder — opening it as a workspace the first time, so the next click
-/// (and the terminals started there) land in the same place.
+/// it goes to the terminals working in that tree — a tab whose agent moved there (it stays in
+/// the workspace it was opened in) or a tab of the workspace the tree is open as — and only
+/// when there is none opens the folder as a workspace of its own.
 /// </summary>
 public sealed partial class WorktreeEntryViewModel : ObservableObject
 {
     private readonly Action<WorktreeEntryViewModel> _go;
+    private readonly Action<WorktreeEntryViewModel> _openAsWorkspace;
     private readonly Action<WorkspaceViewModel> _close;
     private readonly Action<string> _openFolder;
     private readonly Action<string> _copyText;
 
     public WorktreeEntryViewModel(GitWorktreeInfo tree, WorkspaceViewModel? workspace,
-        Action<WorktreeEntryViewModel> go, Action<WorkspaceViewModel> close,
+        Action<WorktreeEntryViewModel> go, Action<WorktreeEntryViewModel> openAsWorkspace, Action<WorkspaceViewModel> close,
         Action<string> openFolder, Action<string> copyText, string hostPath)
     {
         Path = tree.Path;
         _go = go;
+        _openAsWorkspace = openAsWorkspace;
         _close = close;
         _openFolder = openFolder;
         _copyText = copyText;
@@ -55,18 +58,41 @@ public sealed partial class WorktreeEntryViewModel : ObservableObject
     [ObservableProperty] private WorkspaceViewModel? _workspace;
 
     public bool IsOpened => Workspace is not null;
-    public double LabelOpacity => IsOpened ? 1.0 : 0.6;
+    public bool CanOpenAsWorkspace => !IsOpened;
+    public double LabelOpacity => IsOpened || HasTerminals ? 1.0 : 0.6;
+
+    /// <summary>The tree's folder with links resolved — what a terminal's tree is compared with.</summary>
+    public string Real { get; private set; } = "";
+
+    /// <summary>The focused terminal works in this tree: the row carries the "you are here" mark.</summary>
+    [ObservableProperty] private bool _isCurrent;
+
+    /// <summary>Terminals working in this tree, wherever their tab lives ("" when none).</summary>
+    [ObservableProperty] private string _terminalBadge = "";
+
+    public bool HasTerminals => TerminalBadge.Length > 0;
+
+    partial void OnTerminalBadgeChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasTerminals));
+        OnPropertyChanged(nameof(LabelOpacity));
+    }
 
     partial void OnWorkspaceChanged(WorkspaceViewModel? value)
     {
         OnPropertyChanged(nameof(IsOpened));
+        OnPropertyChanged(nameof(CanOpenAsWorkspace));
         OnPropertyChanged(nameof(LabelOpacity));
     }
+
+    private string _about = "";
+    private IReadOnlyList<string> _terminals = Array.Empty<string>();
 
     internal void Update(GitWorktreeInfo tree, WorkspaceViewModel? workspace)
     {
         Label = tree.IsMain ? $"{tree.Label} (main tree)" : tree.Label;
         IsMain = tree.IsMain;
+        Real = tree.Real;
         SuggestedName = tree.SuggestedWorkspaceName;
         Workspace = workspace;
         var origin = tree.Origin switch
@@ -76,12 +102,31 @@ public sealed partial class WorktreeEntryViewModel : ObservableObject
             WorktreeOrigin.Codex => "Codex-managed worktree (detached HEAD; Codex prunes old ones)\n",
             _ => "",
         };
-        Tip = workspace is null
-            ? $"{origin}{tree.Path}\nClick to open this worktree as a workspace"
-            : $"{origin}{tree.Path}\nOpen as workspace '{workspace.DisplayName}' · {workspace.Tabs.Count} terminal(s)";
+        _about = $"{origin}{tree.Path}";
+        RefreshTip();
+    }
+
+    /// <summary>The terminals working in this tree, as "workspace/tab" — set on every affiliation pass.</summary>
+    internal void SetTerminals(IReadOnlyList<string> names)
+    {
+        if (_terminals.SequenceEqual(names)) return;
+        _terminals = names;
+        TerminalBadge = names.Count == 0 ? "" : names.Count.ToString();
+        RefreshTip();
+    }
+
+    private void RefreshTip()
+    {
+        if (_terminals.Count > 0)
+            Tip = $"{_about}\n{_terminals.Count} terminal(s) working here: {string.Join(", ", _terminals)}\nClick to go there (again for the next one)";
+        else if (Workspace is { } ws)
+            Tip = $"{_about}\nOpen as workspace '{ws.DisplayName}' — no terminal yet";
+        else
+            Tip = $"{_about}\nNo terminal works here yet — click to open this worktree as a workspace";
     }
 
     [RelayCommand] private void Go() => _go(this);
+    [RelayCommand] private void OpenAsWorkspace() => _openAsWorkspace(this);
     [RelayCommand] private void Close() { if (Workspace is { } ws) _close(ws); }
     [RelayCommand] private void OpenFolder() => _openFolder(Path);
     [RelayCommand] private void CopyAbsolutePath() { if (AbsolutePathText is { } t) _copyText(t); }
@@ -111,6 +156,8 @@ public partial class MainWindowViewModel
     {
         if (_worktreeTimer is not null) return;
         Workspaces.CollectionChanged += (_, _) => _ = RefreshWorktreesAsync();
+        // A tab picked, added or closed moves the "you are here" mark and the SESSIONS chips.
+        ActiveTerminalChanged += RefreshTreeMarks;
         _worktreeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _worktreeTimer.Tick += (_, _) => _ = RefreshWorktreesAsync();
         _worktreeTimer.Start();
@@ -170,6 +217,7 @@ public partial class MainWindowViewModel
     /// <summary>Nest and list from scan results — the rule is ZeroCommon's <see cref="WorktreeNesting"/>; this only projects it.</summary>
     internal void ApplyWorktrees(IReadOnlyDictionary<string, GitWorktreeSet?> sets)
     {
+        _treeSets = sets;
         var workspaces = Workspaces.ToList();
         var rows = WorktreeNesting.Plan(workspaces.Select(w => w.DirectoryPath).ToList(),
             p => sets.TryGetValue(p, out var s) ? s : null);
@@ -180,7 +228,9 @@ public partial class MainWindowViewModel
             ws.IsNested = rows[i].IsNested;
             SyncEntries(ws, rows[i].Children, sets);
         }
-        RefreshActiveWorkspaceMarks();
+        // A tree that appeared in this scan may be where a terminal's agent already is.
+        UpdateTabTrees();
+        RefreshTreeMarks();
     }
 
     private void SyncEntries(WorkspaceViewModel host, IReadOnlyList<GitWorktreeInfo> trees,
@@ -205,13 +255,31 @@ public partial class MainWindowViewModel
         var before = host.Worktrees.Count;
         host.Worktrees.Clear();
         foreach (var t in trees)
-            host.Worktrees.Add(new WorktreeEntryViewModel(t, Opened(t), OpenWorktree, RemoveWorkspace, OpenFolder, CopyText, host.DirectoryPath));
+            host.Worktrees.Add(new WorktreeEntryViewModel(t, Opened(t), GoToWorktree, OpenWorktree, RemoveWorkspace, OpenFolder, CopyText, host.DirectoryPath));
         host.RaiseWorktreesChanged();
         if (trees.Count != before)
             AppLogger.Log($"[Worktrees] '{host.DisplayName}': {trees.Count} other worktree(s) — {string.Join(", ", trees.Select(t => t.Label))}");
     }
 
-    /// <summary>Switch to a worktree: its workspace if it is open, else open it as one (nested under its repository's row).</summary>
+    /// <summary>
+    /// A click on a worktree's row: go to a terminal working in that tree — a second click goes
+    /// to the next one — and only when no terminal works there open it as a workspace. Opening a
+    /// new, empty workspace for a tree the person's agent was already working in is what this replaced.
+    /// </summary>
+    public void GoToWorktree(WorktreeEntryViewModel entry)
+    {
+        var here = TerminalsIn(entry.Real);
+        if (here.Count == 0)
+        {
+            OpenWorktree(entry);
+            return;
+        }
+        Page = AppPage.Terminals;
+        var at = here.IndexOf(ActiveWorkspace?.ActiveTab!);
+        SelectTab(here[(at + 1) % here.Count]);
+    }
+
+    /// <summary>Switch to a worktree's own workspace: the one it is open as, else open it as one (nested under its repository's row).</summary>
     public void OpenWorktree(WorktreeEntryViewModel entry)
     {
         Page = AppPage.Terminals;
@@ -301,6 +369,8 @@ public partial class MainWindowViewModel
                     ["label"] = e.Label,
                     ["main"] = e.IsMain,
                     ["workspace"] = e.Workspace?.DisplayName,
+                    ["current"] = e.IsCurrent,
+                    ["terminals"] = TerminalNames(e.Real),
                 });
             rows.Add(new JsonObject
             {
@@ -310,9 +380,20 @@ public partial class MainWindowViewModel
                 ["branch"] = ws.BranchLabel.Length == 0 ? null : ws.BranchLabel,
                 ["nested_under"] = host?.DisplayName,
                 ["active"] = ReferenceEquals(ws, ActiveWorkspace),
+                // Where the focused terminal works, and which terminals work in this row's own tree
+                // — a tab whose agent moved to a worktree is listed under that worktree instead.
+                ["current"] = ws.IsCurrentTree,
+                ["terminals"] = OwnTree(ws) is { } own
+                    ? TerminalNames(own)
+                    : new JsonArray(ws.Tabs.Select(t => (JsonNode?)JsonValue.Create($"{ws.DisplayName}/{t.Title}")).ToArray()),
                 ["worktrees"] = trees,
             });
         }
         return new JsonObject { ["ok"] = true, ["workspaces"] = rows }.ToJsonString();
     }
+
+    private JsonArray TerminalNames(string tree) =>
+        tree.Length == 0
+            ? new JsonArray()
+            : new JsonArray(TabsIn(tree).Select(p => (JsonNode?)JsonValue.Create($"{p.Workspace.DisplayName}/{p.Tab.Title}")).ToArray());
 }

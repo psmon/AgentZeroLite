@@ -291,13 +291,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// Re-mark which top-level row holds the active workspace when that workspace is a worktree
     /// nested under it — after a switch, and after the worktree lists are rebuilt.
     /// </summary>
-    internal void RefreshActiveWorkspaceMarks()
-    {
-        var active = ActiveWorkspace;
-        foreach (var ws in Workspaces)
-            ws.HoldsActiveWorktree = active is not null && !ReferenceEquals(ws, active)
-                                     && ws.Worktrees.Any(e => ReferenceEquals(e.Workspace, active));
-    }
+    internal void RefreshActiveWorkspaceMarks() => RefreshTreeMarks();
 
     [RelayCommand] private void ShowTerminals() => Page = AppPage.Terminals;
     [RelayCommand] private void ShowSettings() => Page = Page == AppPage.Settings ? AppPage.Terminals : AppPage.Settings;
@@ -510,7 +504,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var ws = new WorkspaceViewModel(path, name)
         {
-            ActivateRequested = w => ActiveWorkspace = w,
+            ActivateRequested = ActivateWorkspaceRow,
             RemoveRequested = RemoveWorkspace,
             OpenFolderRequested = OpenFolder,
             CopyTextRequested = CopyText,

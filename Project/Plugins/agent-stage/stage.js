@@ -131,7 +131,7 @@
         }
         Object.assign(a, { ws, session: s, agent: AGENTS[s.agent] ? s.agent : 'shell',
                            state: s.state, title: s.title, focused: !!s.focused, attention: !!s.needsAttention,
-                           garden: s.harness || null });
+                           garden: s.harness || null, worktree: s.worktree || null });
         const shown = capExperts(s.subagents || [], (s.harness && s.harness.onDuty) || []);
         a.moreExperts = shown.hidden;
         syncKids(a, shown.subs);
@@ -291,7 +291,41 @@
       const lines = Math.max(1, Math.ceil(list.length / per));
       const cell = Math.min(z.w / Math.min(per, Math.max(1, list.length)), innerH / lines);
       const r0 = Math.max(12, Math.min(30, cell * 0.24));
-      list.forEach((a, j) => {
+      // "all workspaces" cuts the stage into many small zones; a zone with several tabs then has
+      // no room for avatars (measured: three stacked on each other's labels in a 360×250 zone).
+      // Such a zone lists its tabs as a grid of names instead — a state-coloured dot and the tab's
+      // title, nothing else; state, agent and worktree are in the tooltip. A zone too small for
+      // even one avatar and its label (measured: ~92×90 px zones, the label drawn below the box)
+      // does the same for a single tab. The grid fills the zone: columns while a name still has
+      // room, then shorter rows, and "+N" in the last cell for what is left over.
+      const tiny = innerH < 96 || z.w < 120;
+      z.slim = allBox.checked && list.length > 0 && (tiny || (list.length > 1 && (innerH / lines < 110 || r0 < 18)));
+      z.more = null;
+      if (z.slim) {
+        const left = z.x + 8, width = z.w - 16, top = z.y + 34, room = Math.max(15, z.h - 34 - 6);
+        const MIN_COL = 52, MIN_ROW = 15, MAX_ROW = 22;
+        let colN = Math.max(1, Math.min(list.length, Math.floor(width / 110)));
+        while (room / Math.ceil(list.length / colN) < MIN_ROW && width / (colN + 1) >= MIN_COL) colN++;
+        const maxRows = Math.max(1, Math.floor(room / MIN_ROW));
+        const cap = colN * maxRows;
+        const shown = list.length > cap ? cap - 1 : list.length;
+        const rowN = Math.ceil(Math.min(list.length, cap) / colN);
+        const rowH = Math.max(MIN_ROW, Math.min(MAX_ROW, room / rowN)), colW = width / colN;
+        const cellAt = (j) => ({ x: left + (j % colN) * colW, y: top + Math.floor(j / colN) * rowH + rowH / 2, w: colW - (colN > 1 ? 4 : 0), h: rowH });
+        list.forEach((a, j) => {
+          a.zoneTop = z.y;
+          // their seats are not drawn here, so they must not be picked either
+          for (const k of (a.kids ? a.kids.values() : [])) k.hit = null;
+          for (const e of (a.duties ? a.duties.values() : [])) e.hit = null;
+          if (j >= shown) { a.slim = { hidden: true }; a.hit = null; return; }
+          const c = a.slim = cellAt(j);
+          a.x = a.tx = c.x + 6; a.y = a.ty = c.y;
+          a.hit = { x: c.x + c.w / 2, y: c.y, r: 0, half: c.w / 2, top: c.y - rowH / 2, bottom: c.y + rowH / 2 };
+        });
+        if (shown < list.length) z.more = { ...cellAt(shown), n: list.length - shown };
+      }
+      else list.forEach((a, j) => {
+        a.slim = null;
         const row = Math.floor(j / per), inRow = Math.min(per, list.length - row * per);
         const cw = z.w / inRow;
         a.tx = z.x + cw * (j % per + 0.5);
@@ -389,7 +423,19 @@
     ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = z.ws.active ? '#4ec9b0' : '#d8dee9';
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    const title = clip(z.ws.name, z.w - 130);
+    // A narrow zone gives the name the room and keeps only the count ("3", not "3 tabs") —
+    // measured in a 92 px zone: "z… 3 tabs".
+    const narrow = z.w < 190;
+    const tabN = (z.ws.sessions || []).length;
+    const meta = [];
+    if (z.counts.working) meta.push(`⚡ ${z.counts.working}`);
+    if (z.counts.need) meta.push(`● ${z.counts.need}`);
+    meta.push(narrow ? (tabN ? `${tabN}` : '') : `${tabN} tab${tabN === 1 ? '' : 's'}`);
+    const metaText = meta.filter(Boolean).join('  ');
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    const metaW = metaText ? ctx.measureText(metaText).width + 10 : 0;
+    ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+    const title = clip(z.ws.name, narrow ? Math.max(12, z.w - 28 - 10 - metaW) : z.w - 130);
     ctx.fillText(title, z.x + 28, z.y + 19);
     // the garden this workspace's Claude works in, beside its name
     const garden = (z.ws.sessions || []).map(s => s.harness).find(Boolean);
@@ -399,12 +445,37 @@
       if (room > 40) { ctx.fillStyle = GARDEN.color; ctx.fillText(clip(`${GARDEN.mark} ${garden.name}`, room), gx, z.y + 19); }
     }
     ctx.font = '11px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'right';
-    const meta = [];
-    if (z.counts.working) meta.push(`⚡ ${z.counts.working}`);
-    if (z.counts.need) meta.push(`● ${z.counts.need}`);
-    meta.push(`${(z.ws.sessions || []).length} tab${(z.ws.sessions || []).length === 1 ? '' : 's'}`);
     ctx.fillStyle = z.counts.need ? STATES.blocked.color : '#8a93a3';
-    ctx.fillText(meta.join('  '), z.x + z.w - 12, z.y + 19);
+    ctx.fillText(metaText, z.x + z.w - 12, z.y + 19);
+    if (z.more) drawMore(z.more);
+  }
+
+  /** One tab of a slim zone as a grid cell: a state-coloured dot and the tab's title. */
+  function drawRow(a, t) {
+    if (a.slim.hidden) return;
+    const s = a.slim, st = STATES[a.state] || STATES.running;
+    const working = a.state === 'working', blocked = a.state === 'blocked';
+    if (a.focused) { ctx.fillStyle = 'rgba(55,148,255,0.14)'; roundRect(s.x, s.y - s.h / 2 + 1, s.w, s.h - 2, 5); ctx.fill(); }
+    // state dot — it breathes while working and pulses while it needs you
+    const beat = working || blocked ? 0.5 + 0.5 * Math.sin(t * (blocked ? 7 : 4) + a.phase) : 0;
+    ctx.fillStyle = hexA(st.color, a.state === 'idle' ? 0.6 : 1);
+    ctx.beginPath(); ctx.arc(s.x + 8, s.y, 3.6 + beat * 1.6, 0, 6.29); ctx.fill();
+    ctx.textBaseline = 'middle';
+
+    // the tab's own title and nothing more: every other word (agent, state, worktree) is in the
+    // tooltip, because a second item per cell is what overlapped in a small zone
+    ctx.font = `600 ${s.h < 18 ? 11 : 12}px "Segoe UI", system-ui, sans-serif`; ctx.textAlign = 'left';
+    ctx.fillStyle = a.focused ? '#7fb8ff' : blocked ? STATES.blocked.color : a.state === 'idle' ? '#aab2c0' : '#d8dee9';
+    ctx.fillText(clip(a.title || '', Math.max(10, s.w - 18)), s.x + 16, s.y + 0.5);
+    ctx.textAlign = 'center';
+  }
+
+  /** The tabs a slim zone had no cell for. */
+  function drawMore(m) {
+    ctx.font = '600 11px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#8a93a3';
+    ctx.fillText(`+${m.n}`, m.x + 16, m.y + 0.5);
+    ctx.textAlign = 'center';
   }
 
   /** A flat-topped hexagon — the garden expert's shape (a plain sub-agent is a circle). */
@@ -526,6 +597,19 @@
         ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 6.5, w, 13, 6.5); ctx.fill(); ctx.stroke();
         ctx.fillStyle = GARDEN.gold; ctx.fillText(label, cx, cy + 0.5);
       }
+    }
+
+    // the worktree its agent moved to: a three-character tag (the host makes it — "analysis-doc"
+    // → AD) on the one free corner, coloured from the tree so two worktrees read apart at a glance.
+    // The full name is in the tooltip; a branch name under every avatar would not fit.
+    if (a.worktree && a.worktree.tag) {
+      const tag = a.worktree.tag, wx = x + r * 0.82, wy = y + r * 0.82;
+      const tint = `hsl(${hueOf(a.worktree.path || a.worktree.name || tag)},60%,68%)`;
+      ctx.font = '700 9px "Cascadia Mono", Consolas, monospace';
+      const w = Math.max(15, ctx.measureText(tag).width + 7);
+      ctx.fillStyle = '#12151c'; ctx.strokeStyle = tint; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(wx - w / 2, wy - 6.5, w, 13, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = tint; ctx.fillText(tag, wx, wy + 0.5);
     }
 
     // focused terminal: dashed ring in the sidebar's blue
@@ -787,7 +871,7 @@
     if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.86; if (shake < 0.3) shake = 0; }
     for (const z of zones) drawZone(z, t);
     for (const z of zones)
-      for (const s of z.ws.sessions || []) { const a = avatars.get(keyOf(z.ws, s)); if (a) drawAvatar(a, t, dt); }
+      for (const s of z.ws.sessions || []) { const a = avatars.get(keyOf(z.ws, s)); if (a) (a.slim ? drawRow(a, t) : drawAvatar(a, t, dt)); }
     drawParticles(dt);
     ctx.restore();
   }
@@ -823,7 +907,7 @@
       }
     for (const a of avatars.values()) {
       const h = a.hit; if (!h) continue;
-      if (Math.hypot(mx - h.x, my - h.y) <= h.r || (Math.abs(mx - h.x) < 60 && my >= h.top && my <= h.bottom)) return a;
+      if (Math.hypot(mx - h.x, my - h.y) <= h.r || (Math.abs(mx - h.x) < (h.half || 60) && my >= h.top && my <= h.bottom)) return a;
     }
     return null;
   }
@@ -867,6 +951,11 @@
     } else {
       line.textContent = `${hover.ws.name} / ${hover.title}`;
       sub.textContent = `${ag.name} · ${st.label}${hover.focused ? ' · focused' : ''} — click to open`;
+      if (hover.worktree) {
+        const el = document.createElement('small');
+        el.textContent = `⎇ ${hover.worktree.tag} · works in worktree ${hover.worktree.name}`;
+        extra.push(el);
+      }
       if (hover.garden) {
         const on = [...(hover.duties ? hover.duties.values() : [])].filter(e => e.state === 'working').map(e => expertLabel(e.duty));
         gardenLine(hover.garden, `${hover.garden.experts} experts` + (on.length ? ` · on duty: ${on.join(', ')}` : ''));
@@ -913,6 +1002,7 @@
         sessions: w.tabs.map(([title, agent], t) => ({ group: g, tab: t, title, agent, state: agent === 'shell' ? 'running' : 'idle', focused: g === 0 && t === 0, needsAttention: false })) }));
       // The first Claude opens at work, so the preview shows a crew from the start.
       demo[0].sessions[0].state = 'working';
+      demo[0].sessions[0].worktree = { name: 'worktree-analysis-doc', tag: 'AD', path: 'demo/.claude/worktrees/analysis-doc' };
       // Two Claudes work in gardens (the harness-kakashi harness): this repository's and a music one.
       demo[0].sessions[0].harness = { name: 'AgentZero Lite Harness', version: '1.15.0', experts: 11, onDuty: [] };
       demo[3].sessions[2].harness = { name: 'Music Harness', version: '1.14.0', experts: 14, onDuty: [] };

@@ -65,6 +65,13 @@ public partial class WorkspaceViewModel : ObservableObject, ICliGroupInfo
     /// </summary>
     [ObservableProperty] private bool _holdsActiveWorktree;
 
+    /// <summary>
+    /// The focused terminal works in this row's own tree. Not the same as <see cref="IsActive"/>:
+    /// a tab of this workspace whose agent moved to a worktree is still shown here, but the
+    /// "you are here" mark goes to that worktree's sub-row and this row keeps the quieter one.
+    /// </summary>
+    [ObservableProperty] private bool _isCurrentTree;
+
     public bool HasWorktrees => Worktrees.Count > 0;
     public bool HasBranchLabel => BranchLabel.Length > 0;
     partial void OnBranchLabelChanged(string value) => OnPropertyChanged(nameof(HasBranchLabel));
@@ -109,8 +116,7 @@ public partial class WorkspaceViewModel : ObservableObject, ICliGroupInfo
         }
     }
 
-    [RelayCommand] private void Activate() => ActivateRequested?.Invoke(this);
-    [RelayCommand] private void Remove() => RemoveRequested?.Invoke(this);
+    [RelayCommand] private void Activate() => ActivateRequested?.Invoke(this);    [RelayCommand] private void Remove() => RemoveRequested?.Invoke(this);
     [RelayCommand] private void OpenFolder() => OpenFolderRequested?.Invoke(DirectoryPath);
     [RelayCommand] private void CopyAbsolutePath() { if (AbsolutePathText is { } t) CopyTextRequested?.Invoke(t); }
     [RelayCommand] private void CopyRelativePath() { if (RelativePathText is { } t) CopyTextRequested?.Invoke(t); }

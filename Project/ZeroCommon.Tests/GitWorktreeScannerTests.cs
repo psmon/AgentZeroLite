@@ -265,4 +265,66 @@ public sealed class GitWorktreeScannerTests : IDisposable
         Assert.Single(rows[1].Children);
         Assert.Equal("", rows[2].Branch);
     }
+
+    // ── which tree a terminal's agent is in ──────────────────────────────────
+
+    /// <summary>The set as scanned from <paramref name="self"/> (its own tree is <c>Self</c>).</summary>
+    private static GitWorktreeSet From(GitWorktreeSet set, string self) =>
+        set with { Self = set.Worktrees.First(t => t.Path == self) };
+
+    [Fact]
+    public void Affiliation_AClaudeWorktreeInsideTheMainTree_IsTheDeepestMatch()
+    {
+        // Claude's worktrees live below the main tree, so the main root is a prefix of theirs.
+        var set = From(Set(@"C:\r", (@"C:\r\.claude\worktrees\ui", "worktree-ui"), (@"C:\r-fix", "fix")), @"C:\r");
+
+        Assert.Equal("worktree-ui", WorktreeAffiliation.TreeOf(set, @"C:\r\.claude\worktrees\ui")!.Label);
+        Assert.Equal("worktree-ui", WorktreeAffiliation.TreeOf(set, @"C:\r\.claude\worktrees\ui\Project\x\")!.Label);
+        Assert.Equal("main", WorktreeAffiliation.TreeOf(set, @"C:\r\Project")!.Label);
+        Assert.Equal("main", WorktreeAffiliation.TreeOf(set, @"C:\r\.claude\worktrees")!.Label);   // the pool folder itself
+        Assert.Equal("fix", WorktreeAffiliation.TreeOf(set, @"c:/r-fix/src")!.Label);
+        Assert.Null(WorktreeAffiliation.TreeOf(set, @"C:\r-fixture"));                             // a name that only starts alike
+        Assert.Null(WorktreeAffiliation.TreeOf(set, @"C:\elsewhere"));
+        Assert.Null(WorktreeAffiliation.TreeOf(null, @"C:\r"));
+        Assert.Null(WorktreeAffiliation.TreeOf(set, ""));
+    }
+
+    [Theory]
+    [InlineData("worktree-analysis-doc", "AD")]                   // Claude's prefix is not part of the name
+    [InlineData("worktree-worktree-awareness-usability", "WAU")]  // a worktree itself named "worktree-…"
+    [InlineData("fix-login-page-crash", "FLP")]                   // the first three words
+    [InlineData("hotfix", "HOT")]                                 // no hyphen: the first three letters
+    [InlineData("ab", "AB")]
+    [InlineData("문서-정리", "문정")]
+    [InlineData("한글이름", "한글이")]
+    [InlineData("feature/x", "FEA")]
+    [InlineData("worktree-", "WOR")]
+    [InlineData("", "")]
+    public void Tag_IsAtMostThreeCharacters(string name, string tag)
+        => Assert.Equal(tag, WorktreeTag.Of(name));
+
+    [Fact]
+    public void Tag_OfACodexTreeIsItsPoolId()
+    {
+        // Detached HEAD in ~/.codex/worktrees/<id>/<repo>: there is no branch to abbreviate.
+        var pool = new GitWorktreeInfo(@"C:\Users\me\.codex\worktrees\63a1\zero-test", null, "abc1234", false);
+        Assert.Equal("63A", WorktreeTag.Of(pool));
+        Assert.Equal("AD", WorktreeTag.Of(new GitWorktreeInfo(@"C:\r\.claude\worktrees\analysis-doc", "worktree-analysis-doc", null, false)));
+    }
+
+    [Fact]
+    public void Affiliation_AwayIsOnlyAnotherTreeThanTheTerminalsOwn()
+    {
+        var plain = Set(@"C:\r", (@"C:\r\.claude\worktrees\ui", "worktree-ui"));
+        var fromMain = From(plain, @"C:\r");
+        var fromTree = From(plain, @"C:\r\.claude\worktrees\ui");
+
+        Assert.Null(WorktreeAffiliation.AwayTree(fromMain, @"C:\r"));                  // still at home
+        Assert.Null(WorktreeAffiliation.AwayTree(fromMain, @"C:\r\Project"));
+        Assert.Equal("worktree-ui", WorktreeAffiliation.AwayTree(fromMain, @"C:\r\.claude\worktrees\ui")!.Label);
+        Assert.Null(WorktreeAffiliation.AwayTree(fromTree, @"C:\r\.claude\worktrees\ui"));
+        Assert.Equal("main", WorktreeAffiliation.AwayTree(fromTree, @"C:\r")!.Label);   // went back to the main tree
+        Assert.Null(WorktreeAffiliation.AwayTree(fromMain, @"C:\other"));               // outside the repository: no tree to show
+        Assert.Null(WorktreeAffiliation.AwayTree(fromMain, null));
+    }
 }

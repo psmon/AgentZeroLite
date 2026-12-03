@@ -35,6 +35,9 @@ public sealed partial class ActiveSessionItem : ObservableObject
     /// </summary>
     [ObservableProperty] private string _title = "";
 
+    /// <summary>The row's second line: the workspace, plus the worktree the agent moved to.</summary>
+    [ObservableProperty] private string _where = "";
+
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private string _stateLabel = "";
     [ObservableProperty] private IBrush _stateBrush = Brushes.Gray;
@@ -50,12 +53,14 @@ public sealed partial class ActiveSessionItem : ObservableObject
     public void Apply(TerminalAgentState? s, bool isActive)
     {
         Title = Tab.Title;
+        // The workspace the tab lives in, and the worktree its agent works in when that is another tree.
+        Where = Tab.TreeLabel.Length > 0 ? $"{Workspace} · ⎇ {Tab.TreeLabel}" : Workspace;
         IsActive = isActive;
         NeedsAttention = s?.NeedsAttention == true;
         var (brush, label, tip) = Visual(s, isActive);
         StateBrush = brush;
         StateLabel = label;
-        Tip = $"{Workspace} / {Title} — {tip}";
+        Tip = $"{Where} / {Title} — {tip}";
     }
 
     internal static (IBrush Brush, string Label, string Tip) Visual(TerminalAgentState? s, bool isActive)
@@ -154,7 +159,10 @@ public partial class MainWindowViewModel
                         { Agent: "codex" } codex => _codexSubagents.Read(codex),
                         _ => null,
                     },
-                    s?.Session is { Agent: "claude" } c ? _harnessDuty.Read(c) : null));
+                    s?.Session is { Agent: "claude" } c ? _harnessDuty.Read(c) : null,
+                    tab.Tree is { } tree
+                        ? new WorktreeView(tree.Label, Agent.Common.Workspace.WorktreeTag.Of(tree), tree.Path)
+                        : null));
             }
             views.Add(new WorkspaceView(g, ws.DisplayName, ws.DirectoryPath, ReferenceEquals(ws, ActiveWorkspace), sessions));
         }
@@ -285,8 +293,26 @@ public partial class MainWindowViewModel
     private void RememberTabSessions(List<(int G, int T, WorkspaceViewModel W, TerminalTabViewModel Tab)> running)
     {
         foreach (var r in running)
-            if (_agentTracker.Lookup(r.G, r.T)?.Session is { } session)
-                RememberTabSession(r.W, r.Tab, session);
+        {
+            var session = _agentTracker.Lookup(r.G, r.T)?.Session;
+            r.Tab.ObserveLiveSession(session?.SessionId);
+            if (session is not null) RememberTabSession(r.W, r.Tab, session);
+        }
+    }
+
+    /// <summary>
+    /// The conversations other running tabs have open, by id, with the tab that has each — what a
+    /// resume question must not offer again (measured: three tabs restored in a row each took the
+    /// newest session of one worktree, and three agents then wrote one transcript).
+    /// </summary>
+    public IReadOnlyDictionary<string, string> SessionsOpenElsewhere(TerminalTabViewModel except)
+    {
+        var open = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ws in Workspaces)
+            foreach (var tab in ws.Tabs)
+                if (!ReferenceEquals(tab, except) && tab.IsTerminalStarted && tab.OpenSessionId is { } id)
+                    open.TryAdd(id, $"{ws.DisplayName}/{tab.Title}");
+        return open;
     }
 
     /// <summary>Record <paramref name="session"/> as the tab's newest conversation and save when that changed anything.</summary>
@@ -306,6 +332,8 @@ public partial class MainWindowViewModel
                 ? (gi, aw.ActiveTabIndex)
                 : ((int, int)?)null;
             var stateChanged = _agentTracker.Update(Groups, active);
+            // The agent's reported cwd came with that pass: a tab whose agent moved to a worktree changes trees here.
+            if (UpdateTabTrees()) RefreshTreeMarks();
             RaiseAttention();
 
             // Which rows exist: started terminals, in workspace then tab order.
@@ -319,7 +347,7 @@ public partial class MainWindowViewModel
             RememberTabSessions(running);
 
             var signature = string.Join("|", running.Select(r =>
-                $"{r.W.DisplayName}/{r.Tab.Title}/{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(r.Tab)}"))
+                $"{r.W.DisplayName}/{r.Tab.Title}/{r.Tab.TreeLabel}/{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(r.Tab)}"))
                 + $"#{active}";
             if (!stateChanged && signature == _sessionsSignature) return;
             _sessionsSignature = signature;

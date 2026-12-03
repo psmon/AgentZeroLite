@@ -58,6 +58,34 @@ internal static class PluginVerbs
                     return Fail(verb == "detach" ? $"could not detach '{id}' (see plugin list)" : $"'{id}' is not detached");
                 return new JsonObject { ["ok"] = true, ["id"] = resolved, ["detached"] = nowDetached }.ToJsonString(Opts);
             }
+            case "reload":
+            {
+                // An open page only: reloading is for the plugin's author, who has it on screen —
+                // it must not move the person to the Plugins page or pull a detached window back.
+                if (id.Length == 0) return Fail("plugin id is required");
+                var resolved = ResolveId(vm, id);
+                return PluginsView.Current?.Reload(resolved) == true
+                    ? new JsonObject { ["ok"] = true, ["id"] = resolved, ["reloaded"] = true }.ToJsonString(Opts)
+                    : Fail($"'{id}' is not open (plugin open {id})");
+            }
+            case "sync":
+            {
+                // The author's loop without restarting the app: installed copy := the folder, then
+                // the open page is reloaded. Terminals — and the sessions a stage needs — stay up.
+                var folder = Str(root, "folder");
+                if (folder.Length == 0) return Fail("folder is required");
+                var r = await Task.Run(() => Agent.Common.Browser.WebDevPluginInstaller.SyncFromFolder(folder));
+                if (!r.Ok) return Fail(r.Error ?? "sync failed");
+                if (r.VersionBefore is null) vm.Plugins.ReloadListCommand.Execute(null);   // a first sync adds the plugin to the list
+                var reloaded = (r.Written > 0 || r.Removed > 0 || Bool(root, "force")) && PluginsView.Current?.Reload(r.PluginId!) == true;
+                return new JsonObject
+                {
+                    ["ok"] = true, ["id"] = r.PluginId, ["name"] = r.Name,
+                    ["versionBefore"] = r.VersionBefore, ["version"] = r.VersionAfter,
+                    ["written"] = r.Written, ["removed"] = r.Removed, ["unchanged"] = r.Unchanged,
+                    ["reloaded"] = reloaded,
+                }.ToJsonString(Opts);
+            }
             case "open":
             {
                 var (view, error) = await OpenAsync(vm, id, Int(root, "timeout_ms", 20000));
@@ -150,6 +178,9 @@ internal static class PluginVerbs
     private static string Str(JsonElement r, string name)
         => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
+    private static bool Bool(JsonElement r, string name)
+        => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+
     private static int Int(JsonElement r, string name, int fallback)
         => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : fallback;
 
@@ -171,8 +202,15 @@ internal static class PluginVerbs
             case "open":
             case "detach":
             case "dock":
+            case "reload":
                 if (args.Length < 2) { Console.Error.WriteLine($"Usage: plugin {verb} <id>"); return 1; }
                 payload["id"] = args[1];
+                break;
+            case "sync":
+                if (args.Length < 2) { Console.Error.WriteLine("Usage: plugin sync <folder> [--force]"); return 1; }
+                // The GUI reads the folder, and its working directory is not this shell's.
+                payload["folder"] = Path.GetFullPath(args[1]);
+                if (args.Skip(2).Any(a => a == "--force")) payload["force"] = true;
                 break;
             case "call":
                 if (args.Length < 3) { Console.Error.WriteLine("Usage: plugin call <id> <op> [json-args]"); return 1; }
@@ -208,6 +246,11 @@ internal static class PluginVerbs
         Console.WriteLine("  call <id> <op> [json-args]    window.zero.invoke(op, args) inside the plugin's page — e.g.");
         Console.WriteLine("                                plugin call voice-test version   |   plugin call agent-band vision.status");
         Console.WriteLine("  capture <id> [out.png]        The plugin's rendered frame, as vision.* sees it");
+        Console.WriteLine("  reload <id>                   Reload the plugin's open page where it is (docked or detached)");
+        Console.WriteLine("  sync <folder> [--force]       Plugin development: make the installed copy match a source folder");
+        Console.WriteLine("                                (its manifest.json names the plugin) and reload the open page when");
+        Console.WriteLine("                                files changed — no app restart, terminals stay up. Reports the");
+        Console.WriteLine("                                version before and after; --force reloads even when nothing changed");
         Console.WriteLine("  detach <id>                   Move the plugin into its own window (it keeps running)");
         Console.WriteLine("  dock <id>                     Put a detached plugin back on the Plugins page");
         Console.WriteLine();

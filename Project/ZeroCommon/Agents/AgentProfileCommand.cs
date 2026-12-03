@@ -122,6 +122,44 @@ public sealed record AgentResumeTarget(AgentCliTool Tool, string Command, string
             ? AgentSessionCatalog.List(Tool, cwd, env, max, homeDir)
             : AgentSessionCatalog.ListIn(Tool, cwd, ConfigDir, max);
 
+    /// <summary>
+    /// The sessions a tab of a workspace on <paramref name="cwd"/> can resume: the folder's own and,
+    /// when the workspace is its repository's main tree, those recorded for the linked worktrees —
+    /// where a session ends up when its agent moved there mid-conversation (Claude) or was started
+    /// there (Codex <c>--worktree</c>). Those carry <see cref="AgentSessionInfo.Folder"/> (start the
+    /// agent there) and <see cref="AgentSessionInfo.Tree"/>; the folder's own have neither. A
+    /// workspace that is itself a linked worktree lists only its own: sessions move out of main, not
+    /// into it.
+    /// </summary>
+    /// <param name="trees">The workspace's repository (<c>GitWorktreeScanner.Scan(cwd)</c>), or null outside one.</param>
+    public IReadOnlyList<AgentSessionInfo> ListSessionsWithWorktrees(string cwd, Agent.Common.Workspace.GitWorktreeSet? trees,
+        IReadOnlyDictionary<string, string>? env = null, int max = 30, string? homeDir = null)
+    {
+        var folders = new List<string> { cwd };
+        var treeOf = new Dictionary<string, Agent.Common.Workspace.GitWorktreeInfo>(StringComparer.OrdinalIgnoreCase);
+        if (trees?.Self is { IsMain: true })
+        {
+            foreach (var tree in trees.Worktrees)
+            {
+                if (tree.IsMain) continue;
+                // The agent names the folder as it saw it: the path as git lists it, or resolved.
+                foreach (var path in new[] { tree.Path, tree.Real }.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (treeOf.ContainsKey(path)) continue;
+                    treeOf[path] = tree;
+                    folders.Add(path);
+                }
+            }
+        }
+        if (folders.Count == 1) return ListSessions(cwd, env, max, homeDir);
+
+        return AgentSessionCatalog.ListAcross(Tool, folders, env, max, homeDir, ConfigDir)
+            .Select(s => s.Folder is { } f && treeOf.TryGetValue(f, out var tree)
+                ? s with { Tree = tree.Label }
+                : s with { Folder = null })
+            .ToList();
+    }
+
     /// <summary>A copy of <paramref name="definition"/> that reopens <paramref name="sessionId"/>, or null.</summary>
     public CliDefinition? WithResume(CliDefinition definition, string sessionId) =>
         AgentResumeLaunch.WithResume(definition, Tool, sessionId, Command);

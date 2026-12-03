@@ -213,6 +213,59 @@ public sealed class AgentSessionCatalogTests : IDisposable
         Assert.Empty(AgentSessionCatalog.List(AgentCliTools.Claude, cwd, env: null, homeDir: _home));
     }
 
+    // ── a workspace's worktrees ──────────────────────────────────────────────
+
+    private static Agent.Common.Workspace.GitWorktreeSet Repo(string main, string self, params string[] linked)
+    {
+        var trees = new[] { new Agent.Common.Workspace.GitWorktreeInfo(main, "main", null, true) }
+            .Concat(linked.Select(p => new Agent.Common.Workspace.GitWorktreeInfo(p, "worktree-" + Path.GetFileName(p), null, false)))
+            .ToList();
+        return new Agent.Common.Workspace.GitWorktreeSet(main, trees) { Self = trees.First(t => t.Path == self) };
+    }
+
+    [Fact]
+    public void A_session_that_moved_into_a_worktree_is_offered_from_main_with_the_folder_to_start_in()
+    {
+        // Measured (Claude 2.1.334): the conversation started in the main tree and was told to work in a
+        // worktree; its transcript is under the worktree's project folder and main's has nothing.
+        const string main = @"C:\code\zeo-test";
+        const string tree = @"C:\code\zeo-test\.claude\worktrees\feat";
+        File.WriteAllLines(Path.Combine(ClaudeDir(tree), "aaaa1111-0000-0000-0000-000000000001.jsonl"), new[] { ClaudeUser("work in a worktree") });
+        var target = new AgentResumeTarget(AgentCliTools.Claude, "claude", null);
+
+        Assert.Empty(target.ListSessions(main, env: null, homeDir: _home));
+        var s = Assert.Single(target.ListSessionsWithWorktrees(main, Repo(main, main, tree), env: null, homeDir: _home));
+        Assert.Equal(tree, s.Folder);
+        Assert.Equal("worktree-feat", s.Tree);
+
+        // Main's own sessions carry no folder — they start where the tab does.
+        File.WriteAllLines(Path.Combine(ClaudeDir(main), "bbbb1111-0000-0000-0000-000000000002.jsonl"), new[] { ClaudeUser("in main") });
+        var both = target.ListSessionsWithWorktrees(main, Repo(main, main, tree), env: null, homeDir: _home);
+        Assert.Equal(2, both.Count);
+        Assert.Null(both.Single(x => x.Preview == "in main").Folder);
+
+        // A workspace opened on the worktree lists its own only; outside a repository, the folder's.
+        Assert.Equal("work in a worktree", Assert.Single(target.ListSessionsWithWorktrees(tree, Repo(main, tree, tree), env: null, homeDir: _home)).Preview);
+        Assert.Null(Assert.Single(target.ListSessionsWithWorktrees(tree, null, env: null, homeDir: _home)).Folder);
+    }
+
+    [Fact]
+    public void A_codex_worktree_thread_is_offered_from_main_in_one_pass()
+    {
+        const string main = @"C:\code\zeo-test";
+        const string pool = @"C:\Users\me\.codex\worktrees\63a1\zeo-test";
+        var t0 = new DateTime(2026, 10, 15, 7, 0, 0, DateTimeKind.Utc);
+        CodexRollout("11111111-2222-3333-4444-555555555555", pool, t0.AddMinutes(5), CodexUser("in the pool tree"));
+        CodexRollout("11111111-2222-3333-4444-666666666666", main, t0, CodexUser("in main"));
+        CodexRollout("11111111-2222-3333-4444-777777777777", @"C:\code\other", t0, CodexUser("elsewhere"));
+        var target = new AgentResumeTarget(AgentCliTools.Codex, "codex", null);
+
+        var list = target.ListSessionsWithWorktrees(main, Repo(main, main, pool), env: null, homeDir: _home);
+        Assert.Equal(new[] { "in the pool tree", "in main" }, list.Select(s => s.Preview));
+        Assert.Equal(pool, list[0].Folder);
+        Assert.Null(list[1].Folder);
+    }
+
     // ── Codex ────────────────────────────────────────────────────────────────
 
     private string CodexRollout(string id, string cwd, DateTime written, params string[] more)

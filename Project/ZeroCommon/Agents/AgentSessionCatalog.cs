@@ -21,6 +21,16 @@ public sealed record AgentSessionInfo(string Id, string? Title, string? Preview,
     public string Headline => !string.IsNullOrWhiteSpace(Title) ? Title!
         : !string.IsNullOrWhiteSpace(Preview) ? Preview!
         : Id;
+
+    /// <summary>
+    /// The folder the session is recorded for, when the list was asked for several
+    /// (<see cref="AgentSessionCatalog.ListAcross"/>) — the folder the agent has to be started in to
+    /// reopen it. Null in a one-folder list.
+    /// </summary>
+    public string? Folder { get; init; }
+
+    /// <summary>The worktree that folder is, as a list names it (its branch), when it is not the workspace's own tree.</summary>
+    public string? Tree { get; init; }
 }
 
 /// <summary>
@@ -74,6 +84,29 @@ public static class AgentSessionCatalog
     {
         if (ReferenceEquals(tool, AgentCliTools.Claude)) return ListClaude(cwd, configDir, max);
         if (ReferenceEquals(tool, AgentCliTools.Codex)) return ListCodex(cwd, configDir, max);
+        return Array.Empty<AgentSessionInfo>();
+    }
+
+    /// <summary>
+    /// The sessions <paramref name="tool"/> has for any of <paramref name="cwds"/>, newest first, each
+    /// naming the folder it belongs to (<see cref="AgentSessionInfo.Folder"/>). A session an agent
+    /// moved into a worktree is recorded for the worktree's folder, not the one its tab started in
+    /// (measured, Claude 2.1.334: the transcript itself is in the worktree's project folder and the
+    /// starting folder's has none), so a workspace's list has to ask for its worktrees too.
+    /// </summary>
+    /// <param name="configDir">A wrapper's profile folder; null to take it from <paramref name="env"/>.</param>
+    public static IReadOnlyList<AgentSessionInfo> ListAcross(AgentCliTool tool, IReadOnlyList<string> cwds,
+        IReadOnlyDictionary<string, string>? env = null, int max = 30, string? homeDir = null, string? configDir = null)
+    {
+        if (ReferenceEquals(tool, AgentCliTools.Claude))
+        {
+            var dir = configDir ?? ConfigDir(env, "CLAUDE_CONFIG_DIR", ".claude", homeDir);
+            return cwds.SelectMany(c => ListClaude(c, dir, max).Select(s => s with { Folder = c }))
+                .GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+                .OrderByDescending(s => s.LastActivityUtc).Take(max).ToList();
+        }
+        if (ReferenceEquals(tool, AgentCliTools.Codex))
+            return ListCodex(cwds, configDir ?? ConfigDir(env, "CODEX_HOME", ".codex", homeDir), max);
         return Array.Empty<AgentSessionInfo>();
     }
 
@@ -269,10 +302,20 @@ public static class AgentSessionCatalog
     private const int CodexScanLimit = 400;
 
     /// <summary>Codex sessions for <paramref name="cwd"/> under one <c>CODEX_HOME</c>, newest first.</summary>
-    public static IReadOnlyList<AgentSessionInfo> ListCodex(string cwd, string codexHome, int max = 30)
+    public static IReadOnlyList<AgentSessionInfo> ListCodex(string cwd, string codexHome, int max = 30) =>
+        string.IsNullOrWhiteSpace(cwd)
+            ? new List<AgentSessionInfo>()
+            : ListCodex(new[] { cwd }, codexHome, max).Select(s => s with { Folder = null }).ToList();
+
+    /// <summary>
+    /// Codex sessions for any of <paramref name="cwds"/>, newest first, in one pass over the rollouts
+    /// (each rollout's head is read once however many folders are asked for). Each names its folder.
+    /// </summary>
+    public static IReadOnlyList<AgentSessionInfo> ListCodex(IReadOnlyList<string> cwds, string codexHome, int max = 30)
     {
         var result = new List<AgentSessionInfo>();
-        if (string.IsNullOrWhiteSpace(cwd)) return result;
+        var wanted = cwds.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => (Given: c, Dir: NormalizeDir(c))).ToList();
+        if (wanted.Count == 0) return result;
         var sessions = Path.Combine(codexHome, "sessions");
         if (!Directory.Exists(sessions)) return result;
 
@@ -284,16 +327,18 @@ public static class AgentSessionCatalog
         }
         catch { return result; }
 
-        var want = NormalizeDir(cwd);
-        var found = new List<(FileInfo File, string Id, string? Preview)>();
+        var found = new List<(FileInfo File, string Id, string? Preview, string Folder)>();
         foreach (var f in files)
         {
             if (found.Count >= max) break;
             var nameMatch = CodexIdInName.Match(Path.GetFileNameWithoutExtension(f.Name));
             if (!nameMatch.Success) continue;
             var (fileCwd, preview) = ReadCodexHead(f.FullName);
-            if (fileCwd is null || !SameDir(NormalizeDir(fileCwd), want)) continue;
-            found.Add((f, nameMatch.Groups[1].Value, preview));
+            if (fileCwd is null) continue;
+            var dir = NormalizeDir(fileCwd);
+            var at = wanted.FindIndex(w => SameDir(w.Dir, dir));
+            if (at < 0) continue;
+            found.Add((f, nameMatch.Groups[1].Value, preview, wanted[at].Given));
         }
         if (found.Count == 0) return result;
 
@@ -301,12 +346,12 @@ public static class AgentSessionCatalog
         var titles = ReadCodexTitles(codexHome, ids);
         var firstPrompts = found.Any(x => x.Preview is null) ? ReadCodexHistory(codexHome, ids) : null;
 
-        foreach (var (f, id, preview) in found)
+        foreach (var (f, id, preview, folder) in found)
         {
             titles.TryGetValue(id, out var title);
             var p = preview;
             if (p is null) firstPrompts?.TryGetValue(id, out p);
-            result.Add(new AgentSessionInfo(id, title, p, f.LastWriteTimeUtc, f.Length));
+            result.Add(new AgentSessionInfo(id, title, p, f.LastWriteTimeUtc, f.Length) { Folder = folder });
         }
         return result;
     }

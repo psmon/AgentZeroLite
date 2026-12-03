@@ -247,7 +247,9 @@ internal static class CliMain
         {
             Console.WriteLine("Usage: AgentZeroLite -cli worktree list | open <path|branch> | close <path|branch>");
             Console.WriteLine("  list               Workspaces with their git branch, which row each is nested under,");
-            Console.WriteLine("                     and the repository's other worktrees detected under the host row");
+            Console.WriteLine("                     and the repository's other worktrees detected under the host row;");
+            Console.WriteLine("                     per tree: 'current' (the focused terminal works there) and 'terminals'");
+            Console.WriteLine("                     (a tab whose agent moved to a worktree is listed under that worktree)");
             Console.WriteLine("  open <path|branch> Switch to a detected worktree (opens it as a workspace the first time)");
             Console.WriteLine("  close <path|branch> Close the workspace a worktree is open as (the folder stays)");
             return 0;
