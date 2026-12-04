@@ -24,7 +24,14 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.27.4.0 — submission 24)
+## What's new in this version (1.27.5.0 — submission 25)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- A terminal follows Claude Code into a worktree however it got there. Entering an existing worktree by its path, or moving into one with a plain cd, used to leave the terminal marked as working in the main tree; the sidebar now reads the folder Claude is actually working in, and moves the terminal to that worktree.
+- Claude's worktrees are the ones under the repository's .claude/worktrees folder; a terminal is not filed under a worktree Claude created somewhere else by mistake.
+- A terminal changes worktree only after the move has been seen twice in a row, so a quick look into another folder no longer makes it jump back and forth.
+
+## What's new in version 1.27.4.0 (submission 24)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - A terminal now belongs to the git worktree its agent works in. When Claude Code or Codex moves into a worktree, the sidebar marks that worktree as "here", the sessions of a workspace are grouped per worktree, and clicking a worktree goes to the terminal working there instead of opening a second workspace. The terminal's right-click menu names the worktree.

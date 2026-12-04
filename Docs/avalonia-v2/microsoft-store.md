@@ -554,6 +554,24 @@ What's new를 `listing.md`에서 채우고 다시 열어 860자 일치(기능 15
   열면 정상이고, 저장 뒤에는 개요에도 패키지가 나온다.
 - 업로드 직후 `input[type=file].files`를 읽으면 비어 있다(페이지가 이미 가져갔다) — 실패가 아니다. 목록의 버전 줄로 판단한다.
 
+### 25차 제출 (1.27.5.0, 2026-12-04)
+
+내용: Claude Code가 워크트리에 **경로로 들어가거나 `cd`만으로 옮겨 가도** 터미널이 그 워크트리를 따라간다. Claude의
+상태 파일은 이름으로 만들 때만 워크트리를 따라가서, 이전 버전은 그런 탭을 main으로 표시했다. 이제 대화 기록에 적힌 작업
+폴더를 읽는다. Claude 워크트리로 인정하는 것은 저장소의 `.claude/worktrees` 아래뿐이고, 같은 판정이 두 번 연속 나와야
+탭을 옮긴다. Partner Center는 Submission 22. 개인정보 처리방침은 그대로다 — 새로 읽는 것은 이미 적혀 있는 `.claude`의
+대화 기록(`projects/*/<세션>.jsonl`)이고, 그중 작업 폴더 한 줄만 읽어 기기 밖으로 보내지 않는다. 새 권한이나 네트워크
+흐름은 없다. GitHub 릴리스 `v0.27.5`와 같은 커밋에서 빌드했고, 릴리스 워크플로가 도는 동안 제출했다(제출 시점에
+linux·macos 잡은 성공, windows 잡은 진행 중). 패키지 151.7 MB(159,120,915바이트)를 CDP로 **한 번만** 넣었고, 약 35초 뒤
+목록에 `v1.27.5.0, X64`가 떴다. Save 뒤에는 1.27.5.0만 Validated였다. What's new는 `listing.md`에서 채우고 다시 열어
+639자가 일치하는 것을 확인했다(기능 15줄은 그대로). 첫 Submit 클릭에 In certification이 됐다.
+
+이번에 확인한 것:
+
+- 9333 Edge는 꺼져 있었다. 다시 띄우니 "Sign in to your account"가 나와 운영자가 로그인했다(24차와 같다).
+- 24차 제출(Submission 21)은 이미 Store에 게시돼 있었다("Congrats! Your product is now updated"). 그래서 Start update가
+  바로 새 초안(Submission 22)을 만들었다. 이번에는 개요의 Packages 줄에 오류가 나지 않았다.
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
