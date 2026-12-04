@@ -50,6 +50,40 @@ public partial class TerminalTabViewModel : ObservableObject, IConsoleTabInfo, I
     /// <summary>Passes in a row without a reported cwd — a status file caught mid-write must not send the tab home.</summary>
     internal int TreeMisses { get; set; }
 
+    /// <summary>
+    /// A tree the detection pass would move the tab to, not yet applied (<see cref="PendingPasses"/> passes
+    /// in a row so far) — a Bash <c>cd</c> into a worktree and back must not flip the tab for one pass.
+    /// <see cref="HasPendingTree"/> tells "pending: home" apart from "nothing pending".
+    /// </summary>
+    internal Agent.Common.Workspace.GitWorktreeInfo? PendingTree { get; private set; }
+    internal bool HasPendingTree { get; private set; }
+    internal int PendingPasses { get; private set; }
+
+    /// <summary>
+    /// One pass's verdict. Returns the tree to apply once <paramref name="candidate"/> has been the verdict
+    /// <paramref name="settlePasses"/> passes in a row (or at once when it is the current tree); null with
+    /// <c>ready = false</c> while it is still settling.
+    /// </summary>
+    internal bool Settle(Agent.Common.Workspace.GitWorktreeInfo? candidate, int settlePasses)
+    {
+        static bool Same(Agent.Common.Workspace.GitWorktreeInfo? a, Agent.Common.Workspace.GitWorktreeInfo? b) =>
+            a is null ? b is null : b is not null && Agent.Common.Workspace.GitWorktreeScanner.SamePath(a.Real, b.Real);
+
+        if (Same(candidate, Tree)) { ClearPendingTree(); return true; }
+        if (HasPendingTree && Same(candidate, PendingTree)) PendingPasses++;
+        else { PendingTree = candidate; HasPendingTree = true; PendingPasses = 1; }
+        if (PendingPasses < settlePasses) return false;
+        ClearPendingTree();
+        return true;
+    }
+
+    internal void ClearPendingTree()
+    {
+        PendingTree = null;
+        HasPendingTree = false;
+        PendingPasses = 0;
+    }
+
     /// <summary>Set the away tree; true when the tab changed trees.</summary>
     internal bool SetTree(Agent.Common.Workspace.GitWorktreeInfo? tree)
     {

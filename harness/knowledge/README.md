@@ -12,7 +12,8 @@ that every agent reads sit in `_shared/`.
 ```
 harness/knowledge/
 ├── _shared/
-│   └── agentzerolite-architecture.md       # project map every agent anchors against
+│   ├── agentzerolite-architecture.md       # project map every agent anchors against
+│   └── worktree-detection-signals.md       # which signal says what worktree a tab's agent is in (applied 2026-12-04, still observed)
 ├── tamer/
 │   ├── missions-protocol.md                 # mission file/log contract
 │   ├── agent-origin-reference.md            # AgentWin lookup procedure

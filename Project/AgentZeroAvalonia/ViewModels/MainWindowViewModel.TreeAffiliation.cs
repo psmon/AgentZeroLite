@@ -51,6 +51,12 @@ public partial class MainWindowViewModel
     /// <summary>Passes (1.5 s each) a tab keeps its tree with no cwd reported — a status file read mid-write, a pid lookup that is throttled.</summary>
     private const int TreeMissLimit = 4;
 
+    /// <summary>
+    /// Passes a new tree must be reported in a row before the tab moves. Claude's transcript cwd follows a
+    /// Bash <c>cd</c>, so a short visit to a worktree (or a subfolder walk) is not a move.
+    /// </summary>
+    private const int TreeSettlePasses = 2;
+
     /// <summary>The SESSIONS chips: the active workspace's repository, one group per tree that has a terminal.</summary>
     public ObservableCollection<SessionGroupViewModel> SessionGroups { get; } = new();
 
@@ -99,7 +105,12 @@ public partial class MainWindowViewModel
                 // The tracker's rows are indexed as of its last pass; a tab closed since then
                 // shifts them, so the row has to be this tab's.
                 var state = tab.IsTerminalStarted ? _agentTracker.Lookup(g, t) : null;
-                var folder = state is not null && state.Title == tab.Title ? state.Session?.Cwd : null;
+                var session = state is not null && state.Title == tab.Title ? state.Session : null;
+                // Claude: the transcript's cwd only (§4 of worktree-detection-signals.md) — the status file's
+                // cwd stays on the main tree after a path or `cd` entry, and two sources would disagree per
+                // OS/version. Codex: its newest turn's cwd, as before.
+                var isClaude = session?.Agent == "claude";
+                var folder = isClaude ? session!.WorkFolder : session?.Cwd;
 
                 if (folder is null && tab.IsAway && tab.IsTerminalStarted && ++tab.TreeMisses < TreeMissLimit) continue;
                 tab.TreeMisses = 0;
@@ -110,7 +121,13 @@ public partial class MainWindowViewModel
                     rescan |= folder is not null;
                 }
 
-                if (!tab.SetTree(WorktreeAffiliation.AwayTree(SetOf(ws), folder))) continue;
+                var candidate = isClaude
+                    ? WorktreeAffiliation.ClaudeAwayTree(SetOf(ws), folder)
+                    : WorktreeAffiliation.AwayTree(SetOf(ws), folder);
+                // A closed tab or one with no agent goes home at once; a move reported by the agent waits a pass.
+                if (session is not null && !tab.Settle(candidate, TreeSettlePasses)) continue;
+                if (session is null) tab.ClearPendingTree();
+                if (!tab.SetTree(candidate)) continue;
                 changed = true;
                 AppLogger.Log(tab.Tree is { } tree
                     ? $"[Worktrees] {ws.DisplayName}/{tab.Title} works in worktree '{tree.Label}' -> {tree.Path}"

@@ -6,7 +6,18 @@ namespace Agent.Common.Agents;
 /// <summary>Which agent conversation a terminal is running, when the agent told us (its status file).</summary>
 /// <param name="Agent">"claude" — the only agent whose conversation is located this way so far.</param>
 /// <param name="ConfigDir">The profile the status file came from (<c>~/.claude</c> or <c>$CLAUDE_CONFIG_DIR</c>).</param>
-public sealed record AgentSessionRef(string Agent, string ConfigDir, string SessionId, string Cwd);
+/// <param name="Cwd">The folder the agent's own bookkeeping is keyed by — Claude's status file <c>cwd</c>, which
+/// names the transcript's <c>projects/&lt;slug&gt;</c> folder. Not necessarily where the agent works: see <see cref="WorkFolder"/>.</param>
+public sealed record AgentSessionRef(string Agent, string ConfigDir, string SessionId, string Cwd)
+{
+    /// <summary>
+    /// The folder the agent is working in right now, when the agent records it apart from <see cref="Cwd"/> —
+    /// Claude: the newest top-level <c>cwd</c> of its transcript (<see cref="ClaudeTranscriptFolder"/>), the
+    /// folder its Bash tool stands in. Null before the transcript has one (no prompt yet) and for agents that
+    /// record a single folder (Codex's turn cwd is <see cref="Cwd"/>).
+    /// </summary>
+    public string? WorkFolder { get; init; }
+}
 
 /// <summary>One sub-agent a Claude session started (the Agent / Task tool), as a web plugin sees it.</summary>
 /// <param name="Id">The sub-agent's id (<c>agent-&lt;id&gt;.jsonl</c>).</param>

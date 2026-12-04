@@ -88,6 +88,7 @@ public sealed class ClaudeLiveStatusSource : IAgentLiveStatusSource
     private readonly Func<ProcessTable> _snapshot;
     private readonly Func<long> _now;
     private readonly int _selfPid;
+    private readonly ClaudeTranscriptFolder _work;
 
     private Dictionary<int, ClaudeStatusFile> _files = new();
     private ProcessTable? _table;
@@ -105,6 +106,7 @@ public sealed class ClaudeLiveStatusSource : IAgentLiveStatusSource
         _snapshot = snapshot ?? ProcessTable.Snapshot;
         _now = nowMs ?? (() => Environment.TickCount64);
         _selfPid = selfPid ?? Environment.ProcessId;
+        _work = new ClaudeTranscriptFolder(_now);
     }
 
     /// <summary>
@@ -158,6 +160,7 @@ public sealed class ClaudeLiveStatusSource : IAgentLiveStatusSource
             }
         }
         _files = files;
+        _work.BeginPass();
     }
 
     public AgentLiveStatus? StatusOf(string key, int? processId, string workingDirectory, bool onlyAgentTabInFolder)
@@ -215,7 +218,14 @@ public sealed class ClaudeLiveStatusSource : IAgentLiveStatusSource
         return _table;
     }
 
-    private static AgentLiveStatus? Map(ClaudeStatusFile f) => f.Activity is { } a
-        ? new AgentLiveStatus(a, "claude-status:" + f.Status + (string.IsNullOrEmpty(f.WaitingFor) ? "" : $" ({f.WaitingFor})"), f.Session)
-        : null;
+    /// <summary>
+    /// The file's state, with the session's working folder from its transcript (<see cref="ClaudeTranscriptFolder"/>):
+    /// the status file's own <c>cwd</c> stays on the main tree when Claude enters a worktree by path or by <c>cd</c>.
+    /// </summary>
+    private AgentLiveStatus? Map(ClaudeStatusFile f)
+    {
+        if (f.Activity is not { } a) return null;
+        var session = f.Session is { } s ? s with { WorkFolder = _work.FolderOf(s.ConfigDir, s.SessionId, s.Cwd) } : null;
+        return new AgentLiveStatus(a, "claude-status:" + f.Status + (string.IsNullOrEmpty(f.WaitingFor) ? "" : $" ({f.WaitingFor})"), session);
+    }
 }

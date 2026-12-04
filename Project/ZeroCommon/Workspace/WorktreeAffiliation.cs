@@ -50,6 +50,40 @@ public static class WorktreeAffiliation
         return GitWorktreeScanner.SamePath(tree.Real, self.Real) ? null : tree;
     }
 
+    /// <summary>
+    /// <see cref="AwayTree"/> under the rule for a Claude Code session (operator decision 2026-12-03,
+    /// harness/knowledge/_shared/worktree-detection-signals.md §3-b): a Claude worktree is
+    /// <c>&lt;main tree&gt;/.claude/worktrees/&lt;name&gt;</c> — a direct child of the repository's own pool
+    /// that the scan lists as a worktree — or anything below it. The main tree itself is the other place a
+    /// session can be. Any other tree is not followed: measured, Claude once made a worktree outside the
+    /// repository (<c>../repo-feature</c>), worked there five minutes, then admitted the slip and moved it into
+    /// <c>.claude/worktrees</c>; a host that followed it would have filed the tab under a tree about to vanish.
+    /// <paramref name="agentFolder"/> is the session's working folder (its transcript's cwd), never the status file's.
+    /// </summary>
+    public static GitWorktreeInfo? ClaudeAwayTree(GitWorktreeSet? set, string? agentFolder)
+    {
+        var tree = TreeOf(set, agentFolder);
+        if (tree is null || set?.Self is not { } self) return null;
+        if (!tree.IsMain && !IsClaudePoolTree(set, tree)) return null;
+        return GitWorktreeScanner.SamePath(tree.Real, self.Real) ? null : tree;
+    }
+
+    /// <summary><paramref name="tree"/> is a direct child of the main tree's <c>.claude/worktrees</c> folder.</summary>
+    public static bool IsClaudePoolTree(GitWorktreeSet set, GitWorktreeInfo tree)
+    {
+        if (tree.IsMain || tree.Origin != WorktreeOrigin.Claude) return false;
+        var main = set.Worktrees.FirstOrDefault(t => t.IsMain);
+        var roots = main is null ? new[] { set.MainPath } : new[] { main.Path, main.Real };
+        foreach (var root in roots.Distinct())
+        {
+            var pool = Path.Combine(root, ".claude", "worktrees");
+            if (GitWorktreeScanner.SameFolder(Path.GetDirectoryName(tree.Path), pool)
+                || GitWorktreeScanner.SameFolder(Path.GetDirectoryName(tree.Real), pool))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary><paramref name="folder"/> is <paramref name="root"/> or below it (both normalized).</summary>
     public static bool IsAtOrBelow(string folder, string root) => MatchLength(folder, root) >= 0;
 

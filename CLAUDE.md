@@ -455,7 +455,13 @@ What differs from the WPF host, and why:
   below it — stay in the main tree; the sidebar listed the new worktree but still marked the workspace as "here",
   and a click on the worktree opened a second, empty workspace on the folder the agent was already in. The tab does
   **not** move (its pane, CLI index and stored row stay); its *tree* is the deepest worktree containing the agent's
-  reported cwd, re-read on the 1.5 s detection pass, and the marks go by it: `IsCurrentTree` / worktree row
+  reported cwd, re-read on the 1.5 s detection pass and applied after **two passes in a row** (`TerminalTabViewModel.Settle`
+— a Bash `cd` into a tree and back is not a move), and the marks go by it. **For Claude the reported cwd is the transcript's,
+not the status file's** (`Agents/ClaudeTranscriptFolder` → `AgentSessionRef.WorkFolder`; the status file's `cwd` stays as
+`Cwd`, which locates the transcript): measured on 2.1.335, the status file follows a worktree only when Claude creates it
+by name — entered by path or by a bare `cd`, it stayed on main and the tab read "at home" while it committed in the
+worktree. Only the main tree and `<main>/.claude/worktrees/<name>` count for Claude (`WorktreeAffiliation.ClaudeAwayTree`);
+evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. The marks: `IsCurrentTree` / worktree row
   `IsCurrent`, a bare `⎇` on the tab caption with the name in the tab's right-click menu (the name on the caption made the strip too long), a worktree row click goes to a terminal working there (opening it
   as a workspace is the fallback and a menu item; `-cli worktree open` still opens the workspace), and the SESSIONS
   chips are grouped per tree (`SessionGroups`). A tab keeps its tree for 4 passes without a reported cwd (a status
