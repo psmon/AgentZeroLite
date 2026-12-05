@@ -571,6 +571,9 @@ linux·macos 잡은 성공, windows 잡은 진행 중). 패키지 151.7 MB(159,1
 - 9333 Edge는 꺼져 있었다. 다시 띄우니 "Sign in to your account"가 나와 운영자가 로그인했다(24차와 같다).
 - 24차 제출(Submission 21)은 이미 Store에 게시돼 있었다("Congrats! Your product is now updated"). 그래서 Start update가
   바로 새 초안(Submission 22)을 만들었다. 이번에는 개요의 Packages 줄에 오류가 나지 않았다.
+- **심사 통과 (2026-12-05).** 다음 날 개요가 "Ready to publish"였다(인증 1일 이내). 운영자가 다시 로그인해 **Publish now**를
+  눌렀고, 상태는 Publishing("will be available in the Store shortly")으로 넘어갔다. 자동화 Edge를 다시 띄웠을 때 처음에는
+  login.live.com의 "Continue" 화면이 떴지만, 잠시 뒤 스스로 개요 화면으로 넘어갔다.
 
 ## 참고
 
