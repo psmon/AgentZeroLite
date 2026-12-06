@@ -111,7 +111,7 @@
                     <TextBlock Classes="lbl" Text="MAX" />
                     <NumericUpDown Value="{Binding MaxAttempts}" Minimum="10" Maximum="9999" Increment="50" Width="110" />
                     <TextBlock Classes="lbl" Text="WHEEL" />
-                    <NumericUpDown Value="{Binding WheelDelta}" Minimum="1" Maximum="20" Increment="1" Width="90" />
+                    <NumericUpDown Value="{Binding WheelDelta}" Minimum="1" Maximum="20" Increment="1" Width="110" />
                 </WrapPanel>
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                     <TextBlock Grid.Column="0" Classes="lbl" Text="{Binding Status}" TextTrimming="CharacterEllipsis"

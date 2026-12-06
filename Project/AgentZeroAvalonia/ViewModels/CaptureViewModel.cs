@@ -76,7 +76,7 @@ public partial class CaptureViewModel : ObservableObject
 
     partial void OnSelectedListWindowChanged(ChatWindowItem? value)
     {
-        if (value is null) return;
+        if (value is null || value.Hwnd == Hwnd) return;
         _pickPoint = null;
         _childHwnd = 0;
         Select(value.Hwnd);
@@ -133,6 +133,8 @@ public partial class CaptureViewModel : ObservableObject
         if (info is null) { Status = $"0x{hwnd:X8} is not a window"; return; }
         Hwnd = hwnd;
         HwndText = $"0x{hwnd:X8}";
+        // Picked by drag, HWND or CLI: show it in the list too (no re-select — the handler skips the same hwnd).
+        SelectedListWindow = Windows.FirstOrDefault(w => w.Hwnd == hwnd);
         WindowInfo = info.Describe();
         AppLabel = info.App.Label;
         ScrollUp = info.App.DefaultDirection == CaptureDirection.Up;
