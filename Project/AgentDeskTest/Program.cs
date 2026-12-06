@@ -27,7 +27,7 @@ internal static class Program
                 return cmd.Message.Length > 0 ? 2 : 0;
             case "status":
                 Console.WriteLine(DeskState.Load()?.ToJson() ?? "{}");
-                Console.WriteLine($"panel: {(PanelRunning() ? "up" : "not running")} · platform: {platform.Name}");
+                Console.WriteLine($"panel: {(PanelRunning() ? "up" : "not running")} · platform: {platform.Name} · front: {platform.FrontWindow()}");
                 return 0;
             case "focus-back":
                 return FocusBack(platform, DeskState.Load());
@@ -71,11 +71,15 @@ internal static class Program
     {
         using var mutex = new Mutex(initiallyOwned: true, PanelMutex, out var mine);
         if (!mine) return 0;
+        if (OperatingSystem.IsMacOS()) MacDeskPlatform._inPanel = true;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<DeskApp>().UsePlatformDetect().WithInterFont();
+        AppBuilder.Configure<DeskApp>().UsePlatformDetect().WithInterFont()
+            // macOS: an accessory app (no Dock icon) is not made the active app when it starts — the
+            // regular policy took the focus from the terminal running the test at every "show".
+            .With(new MacOSPlatformOptions { ShowInDock = false });
 
     private static bool PanelRunning()
     {

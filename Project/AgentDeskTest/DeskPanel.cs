@@ -73,6 +73,8 @@ internal sealed class DeskPanel : Window
     private readonly DispatcherTimer _timer;
     private long _seq = -1;
     private DateTime? _closeAt;
+    private long _returnWindow;
+    private DateTime? _handBackUntil;
 
     public DeskPanel(IDeskPlatform platform)
     {
@@ -142,6 +144,14 @@ internal sealed class DeskPanel : Window
         Opened += (_, _) =>
         {
             _platform.MakeOverlay(this);
+            // A window system that made the panel's process active at launch (macOS) hands the focus
+            // straight back to the window recorded at "show".
+            if (DeskState.TryLoad(out var first) && first is { ReturnWindow: not 0 })
+            {
+                _returnWindow = first.ReturnWindow;
+                _handBackUntil = DateTime.UtcNow.AddSeconds(3);
+                if (_platform.PanelStarted(_returnWindow)) _handBackUntil = null;
+            }
             Tick();
             _timer.Start();
         };
@@ -151,6 +161,8 @@ internal sealed class DeskPanel : Window
     private void Tick()
     {
         var now = DateTime.UtcNow;
+        if (_handBackUntil is { } until)
+            if (now > until || _platform.PanelStarted(_returnWindow)) _handBackUntil = null;
         if (!DeskState.TryLoad(out var state)) return;   // being replaced this instant
         if (state is null) { Close(); return; }          // no file: no test
         if (state.Seq != _seq)

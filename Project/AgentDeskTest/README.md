@@ -46,14 +46,24 @@ script calls them in is the order they apply.
   handle inheritance off and `DETACHED_PROCESS` — no console window, and a caller capturing the command's
   output is never left waiting on a pipe the panel holds.
 - **Per-OS pieces sit behind `IDeskPlatform`** (no-focus overlay, click-through, front window, focus
-  return). Windows is implemented; macOS and Linux run the generic one (topmost, no hits on the content,
-  no focus return yet) — `NSWindow.ignoresMouseEvents` and an empty X11 input shape are the next ones.
+  return). Windows and **macOS** are implemented; Linux runs the generic one (topmost, no hits on the
+  content, no focus return yet) — an empty X11 input shape is the next one.
 
 Measured on the way (Windows 11, build 26300): as a WinExe the commands returned at once, so 150 calls in a
 row ran concurrently and fought over the file; a reader without `FILE_SHARE_DELETE` made the writer's
 replace fail with *access denied* (and the panel took an unreadable instant for "no test" and closed);
 Windows gives the foreground back only to a process allowed to take it, so `focus-back` taps Alt once when
 the plain `SetForegroundWindow` is refused, and checks the result.
+
+macOS (measured on 15.6, 2026-12-06), over the Objective-C runtime with no binding package
+(`DeskPlatform.Mac.cs`): the panel is a floating, all-Spaces window that ignores the mouse while the test runs;
+the "front window" is the frontmost **app** (its pid), handed back with an `activate` Apple Event because since
+macOS 14 a process that is not active may not activate another. Three traps: Avalonia activates its app at
+launch even as an accessory (no Dock icon), so the panel watched `NSApp.isActive` for its first seconds and gives
+the activation straight back; NSWorkspace's `frontmostApplication` only changes on a turn of the caller's run
+loop, which a command-line call never has, so `done` reported a failed focus return while the terminal was in
+front — the read now turns the run loop once; and inside the panel the same value was stale (it read the
+terminal a moment before the panel took over), so the panel asks its own app instead.
 
 Three things the scripts learned (Windows PowerShell 5.1): a script without a UTF-8 **BOM** is read in the
 system code page, so its Korean strings break and it fails silently — the scripts are saved with one; an
@@ -73,6 +83,12 @@ real mouse, and hands the mouse back (`-Desk`, `-Step`, `-ScreenShot`). `scripts
 (`-Path "Smart split>Main left + 4 in a grid"`) — this is how AgentZero's smart split was checked:
 
 ![AgentZero's tab menu open on Smart split, the layouts drawn as previews, the panel saying "don't touch"](docs/agentzero-smart-split-e2e.png)
+
+On macOS, `scripts/mac-ui.swift` (`trusted`, `find <app> <name>`, `dump`, `click`, `drag`) reads the
+accessibility tree — Avalonia publishes its controls there, tab names included — and posts real mouse events;
+`scripts/ui-drag-mac.sh <app or pid> <from> <to> --desk <exe> --step k/n` is the counterpart of `ui-drag.ps1`.
+The terminal running them needs Accessibility permission. Measured: AgentZero's tab drag on macOS, three drags
+matched over `-cli terminal-list`, the focus back in the terminal after each `done`.
 
 `scripts/panel-check.ps1` checks
 the panel itself: its extended style, the foreground window, and that the window under its centre is the

@@ -30,6 +30,26 @@ Windows 쪽 선례는 `Docs/avalonia-v2/microsoft-store.md` §6(4차 만에 통�
 
 `.secret/apple-asc.json`에 모든 ID가 있다. `asc`는 `agentzero` 프로필로 로그인돼 있다(시스템 키체인).
 
+## 0-1. TestFlight (공개 베타) — 공유 링크와 운영
+
+| 항목 | 값 |
+|---|---|
+| 공개 링크 | **https://testflight.apple.com/join/j6yhYKsa** (외부 그룹 *Public Beta*, 인원 제한 꺼짐) |
+| 그룹 ID | `cee51229-c726-489a-be68-d6820d944fb8` |
+| 현재 빌드 | 0.28.0 (**8**) 2026-12-06 업로드 · 베타 심사 제출. 0.27.3 (7)은 베타 배포 중 + 정식 심사 4차에 붙어 있음 |
+
+- 받는 사람: Mac에 TestFlight 앱(Mac App Store, 무료) 설치 → 링크 열기. 링크는 그룹의 **최신 베타 승인 빌드**를 준다.
+- **업로드만으로는 링크에 안 보인다**: 외부 그룹에 추가 + 베타 앱 심사 제출이 필요하다(보통 하루 이내).
+  `asc builds add-groups --build-id <ID> --group cee51229-c726-489a-be68-d6820d944fb8 --submit --confirm`
+  → `asc testflight distribution view --build-id <ID>`의 `externalBuildState`가 `WAITING_FOR_BETA_REVIEW` → `IN_BETA_TESTING`.
+- 빌드 유효기간 **업로드 후 90일**. 새 빌드를 올리면 그 빌드부터 다시 90일.
+- **TestFlight와 정식 스토어는 별개 경로**다: 베타 심사 통과가 정식 심사 통과를 뜻하지 않는다(정식이 훨씬 엄격). 두 판은
+  번들 ID가 같아 한 Mac에 하나만 깔리고 서로 덮어쓰며, 샌드박스 컨테이너(설정·로그인)는 이어진다. 정식 출시 뒤에도
+  링크는 다음 버전의 베타 채널로 남는다.
+- **정식 심사 중인 빌드와 무관하게** 새 빌드를 TestFlight에 올려도 된다(정식 제출에 붙은 빌드는 바뀌지 않는다).
+- 올리기 전 검증: `MAS_SANDBOX_TEST=1` 테스트 번들로 탭(zsh·bash·claude·codex·hermes)과 웹 플러그인, E2E 패널
+  (`harness/knowledge/test-runner/gui-e2e-display.md` macOS 절). 테스트 번들은 TestFlight판과 컨테이너를 같이 쓴다.
+
 ## 1. 상태 확인
 
 ```sh

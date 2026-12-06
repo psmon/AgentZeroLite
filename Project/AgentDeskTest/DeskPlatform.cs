@@ -25,8 +25,19 @@ public interface IDeskPlatform
     /// <summary>Bring <paramref name="window"/> back to the front. Null when it is in front; else why not.</summary>
     string? RestoreFocus(long window);
 
+    /// <summary>
+    /// The panel process has shown its window. Where the OS activated the panel's process anyway (macOS: the
+    /// UI toolkit activates its app at launch), give the focus back to <paramref name="returnWindow"/> now —
+    /// from inside the active process, which is the one allowed to hand activation on. True once there is
+    /// nothing (more) to do; the panel asks again on its next ticks while it is false (the toolkit may
+    /// activate a moment after the window opened).
+    /// </summary>
+    bool PanelStarted(long returnWindow) => true;
+
     public static IDeskPlatform Current { get; } =
-        OperatingSystem.IsWindows() ? new WindowsDeskPlatform() : new GenericDeskPlatform();
+        OperatingSystem.IsWindows() ? new WindowsDeskPlatform()
+        : OperatingSystem.IsMacOS() ? new MacDeskPlatform()
+        : new GenericDeskPlatform();
 }
 
 /// <summary>
@@ -106,10 +117,9 @@ internal sealed class WindowsDeskPlatform : IDeskPlatform
 }
 
 /// <summary>
-/// macOS / Linux until each has its own: Avalonia's topmost, not activated on show, and content that
+/// Linux (and any OS without its own): Avalonia's topmost, not activated on show, and content that
 /// takes no hits. Clicks on the panel itself are not passed through yet — keep the test's pointer
-/// away from the lower-right corner there. (macOS: <c>NSWindow.ignoresMouseEvents</c>; X11: an empty
-/// input shape — the natural next implementations.)
+/// away from the lower-right corner there. (X11: an empty input shape is the natural next one.)
 /// </summary>
 internal sealed class GenericDeskPlatform : IDeskPlatform
 {

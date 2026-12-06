@@ -188,6 +188,13 @@ GitHub Secrets: `MACOS_DEVID_APP_P12`·`MACOS_DEVID_INSTALLER_P12`(base64), `MAC
   - 2026-11-25 베타 심사 통과(sbpl·`~/.local/` 예외 포함).
 - **2026-11-25 TestFlight 빌드 7 (0.27.3)** — bash 탭: `/private/etc` 셸 시작 파일 읽기 전용 예외 + `BASH_SILENCE_DEPRECATION_WARNING`. 같은 절차로 Public Beta에 추가 + 베타 심사 제출(`WAITING_FOR_BETA_REVIEW`).
   - 2026-11-27 베타 심사 통과, 내부 테스트(claude·codex·hermes·zsh·bash 탭) 후 정식 심사로.
+- **2026-12-06 TestFlight 빌드 8 (0.28.0)** — 엔타이틀먼트 변화 없음(스마트 분할·탭 드래그 등 기능 갱신). 샌드박스 테스트 번들에서 검증:
+  bash 탭 PATH·`/dev/tty`·Ctrl+C(rc=130) ✅, claude 2.1.323 TUI(↓키로 테마 이동) ✅, codex 0.155.1 TUI(업데이트 안내 ↓·Ctrl+C) ✅,
+  hermes `--version` ✅. 웹 플러그인: 기본 3종 열림, voice-test·chat-test 브리지(`version`, `sessions.list`, `chat.status`,
+  `youtube.oembed` 네트워크) ✅, markdown은 브리지를 쓰지 않는 페이지라 `window.zero` 없음(정상), 공식 5종(agent-band·agent-stage·
+  token-monitor·token-remaining·voice-note)을 `plugin sync`로 설치·열기·`version` ✅. 제약: `plugin capture`는 macOS 미지원
+  (`capture-unavailable`), 토큰 집계는 컨테이너 HOME의 `~/.claude`만 본다. 실제 마우스 탭 드래그 E2E(agent-desk-test macOS) 3회 ✅.
+  Public Beta 추가 + 베타 심사 제출(`WAITING_FOR_BETA_REVIEW`). 공유 링크·운영: 런북 §0-1.
 - **2026-11-27 정식 심사 4차 — 0.27.3 (빌드 7)**: 11-14부터 대기하던 0.27.1 (빌드 5, `fe965f27`)은 위 탭 문제를 가진 빌드라 운영자가 철회(`submissions-update --canceled`). 같은 버전 레코드를 0.27.3으로 바꾸고 빌드 7을 붙여 재제출(`470c4654`, `WAITING_FOR_REVIEW`). 심사 메모 맨 앞에 철회·재제출 사유와 TestFlight 베타 심사 통과·내부 테스트 사실, 새 임시 예외 3종을 적었다(원문 `macos/appstore/listing.md` Notes). 절차·이력: `harness/knowledge/_shared/mac-app-store-review.md` §0·§4.
 
 ### 4.5 1차 반려와 대응 (2026-10-28 반려 → 2026-10-30 재제출)

@@ -65,6 +65,15 @@ $desk = "Project/AgentDeskTest/bin/Debug/net10.0/agent-desk-test.exe"
   **주인 창 아래**, 같은 이름(탭과 SESSIONS 칩)은 **가장 위의 것**. 소개용 캡처는 테스트 창 영역만 잘라 쓴다 — 전체 화면에는
   운영자의 다른 창(세션 이름, 코드)이 비친다.
 
+## macOS에서 — 같은 패널, 접근성 트리로 실제 마우스 (2026-12-06)
+
+패널은 macOS에서도 같은 명령으로 돈다(`Project/AgentDeskTest/bin/Debug/net10.0/agent-desk-test`, 이 맥은
+`DOTNET_ROOT=$HOME/.dotnet` 필요). 실제 마우스 단계는 `scripts/ui-drag-mac.sh <앱|pid> <from> <to> --desk <exe> --step k/n`
+(내부는 `scripts/mac-ui.swift`: `find`·`dump`·`click`·`drag`). 테스트를 돌리는 터미널에 **손쉬운 사용 권한**이 있어야
+한다(`swift scripts/mac-ui.swift trusted` → yes). 실측: 샌드박스 테스트 번들(0.28.0)의 탭 드래그 3회 `-cli terminal-list`와
+일치, `done`마다 포커스가 터미널로 복귀. 주의: 같은 번들 ID의 테스트 번들은 TestFlight판과 **데이터(컨테이너)를 같이 쓰므로**
+탭 순서 같은 변경은 테스트 뒤 되돌린다. zsh에서는 `U="swift …"; $U`가 단어 분리되지 않으니 스크립트 파일로 실행한다.
+
 ## 모니터가 하나일 때 — 숨은 가상 데스크톱 (2026-12-06)
 
 > 운영자 지침: 단일 모니터에서는 Windows 가상 데스크톱(Main / 테스트)을 쓴다. 테스트 앱은 테스트

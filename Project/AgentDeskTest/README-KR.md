@@ -46,14 +46,23 @@ agent-desk-test done                             # ✕를 누를 때까지 요�
   `CreateProcessW`를 부르므로, 콘솔 창이 뜨지 않고 명령 출력을 받는 호출자가 패널이 쥔 파이프 때문에 기다리는
   일도 없습니다.
 - **OS마다 다른 부분은 `IDeskPlatform` 뒤에 있습니다**(포커스 없는 오버레이, 클릭 통과, 앞 창, 포커스 복귀).
-  Windows는 구현돼 있고, macOS·Linux는 일반 구현(항상 위, 내용이 클릭을 받지 않음, 포커스 복귀는 아직 없음)으로
-  돕니다. 다음은 `NSWindow.ignoresMouseEvents`와 X11의 빈 입력 영역입니다.
+  Windows와 **macOS**는 구현돼 있고, Linux는 일반 구현(항상 위, 내용이 클릭을 받지 않음, 포커스 복귀는 아직
+  없음)으로 돕니다. 다음은 X11의 빈 입력 영역입니다.
 
 만들면서 실측한 것 (Windows 11, 빌드 26300): WinExe일 때는 명령이 바로 돌아와서 연달아 부른 150개가 동시에 돌며
 파일을 두고 다퉜습니다. `FILE_SHARE_DELETE` 없이 읽는 쪽이 있으면 덮어쓰기가 *access denied*로 실패했고, 패널은
 잠깐 못 읽은 순간을 "테스트 없음"으로 보고 닫혔습니다. 또 Windows는 앞에 나설 권한이 있는 프로세스에게만 포커스를
 넘겨주므로, `focus-back`은 `SetForegroundWindow`가 거절되면 Alt를 한 번 눌렀다 떼고 다시 시도한 뒤 결과를
 확인합니다.
+
+macOS (15.6에서 실측, 2026-12-06)는 바인딩 패키지 없이 Objective-C 런타임으로 구현했습니다(`DeskPlatform.Mac.cs`).
+패널은 모든 Space에 보이는 떠 있는 창이고, 테스트가 도는 동안 마우스를 무시합니다. "앞 창"은 맨 앞 **앱**(pid)이고,
+돌려줄 때는 `activate` Apple Event를 씁니다. macOS 14부터는 활성 상태가 아닌 프로세스가 다른 앱을 활성화할 수 없기
+때문입니다. 함정 셋: Avalonia는 액세서리 앱(Dock 아이콘 없음)이어도 시작할 때 자기 앱을 활성화하므로, 패널이 처음 몇
+초 동안 `NSApp.isActive`를 보고 활성화를 곧바로 돌려줍니다. NSWorkspace의 `frontmostApplication`은 호출한 쪽의 런
+루프가 돌아야 바뀌는데 명령줄 호출에는 런 루프가 없어서, 터미널이 앞에 있는데도 `done`이 포커스 복귀 실패를 보고했습니다.
+이제 읽기 전에 런 루프를 한 번 돌립니다. 패널 안에서도 같은 값이 낡아 있었기 때문에(패널이 앞으로 나서기 직전의
+터미널을 읽음), 패널은 자기 앱에 직접 묻습니다.
 
 스크립트가 배운 세 가지 (Windows PowerShell 5.1): UTF-8 **BOM**이 없는 스크립트는 시스템 코드페이지로 읽혀
 한국어 문자열이 깨지고 조용히 실패하므로, 스크립트는 BOM을 붙여 저장합니다. Avalonia의 컨텍스트 메뉴와 하위 메뉴는
@@ -73,6 +82,12 @@ dotnet test  Project/AgentDeskTest.Tests/AgentDeskTest.Tests.csproj     # 헤드
 (`-Path "Smart split>Main left + 4 in a grid"`). AgentZero의 스마트 분할을 이렇게 검증했습니다.
 
 ![Smart split 하위 메뉴가 열려 레이아웃이 미리보기로 그려진 AgentZero 탭 메뉴와, "사용 금지" 패널](docs/agentzero-smart-split-e2e.png)
+
+macOS에서는 `scripts/mac-ui.swift`(`trusted`, `find <앱> <이름>`, `dump`, `click`, `drag`)가 손쉬운 사용(접근성)
+트리를 읽고(Avalonia는 탭 이름을 포함해 컨트롤을 여기에 내보냅니다) 실제 마우스 이벤트를 보냅니다.
+`scripts/ui-drag-mac.sh <앱 또는 pid> <from> <to> --desk <exe> --step k/n`이 `ui-drag.ps1`에 해당합니다. 이들을
+실행하는 터미널에 손쉬운 사용 권한이 필요합니다. 실측: macOS에서 AgentZero 탭 드래그 3회가 `-cli terminal-list`와
+일치했고, `done`마다 포커스가 터미널로 돌아왔습니다.
 
 `scripts/panel-check.ps1`은 패널 자체를 확인합니다. 확장 스타일, 포그라운드 창, 그리고 패널 중앙
 아래의 창이 패널이 아니라 그 밑의 창인지(클릭 통과)를 봅니다.

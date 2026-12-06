@@ -1383,7 +1383,7 @@ red "don't touch" while the test holds them (`hands-off`), green when it lets go
 summary of the reported checks (`result pass|fail "…"`) that stays until its ✕ is clicked, with the focus
 handed back to the window that was in front at `show`. **It is not part of AgentZero**: it references nothing
 here and nothing references it (agent-one's rule), so any desktop app's tests can use it; AgentZero's tests are
-one user. Avalonia on plain `net10.0`, the per-OS pieces behind `IDeskPlatform` (Windows implemented). The
+one user. Avalonia on plain `net10.0`, the per-OS pieces behind `IDeskPlatform` (Windows and macOS implemented; macOS over the Objective-C runtime, real-mouse helpers `scripts/mac-ui.swift` + `ui-drag-mac.sh` over the accessibility tree). The
 protocol is one state file (`%TEMP%\agent-desk-test\state.json`) written under a named mutex and polled by the
 panel. Three measured traps the code encodes: it is a **console** exe so a script's calls apply in order (as a
 WinExe 150 calls ran at once); the panel reads with `FILE_SHARE_DELETE` and treats an unreadable instant as
