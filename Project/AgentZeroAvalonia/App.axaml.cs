@@ -125,6 +125,8 @@ public partial class App : Application
                 CodeCommand = vm.CodeCommandAsync,
                 WorktreeCommand = vm.WorktreeCommandAsync,
                 AttentionCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.AttentionCommand(verb)).GetTask(),
+                WindowCommand = (verb, arg, title) => Dispatcher.UIThread.InvokeAsync(() =>
+                    desktop.MainWindow is { } main ? DesktopPin.Command(main, verb, arg, title) : CliIpcProtocol.ErrorJson("the main window is not up")).GetTask(),
 #if REMOTE_CONTROL
                 RemoteCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.RemoteCommand(verb)).GetTask(),
 #endif
@@ -140,6 +142,20 @@ public partial class App : Application
             // up — starting the app never waits for one; everything else loads on first use.
             desktop.MainWindow.Opened += (_, _) =>
                 _ = Agent.Common.Models.ModelResidency.PreloadAtStartupAsync(m => AppLogger.Log(m));
+            // --desktop <name> / AGENTZERO_DESKTOP: run on that virtual desktop (the single-monitor test loop).
+            // Shown without activation: it is about to leave the person's desktop, and an activated
+            // window would keep the keyboard on the desktop it moved to.
+            if (DesktopPin.Requested(desktop.Args ?? []) is { } wanted)
+            {
+                desktop.MainWindow.ShowActivated = false;
+                desktop.MainWindow.Opened += (sender, _e) =>
+                {
+                    if (sender is not Window main) return;
+                    if (DesktopPin.Move(main, wanted, out _) is { } error)
+                        AppLogger.Log($"[Desktop] --desktop {wanted}: {error}");
+                    Dispatcher.UIThread.Post(() => main.ShowActivated = true);
+                };
+            }
             vm.Wearable?.AutoStart();
 #if REMOTE_CONTROL
             vm.Remote?.AutoStart();

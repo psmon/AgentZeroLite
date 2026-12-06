@@ -50,7 +50,7 @@ public partial class PluginsView : UserControl
         };
         ShowWindowButton.Click += (_, _) =>
         {
-            if (_vm?.Selected is { } s && _floating.TryGetValue(s.Id, out var w)) w.Activate();
+            if (_vm?.Selected is { } s && _floating.TryGetValue(s.Id, out var w)) Services.DesktopPin.Activate(w);
         };
         DockBackButton.Click += (_, _) => { if (_vm?.Selected is { } s) Dock(s.Id); };
         DataContextChanged += (_, _) => Bind(DataContext as PluginsViewModel);
@@ -109,7 +109,7 @@ public partial class PluginsView : UserControl
         DetachedNote.IsVisible = detached;
         DetachedText.Text = $"{sample.DisplayName} is in its own window";
         DetachButton.Content = detached ? "↩ Dock back" : "⧉ Detach";
-        if (detached && !window!.IsActive) window.Activate();
+        if (detached && !window!.IsActive) Services.DesktopPin.Activate(window);
     }
 
     // ── detach / dock (the WPF host's FloatingWebDevWindow) ──

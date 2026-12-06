@@ -146,7 +146,7 @@ public partial class TerminalsView : UserControl
         if (tab is not null && _controls.TryGetValue(tab, out var active))
         {
             // Selecting a detached tab (its chip, ACTIVE SESSIONS) brings its window forward.
-            if (_floating.TryGetValue(tab, out var window) && !window.IsActive) window.Activate();
+            if (_floating.TryGetValue(tab, out var window) && !window.IsActive) Services.DesktopPin.Activate(window);
             Dispatcher.UIThread.Post(active.FocusTerminal, DispatcherPriority.Background);
         }
     }
@@ -596,7 +596,7 @@ public partial class TerminalsView : UserControl
                         var dialog = new ResumeSessionDialog(target.DisplayName, $"{ws.DisplayName}/{tab.Title} · {ws.DirectoryPath}", sessions, tool.Name, tabLast,
                             // Asked now, with the question on screen: the tabs queued before this one have chosen.
                             _vm?.SessionsOpenElsewhere(tab));
-                        choice = await dialog.ShowDialog<ResumeChoice?>(owner) ?? dialog.Result;
+                        choice = await Services.DesktopPin.ShowDialogAsync<ResumeChoice>(dialog, owner) ?? dialog.Result;
                     }
                 }
                 finally

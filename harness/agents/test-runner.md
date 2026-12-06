@@ -201,6 +201,10 @@ maximized on the secondary monitor, away from the operator's working screen
 (single monitor → left in place). Rules and the measured DPI pitfalls:
 `harness/knowledge/test-runner/gui-e2e-display.md`.
 
+**Single monitor** (the operator's case since 2026-12-06): launch the Avalonia Debug GUI with
+`--desktop 테스트` and drive it only through `-cli` (`window list | press | capture`) — never input or
+UI Automation, which take the operator's screen. Same knowledge file, "모니터가 하나일 때".
+
 ## What the Runner does NOT do
 
 - Does **not** run after `git commit`, `git push`, code refactors of

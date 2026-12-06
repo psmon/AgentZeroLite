@@ -73,6 +73,9 @@ internal sealed class CliCommandRouter
     /// <summary>Agent-needs-you notifications: <c>attention status|test</c> (verb) → reply; null in tests.</summary>
     public Func<string, Task<string>>? AttentionCommand { get; set; }
 
+    /// <summary><c>window status | desktop &lt;name&gt; | list | press &lt;button&gt; | capture [file]</c> (verb, arg, title) — virtual desktop, buttons, pictures.</summary>
+    public Func<string, string, string, Task<string>>? WindowCommand { get; set; }
+
     /// <summary>The Remote page: <c>remote status|start|stop|pin</c> (verb) → reply; null where it is compiled out (Store builds) and in tests.</summary>
     public Func<string, Task<string>>? RemoteCommand { get; set; }
 
@@ -171,6 +174,11 @@ internal sealed class CliCommandRouter
                         return AttentionCommand is null
                             ? Task.FromResult(CliIpcProtocol.ErrorJson("notifications are not available in this host"))
                             : AttentionCommand(Str(root, "verb").ToLowerInvariant());
+
+                    case "window":
+                        return WindowCommand is null
+                            ? Task.FromResult(CliIpcProtocol.ErrorJson("window control is not available in this host"))
+                            : WindowCommand(Str(root, "verb").ToLowerInvariant(), Str(root, "arg"), Str(root, "title"));
 
                     case "remote":
                     case "remote-pin":   // the WPF host's verb

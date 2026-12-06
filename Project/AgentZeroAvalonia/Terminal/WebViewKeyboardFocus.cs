@@ -30,6 +30,9 @@ internal static class WebViewKeyboardFocus
     /// <summary>Focus the control and, on Windows, move WebView2's keyboard focus into the page.</summary>
     public static void Focus(NativeWebView view)
     {
+        // On a hidden virtual desktop, WebView2 taking the keyboard activates the window — and Windows
+        // then switches the person's screen to it (Services.DesktopPin).
+        if (Services.DesktopPin.Away) return;
         try { view.Focus(); } catch { }
         if (!OperatingSystem.IsWindows()) return;
         try

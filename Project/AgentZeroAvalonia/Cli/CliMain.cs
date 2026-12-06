@@ -80,6 +80,7 @@ internal static class CliMain
             "worktree" => Worktree(client, rest),
             "agent-state" => AgentState(client),
             "attention" => Attention(client, rest),
+            "window" => Window(client, rest),
             "remote" => Remote(client, rest),
             "remote-pin" => Remote(client, ["pin"]),
             "cost" => Cost(rest),
@@ -283,6 +284,46 @@ internal static class CliMain
         return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
     }
 
+    /// <summary>
+    /// <c>window status | desktop &lt;name|number&gt; | list | press &lt;button&gt; | capture [file.png]</c> — the
+    /// single-monitor test loop, run like a headless browser: the GUI on another Windows virtual desktop
+    /// (it moves itself; only the owning process may), its buttons pressed in-process and its windows
+    /// captured while hidden, so the person's screen, keyboard and mouse never change hands.
+    /// </summary>
+    private static int Window(CliClient client, string[] args)
+    {
+        var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
+        if (verb is "help" or "--help" or "-h")
+        {
+            Console.WriteLine("Usage: AgentZeroLite -cli window <verb> [--title <part of a window title>]");
+            Console.WriteLine("  status            The main window's virtual desktop, whether it is on screen, and the desktops");
+            Console.WriteLine("  desktop <name>    Move the GUI to that virtual desktop (Task View name or 1-based number); every");
+            Console.WriteLine("                    window it opens later goes there too, and none is activated while it is hidden");
+            Console.WriteLine("  list              Open windows (dialogs too) and the buttons in each");
+            Console.WriteLine("  press <button>    Press a button by its text, in-process - no input, no focus change");
+            Console.WriteLine("                    (newest window first, or the one --title names)");
+            Console.WriteLine("  capture [file]    PNG of the main window (or --title's), also while hidden (default: %TEMP%)");
+            Console.WriteLine("Launch straight onto a desktop: AgentZeroLite.exe --desktop <name>  (or AGENTZERO_DESKTOP=<name>)");
+            return 0;
+        }
+        var rest = args.Skip(1).ToList();
+        var title = "";
+        var at = rest.FindIndex(a => a.Equals("--title", StringComparison.OrdinalIgnoreCase));
+        if (at >= 0 && at + 1 < rest.Count)
+        {
+            title = rest[at + 1];
+            rest.RemoveRange(at, 2);
+        }
+        var arg = string.Join(' ', rest);
+        // The GUI resolves paths against its own folder; a relative file means this shell's.
+        if (verb == "capture" && arg.Trim().Trim('"').Length > 0) arg = Path.GetFullPath(arg.Trim().Trim('"'));
+        var payload = new System.Text.Json.Nodes.JsonObject { ["command"] = "window", ["verb"] = verb, ["arg"] = arg, ["title"] = title };
+        var reply = client.Send(payload.ToJsonString());
+        if (reply is null) return client.NoWait ? 0 : 1;
+        Console.WriteLine(reply);
+        return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
+    }
+
     private static int Remote(CliClient client, string[] args)
     {
         var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
@@ -396,6 +437,7 @@ internal static class CliMain
         Console.WriteLine("  plugin list|open|call|capture ...    The Plugins page (WebDev plugins); 'plugin help' for options");
         Console.WriteLine("  agent-state                          Detected agent state per terminal + attention rollup");
         Console.WriteLine("  attention status | test              \"An agent needs you\" notifications (popup + taskbar / Dock)");
+        Console.WriteLine("  window status | desktop <name> | list | press <button> | capture [file]   Test on another virtual desktop");
         Console.WriteLine("  remote status|start|stop|pin|open    Remote: the terminals from a browser (download builds only)");
         Console.WriteLine("  cost [--all] [--json]                Agent spend this month by model / project vs the cap (no GUI needed)");
         Console.WriteLine("  webview2 status | install            The WebView2 runtime terminals need on Windows (no GUI needed)");

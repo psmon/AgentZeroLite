@@ -518,6 +518,17 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   `worktree-` prefix dropped: `worktree-analysis-doc` → `AD`), drawn on the avatar's lower-right corner. With
   *all workspaces* on, a zone too small for avatars lists its tabs as a grid of names (state dot + title; the
   rest in the tooltip) — measured down to ~92×90 px zones.
+- **Testing on a hidden virtual desktop** (single monitor; `Services/DesktopPin`, ZeroCommon `Os/VirtualDesktops`):
+  `AgentZeroLite.exe --desktop <name>` (or `AGENTZERO_DESKTOP`, or `-cli window desktop <name>`) puts the GUI on that
+  Windows virtual desktop and keeps every window it opens there; `-cli window list | press <button> | capture [file]
+  [--title …]` drive and see it while it is hidden. The rule is the operator's: **their screen, keyboard and mouse never
+  change hands**, like a headless browser. Measured (build 26300): only the owning process may move a window (the app
+  moves itself); and Windows switches the person's screen to any window on another desktop that becomes active — four
+  paths did that and are closed while `DesktopPin.Away` (a window shown away → `ShowActivated` off; a modal's close →
+  Avalonia's `owner.Activate()`, so dialogs go through `DesktopPin.ShowDialogAsync`; a web view's focus → WebView2
+  activates, refused; UI Automation `Invoke` → activates first, so tests press in-process). A new path logs
+  `[Desktop] … was activated while on a hidden desktop` with its stack. Hidden windows are captured with PrintWindow
+  (`WindowsOsControl.Capture` on a cloaked window). Test procedure: `harness/knowledge/test-runner/gui-e2e-display.md`.
 - **Plugin development without a restart**: `-cli plugin sync <folder>` makes the installed copy match a source
   folder in place (`WebDevPluginInstaller.SyncFromFolder`: changed files written, dropped ones removed, the
   folder never deleted) and reloads the open page; `-cli plugin reload <id>` reloads only. Plugin files are

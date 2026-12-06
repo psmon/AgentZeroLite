@@ -16,7 +16,8 @@
 
    - 보조 모니터는 주 모니터가 아닌 것 중 왼쪽부터 첫 번째다. 창을 복원(restore)한 뒤 작업 영역
      안으로 옮기고 최대화한다.
-   - 모니터가 하나면 창을 그대로 두고 "single monitor"를 출력한다. 오류가 아니므로 테스트를 계속한다.
+   - 모니터가 하나면 창을 그대로 두고 "single monitor"를 출력한다. 이때는 아래 **"모니터가 하나일 때 —
+     숨은 가상 데스크톱"** 방식으로 띄운다 (Avalonia 기본 호스트).
 2. 키 입력(SendKeys, `os_key_press`)을 보내려면 창을 활성화해야 한다. 활성화는 위치와 무관하게
    동작하지만, 운영자가 주 화면에서 타이핑하던 입력과 섞일 수 있으니 키 입력 단계는 짧게 끝낸다.
 3. 스크린샷은 창 핸들 기준(PrintWindow)으로 찍는다. 화면 좌표 캡처는 보조 모니터 좌표(음수 X 등)를
@@ -24,6 +25,43 @@
    그러지 않으면 배율이 걸린 모니터에서 창 오른쪽이 잘린 이미지가 나온다(2026-11-03 실측).
 4. 검증이 끝나면 띄운 Debug GUI는 직접 종료한다(`Stop-Process -Id $p.Id`). 운영자가 쓰는 Store/릴리스판은
    건드리지 않는다. Debug 빌드는 뮤텍스, CLI 파이프, 데이터 프로필이 따로라서 나란히 떠 있어도 된다.
+
+## 모니터가 하나일 때 — 숨은 가상 데스크톱 (2026-12-06)
+
+> 운영자 지침: 단일 모니터에서는 Windows 가상 데스크톱(Main / 테스트)을 쓴다. 테스트 앱은 테스트
+> 데스크톱에서 돌고, 운영자의 화면·키보드·마우스는 **한 번도 넘어가지 않아야** 한다 — Playwright의
+> headless처럼. 운영자는 보고 싶을 때만 데스크톱을 전환한다.
+
+```powershell
+$exe = "Project/AgentZeroAvalonia/bin/Debug/net10.0/AgentZeroLite.exe"
+$p = Start-Process $exe -ArgumentList '--desktop','테스트' -PassThru   # 이름 또는 1부터의 번호
+& $exe -cli window status                       # away=true 이어야 한다 (고정됨 + 화면 밖)
+& $exe -cli window list                         # 열린 창(대화상자 포함)과 버튼들
+& $exe -cli window press "Close terminal"       # 앱 안에서 버튼 클릭 — 입력·포커스 이동 없음
+& $exe -cli window capture shot.png --title Resume   # 숨은 창도 PNG로
+Stop-Process -Id $p.Id
+```
+
+규칙 (모두 실측에서 나왔다, Windows 11 26300):
+
+1. **조작은 `-cli`로만.** SendKeys·마우스·`os_*` 입력, **UI Automation `InvokePattern`도 쓰지 않는다** —
+   UIA Invoke는 누르기 전에 창을 활성화하고, 숨은 데스크톱의 창이 활성화되면 Windows가 운영자의
+   화면을 그 데스크톱으로 넘긴다. 버튼은 `window press`(버튼 자신의 automation peer, 앱 안)로 누른다.
+2. 앱은 **자기 창만** 옮길 수 있다(`IVirtualDesktopManager.MoveWindowToDesktop`, 남의 창은 거부). 그래서
+   외부 스크립트가 아니라 `--desktop` / `-cli window desktop`으로 앱이 스스로 옮긴다. 데스크톱 목록·이름은
+   레지스트리(`Explorer\VirtualDesktops`)에서 읽는다.
+3. 숨은 창 캡처는 PrintWindow(`PW_RENDERFULLCONTENT`) — 화면 BitBlt로는 다른 데스크톱의 창이 안 찍힌다.
+   `WindowsOsControl.Capture`가 cloaked 창이면 자동으로 이 경로를 쓴다.
+4. 화면이 넘어가면: 앱 로그(`%LOCALAPPDATA%\AgentZeroLite-Debug\logs\app-log.txt`)의
+   `[Desktop] '…' was activated while on a hidden desktop` 줄에 **호출 스택**이 있다. 지금까지 막은 경로는
+   `Services/DesktopPin`의 주석에 있다(숨은 채 표시된 창의 활성화, 모달 종료 시 owner.Activate, 웹뷰 포커스,
+   UIA Invoke). 새 경로가 나오면 같은 방식으로 막고 그 목록에 더한다.
+5. 포그라운드·데스크톱 감시는 0.05초 간격 폴링으로 한다(GetForegroundWindow + 레지스트리
+   `CurrentVirtualDesktop`). 검증 기준: 테스트 내내 포그라운드 pid와 현재 데스크톱이 운영자 것 그대로.
+
+실측 (2026-12-06, 단일 모니터, 데스크톱 `Maiin` / `테스트`): 운영자 셸의 자식으로 띄운 Debug GUI
+(포그라운드 권한을 물려받는 가장 불리한 조건)가 시작 → 질문 창 2개 → `press` 2회 → 캡처를 하는 45초 동안
+포그라운드는 운영자의 창, 현재 데스크톱은 `Maiin`에서 바뀌지 않았다.
 
 ## 실측 기록
 

@@ -192,6 +192,7 @@ public sealed class WindowsOsControl : IOsControl
     public OsCapture? Capture(long hwnd, bool grayscale, int maxWidth = 1920, int maxHeight = 1080)
     {
         int x, y, w, h;
+        var fromWindow = IntPtr.Zero;
         if (hwnd == 0)
         {
             x = GetSystemMetrics(SM_XVIRTUALSCREEN);
@@ -204,10 +205,13 @@ public sealed class WindowsOsControl : IOsControl
             var handle = new IntPtr(hwnd);
             if (!IsWindow(handle) || IsIconic(handle) || !GetWindowRect(handle, out var r)) return null;
             (x, y, w, h) = (r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+            // A cloaked window — on another virtual desktop, say — is not on the screen, so the
+            // screen copy would show whatever is there instead. Ask the window to draw itself.
+            if (IsCloaked(handle)) fromWindow = handle;
         }
         if (w <= 0 || h <= 0) return null;
 
-        var bgra = Grab(x, y, w, h);
+        var bgra = fromWindow != IntPtr.Zero ? GrabWindow(fromWindow, w, h) : Grab(x, y, w, h);
         var scale = Math.Min(1.0, Math.Min((double)maxWidth / w, (double)maxHeight / h));
         var ow = Math.Max(1, (int)(w * scale));
         var oh = Math.Max(1, (int)(h * scale));
@@ -231,6 +235,16 @@ public sealed class WindowsOsControl : IOsControl
 
     /// <summary>BitBlt the screen rectangle and read it back as top-down 32-bit BGRA.</summary>
     private static byte[] Grab(int x, int y, int w, int h)
+        => Read(w, h, (mem, screen) => BitBlt(mem, 0, 0, w, h, screen, x, y, SRCCOPY | CAPTUREBLT));
+
+    /// <summary>
+    /// The window drawn into a bitmap by itself (PrintWindow, PW_RENDERFULLCONTENT so DirectComposition
+    /// and WebView2 content are included) — for a window that is not on the screen.
+    /// </summary>
+    private static byte[] GrabWindow(IntPtr hwnd, int w, int h)
+        => Read(w, h, (mem, _) => PrintWindow(hwnd, mem, PW_RENDERFULLCONTENT));
+
+    private static byte[] Read(int w, int h, Action<IntPtr, IntPtr> draw)
     {
         var screen = GetDC(IntPtr.Zero);
         var mem = CreateCompatibleDC(screen);
@@ -238,7 +252,7 @@ public sealed class WindowsOsControl : IOsControl
         var old = SelectObject(mem, bmp);
         try
         {
-            BitBlt(mem, 0, 0, w, h, screen, x, y, SRCCOPY | CAPTUREBLT);
+            draw(mem, screen);
             SelectObject(mem, old);
             var info = new BITMAPINFOHEADER
             {
@@ -422,6 +436,8 @@ public sealed class WindowsOsControl : IOsControl
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    private const uint PW_RENDERFULLCONTENT = 0x2;
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint flags);
     [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
     [DllImport("gdi32.dll")] private static extern int GetDIBits(IntPtr dc, IntPtr bmp, uint start, uint lines, byte[] bits, ref BITMAPINFOHEADER info, uint usage);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);

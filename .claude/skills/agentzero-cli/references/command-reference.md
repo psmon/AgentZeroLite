@@ -154,6 +154,7 @@ Read-only verbs always available; input verbs gated by `--allow-input` or env
 | `bot-ask <text…>` | Ask AgentBot in AI mode (starts an agent-loop turn). |
 | `code open [path]\|close\|status` | The code view (bottom panel). `code view preview\|plain` for Markdown; `code tab files\|gitlog\|diff\|ai` picks the face — `diff` is the working tree against HEAD (untracked included), `ai` what the bot's AI mode wrote this run. `code status` carries `gitLog` and `diff` (source, summary, rows, notes, aiChanges). |
 | `attention status\|test` | "An agent needs you" notifications: the settings in effect, or a sample alert (corner popup + taskbar flash / Dock bounce). |
+| `window status\|desktop <name\|n>\|list\|press <button>\|capture [file]` | Test a GUI on another Windows virtual desktop without taking the operator's screen, keyboard or mouse: `desktop` moves the GUI there (or launch it with `--desktop <name>` / `AGENTZERO_DESKTOP`), `list` names every open window (dialogs too) and its buttons, `press` clicks one **in-process** (never UIA — UIA activates the window and the screen follows it), `capture` takes a PNG of the main window or `--title <part>`'s while hidden. `status.away` = pinned and off screen. |
 | `mcp list\|import\|refresh\|allow\|deny\|call …` | MCP servers for AI mode; `mcp help`. |
 | `plugin list\|open\|call\|capture\|detach\|dock …` | The Plugins page; `call` runs `window.zero.invoke` inside the page. |
 | `selftest pty\|ipc\|secrets\|all` | CI self-checks; **no GUI**. |

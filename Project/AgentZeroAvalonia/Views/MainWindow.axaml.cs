@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         if (_codeWindow is not null)
         {
             if (_codeWindow.WindowState == WindowState.Minimized) _codeWindow.WindowState = WindowState.Normal;
-            _codeWindow.Activate();
+            Services.DesktopPin.Activate(_codeWindow);
             return;
         }
         _codeWindow = new CodeWindow { DataContext = _botVm.Code };
@@ -179,7 +179,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_botWindow is not null) { _botWindow.Activate(); return; }
+        if (_botWindow is not null) { Services.DesktopPin.Activate(_botWindow); return; }
 
         _botWindow = new AgentBotWindow { DataContext = _botVm.Bot };
         _botWindow.EmbedRequested += () => _botVm.EmbedBot();
