@@ -15,6 +15,7 @@ Windows 쪽 선례는 `Docs/avalonia-v2/microsoft-store.md` §6(4차 만에 통�
 | 버전 ID | `ec895cda-2710-4017-a0c7-dfaa1cc52f1d`(첫 출시라 0.25.8부터 같은 버전 레코드, 문자열만 바뀜) · 빌드 ID `fa5f606e-3f78-4b1c-9157-a9f26fd24513` · 심사 메모(review detail) `87f61568-ec0b-4507-988b-67ee3eb1d369` |
 | 출시 방식 | **MANUAL** — 승인돼도 운영자가 출시를 눌러야 공개 |
 | 판매 지역 | 전 지역 **중국 본토 제외**(가이드라인 5) |
+| TestFlight | 외부 그룹 **Public Beta** `cee51229-c726-489a-be68-d6820d944fb8` · 공개 링크 **https://testflight.apple.com/join/j6yhYKsa**(인원 제한 없음) · 2026-12-06부터 **설치 페이지(Home/index.html)·README의 macOS 공식 설치 경로** — 정식판 출시 전까지. 새 빌드는 Public Beta 그룹에 추가 + 베타 심사 제출해야 링크 사용자에게 보인다(`asc builds add-groups --build-id … --group cee51229-… --submit --confirm`) |
 | 남은 일 | 대한민국 연락처 확인(App Store Connect → 비즈니스) — Apple 측 오류로 미완. 제출은 막지 않았다. 빈 초안 submission `fe965f27-…`(항목 0, 취소 불가 상태) — 무시 |
 
 ### 심사 이력

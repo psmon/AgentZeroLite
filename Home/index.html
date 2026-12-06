@@ -80,6 +80,13 @@ h3{font-size:18px;color:var(--cyan);margin-top:2em}
 .btn:hover{border-color:var(--mint);color:var(--mint);border-bottom-color:var(--mint)}
 .btn.primary{background:linear-gradient(180deg,#1a3049,#14143A);border-color:var(--cyan);color:var(--cyan)}
 .btn.primary:hover{border-color:var(--mint);color:var(--mint);background:linear-gradient(180deg,#132430,#14143A)}
+/* macOS visitors: the TestFlight beta comes first (body.os-mac is set by the OS check at the end) */
+.mac-only{display:none}
+body.os-mac .mac-only{display:block}
+body.os-mac .cta-row .mac-beta{order:-1;background:linear-gradient(180deg,#1a3049,#14143A);border-color:var(--cyan);color:var(--cyan)}
+body.os-mac #install .grid .mac-card{order:-1}
+.mac-hint{max-width:640px;margin:16px auto 0;padding:10px 14px;border:1px solid var(--cyan);border-radius:6px;background:var(--bg-card);font-size:13.5px;color:var(--text-soft);text-align:center}
+.steps{margin:10px 0 0;padding-left:20px;color:var(--text-soft);font-size:13.5px;line-height:1.7}
 
 /* ─── Feature grid ─── */
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px}
@@ -285,7 +292,15 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
       <span class="ko">⬇ Windows 설치판 <span data-az-version></span></span>
       <span class="en">⬇ Windows installer <span data-az-version></span></span>
     </a>
-    <a class="btn" href="#install"><span class="ko">macOS · Ubuntu 테스트 빌드</span><span class="en">macOS · Ubuntu test builds</span></a>
+    <a class="btn mac-beta" href="https://testflight.apple.com/join/j6yhYKsa" target="_blank" rel="noopener">
+      <span class="ko">🍎 macOS 베타 설치 (TestFlight)</span>
+      <span class="en">🍎 Install the macOS beta (TestFlight)</span>
+    </a>
+    <a class="btn" href="#install"><span class="ko">Ubuntu 테스트 빌드 · 다른 설치</span><span class="en">Ubuntu test build · other installs</span></a>
+  </div>
+  <div class="mac-only mac-hint">
+    <span class="ko">🍎 Mac에서 보고 계시네요. Apple 베타 심사를 통과한 <strong>TestFlight 베타</strong>가 macOS용 공식 설치 경로입니다 — <a href="#install-mac">설치 방법 보기</a></span>
+    <span class="en">🍎 You are on a Mac. The <strong>TestFlight beta</strong>, which passed Apple's beta review, is the official way to install on macOS — <a href="#install-mac">see how</a></span>
   </div>
   <div class="cta-row nav-row">
     <a class="btn" href="#terminals"><span class="ko">🖥 터미널</span><span class="en">🖥 Terminals</span></a>
@@ -519,8 +534,8 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
         <li><span class="rm-n">3</span><span><strong>Keys a phone lacks</strong> — Esc, Tab, Ctrl+C, arrows and Enter as buttons; answer an agent's question away from your desk.</span></li>
         <li><span class="rm-n">4</span><span><strong>Send a line</strong> — whatever your keyboard or input method typed.</span></li>
       </ul>
-      <p class="ko" style="color:var(--text-dim);font-size:13px">처음 한 번 앱이 보여 주는 일회용 코드로 브라우저를 짝짓고, 켜기 전에는 아무것도 열려 있지 않습니다. 설치판·ZIP·macOS·Ubuntu <strong>다운로드판에만</strong> 있고 Microsoft Store판에는 없습니다. (그림은 화면 구성을 설명하기 위해 그린 것입니다.)</p>
-      <p class="en" style="color:var(--text-dim);font-size:13px">A browser pairs once with a one-time code shown in the app, and nothing listens until you turn it on. In the <strong>downloaded builds only</strong> (installer, ZIP, macOS, Ubuntu); the Microsoft Store edition leaves it out. (The picture is drawn to explain the layout.)</p>
+      <p class="ko" style="color:var(--text-dim);font-size:13px">처음 한 번 앱이 보여 주는 일회용 코드로 브라우저를 짝짓고, 켜기 전에는 아무것도 열려 있지 않습니다. 설치판·ZIP·macOS .pkg·Ubuntu <strong>다운로드판에만</strong> 있고 Microsoft Store판과 macOS TestFlight판에는 없습니다. (그림은 화면 구성을 설명하기 위해 그린 것입니다.)</p>
+      <p class="en" style="color:var(--text-dim);font-size:13px">A browser pairs once with a one-time code shown in the app, and nothing listens until you turn it on. In the <strong>downloaded builds only</strong> (installer, ZIP, macOS .pkg, Ubuntu); the Microsoft Store and macOS TestFlight editions leave it out. (The picture is drawn to explain the layout.)</p>
     </div>
   </div>
 </section>
@@ -558,8 +573,8 @@ AgentZeroLite.exe -cli bot-ask "what is the Codex tab doing?" # ask AgentBot in 
 <section class="section" id="install">
   <h2 class="ko">🛠 설치</h2>
   <h2 class="en">🛠 Install</h2>
-  <p class="ko" style="color:var(--text-soft)">Windows 10/11 x64가 공식 지원 대상이며, <strong>Microsoft Store</strong>판을 추천합니다. macOS(Apple Silicon)와 Ubuntu/Debian x64는 테스트 빌드입니다. 모두 <strong>자가 포함(self-contained)</strong> 빌드라 .NET을 따로 설치할 필요가 없습니다.</p>
-  <p class="en" style="color:var(--text-soft)">Windows 10/11 x64 is the supported platform, and the <strong>Microsoft Store</strong> edition is recommended. macOS (Apple Silicon) and Ubuntu/Debian x64 are test builds. Every build is <strong>self-contained</strong>, so there is no .NET to install.</p>
+  <p class="ko" style="color:var(--text-soft)">Windows 10/11 x64는 <strong>Microsoft Store</strong>판을, macOS(Apple Silicon)는 Apple 베타 심사를 통과한 <strong>TestFlight 베타</strong>를 추천합니다. Ubuntu/Debian x64는 테스트 빌드입니다. 모두 <strong>자가 포함(self-contained)</strong> 빌드라 .NET을 따로 설치할 필요가 없습니다.</p>
+  <p class="en" style="color:var(--text-soft)">On Windows 10/11 x64 the <strong>Microsoft Store</strong> edition is recommended; on macOS (Apple Silicon), the <strong>TestFlight beta</strong>, which passed Apple's beta review. Ubuntu/Debian x64 is a test build. Every build is <strong>self-contained</strong>, so there is no .NET to install.</p>
 
   <div class="grid" style="margin-top:18px">
     <div class="card accent-magenta">
@@ -619,25 +634,31 @@ AgentZeroLite.exe -cli bot-ask "what is the Codex tab doing?" # ask AgentBot in 
       </p>
     </div>
 
-    <div class="card">
-      <span class="tag">MACOS · TEST BUILD</span>
-      <h4 class="ko">macOS (Apple Silicon) — 테스트 빌드</h4>
-      <h4 class="en">macOS (Apple Silicon) — test build</h4>
-      <p class="ko">설치 마법사(.pkg)로 <code>/Applications</code>에 설치합니다(macOS 12 이상). Apple Developer ID 서명 + 공증을 마쳐 더블클릭으로 설치됩니다. 로컬 LLM은 없고, AI 모드는 외부(OpenAI 호환) 공급자를 씁니다. <em>v0.26.9에는 .pkg가 빠져 있어, 다음 릴리스 전까지는 v0.26.8의 것을 받으세요.</em></p>
-      <p class="en">The installer (.pkg) puts it in <code>/Applications</code> (macOS 12 or later). Signed with an Apple Developer ID and notarized, so a double-click installs it. No local LLM — AI mode uses an external (OpenAI-compatible) provider. <em>v0.26.9 shipped without the .pkg; use v0.26.8's until the next release.</em></p>
+    <div class="card accent-magenta mac-card" id="install-mac">
+      <span class="tag">MACOS · TESTFLIGHT · RECOMMENDED</span>
+      <h4 class="ko">macOS (Apple Silicon) — TestFlight 베타 (추천)</h4>
+      <h4 class="en">macOS (Apple Silicon) — TestFlight beta (recommended)</h4>
+      <p class="ko">Mac App Store 정식판이 심사를 받는 동안 macOS는 <strong>TestFlight 베타</strong>가 공식 설치 경로입니다. Apple의 베타 심사를 통과한 App Store 빌드(앱 샌드박스)이고, 새 빌드는 TestFlight가 알려 주고 <strong>업데이트</strong>합니다. macOS 12 이상. 로컬 LLM은 없고 AI 모드는 외부(OpenAI 호환) 공급자를 씁니다.</p>
+      <p class="en">While the Mac App Store edition is in review, the <strong>TestFlight beta</strong> is the official way to install on macOS. It is the App Store build (App Sandbox) that passed Apple's beta review, and TestFlight tells you about new builds and <strong>updates</strong> it. macOS 12 or later. No local LLM — AI mode uses an external (OpenAI-compatible) provider.</p>
+      <ol class="steps ko">
+        <li>Mac App Store에서 <a href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener">TestFlight</a> 앱을 설치합니다.</li>
+        <li>아래 베타 링크를 Mac에서 열고 <strong>수락</strong> → <strong>설치</strong>를 누릅니다.</li>
+        <li>설치된 AgentZero Lite는 Launchpad / 응용 프로그램에서 엽니다.</li>
+      </ol>
+      <ol class="steps en">
+        <li>Install the <a href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener">TestFlight</a> app from the Mac App Store.</li>
+        <li>Open the beta link below on your Mac, then <strong>Accept</strong> → <strong>Install</strong>.</li>
+        <li>Open AgentZero Lite from Launchpad / Applications.</li>
+      </ol>
       <p style="margin-top:10px">
-        <a class="btn"
-           data-az-asset="mac"
-           href="https://github.com/psmon/AgentZeroLite/releases/tag/v0.26.8"
-           target="_blank" rel="noopener">
-          <span class="ko">⬇ macOS .pkg 받기</span>
-          <span class="en">⬇ Download macOS .pkg</span>
+        <a class="btn primary" href="https://testflight.apple.com/join/j6yhYKsa" target="_blank" rel="noopener">
+          <span class="ko">🍎 TestFlight로 베타 설치</span>
+          <span class="en">🍎 Install the beta with TestFlight</span>
         </a>
       </p>
-      <p style="margin-top:8px;color:var(--text-dim);font-size:12px">
-        <span class="ko">파일명: </span><span class="en">Filename: </span>
-        <code data-az-filename="mac">AgentZeroLite-v0.26.8-osx-arm64.pkg</code>
-      </p>
+      <p style="margin-top:8px;color:var(--text-dim);font-size:12px"><span class="ko">베타 링크: </span><span class="en">Beta link: </span><code>testflight.apple.com/join/j6yhYKsa</code></p>
+      <p class="ko" style="margin-top:12px;color:var(--text-dim);font-size:12.5px">직접 받기를 원하면 Developer ID 서명·공증된 <a data-az-asset="mac" href="https://github.com/psmon/AgentZeroLite/releases/tag/v0.26.8" target="_blank" rel="noopener">.pkg 테스트 빌드</a>(<code data-az-filename="mac">AgentZeroLite-v0.26.8-osx-arm64.pkg</code>)도 있습니다. 샌드박스가 없고 📡 리모트가 들어 있지만, 업데이트는 새 .pkg를 덮어 설치해야 합니다.</p>
+      <p class="en" style="margin-top:12px;color:var(--text-dim);font-size:12.5px">To download it yourself there is also a Developer ID signed and notarized <a data-az-asset="mac" href="https://github.com/psmon/AgentZeroLite/releases/tag/v0.26.8" target="_blank" rel="noopener">.pkg test build</a> (<code data-az-filename="mac">AgentZeroLite-v0.26.8-osx-arm64.pkg</code>). It has no sandbox and includes 📡 Remote, but you update it by installing the new .pkg over it.</p>
     </div>
 
     <div class="card">
@@ -682,13 +703,13 @@ dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release</code
   <h3 class="ko" style="margin-top:2em">어떤 판을 받을까</h3>
   <h3 class="en" style="margin-top:2em">Which edition?</h3>
   <table class="cmd-table">
-    <thead><tr><th></th><th>Microsoft Store</th><th class="ko">Windows 설치판 / ZIP</th><th class="en">Windows installer / ZIP</th><th class="ko">macOS (테스트)</th><th class="en">macOS (test)</th><th class="ko">Ubuntu (테스트)</th><th class="en">Ubuntu (test)</th></tr></thead>
+    <thead><tr><th></th><th>Microsoft Store</th><th class="ko">Windows 설치판 / ZIP</th><th class="en">Windows installer / ZIP</th><th class="ko">macOS (TestFlight 베타)</th><th class="en">macOS (TestFlight beta)</th><th class="ko">Ubuntu (테스트)</th><th class="en">Ubuntu (test)</th></tr></thead>
     <tbody>
       <tr><td class="ko">터미널 · 워크스페이스 · AI 모드 · 플러그인</td><td class="en">Terminals · workspaces · AI mode · plugins</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
-      <tr><td class="ko">📡 리모트 (휴대폰·다른 PC에서 터미널)</td><td class="en">📡 Remote (terminals from a phone or another PC)</td><td>—</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td class="ko">📡 리모트 (휴대폰·다른 PC에서 터미널)</td><td class="en">📡 Remote (terminals from a phone or another PC)</td><td>—</td><td>✅</td><td class="ko">— (.pkg에는 있음)</td><td class="en">— (in the .pkg)</td><td>✅</td></tr>
       <tr><td class="ko">로컬 LLM</td><td class="en">Local LLM</td><td>✅</td><td>✅</td><td class="ko">— (외부 공급자)</td><td class="en">— (external provider)</td><td class="ko">— (외부 공급자)</td><td class="en">— (external provider)</td></tr>
-      <tr><td class="ko">업데이트</td><td class="en">Updates</td><td class="ko">자동</td><td class="en">Automatic</td><td class="ko">새 Setup.exe 덮어 설치</td><td class="en">Install the new Setup.exe over it</td><td class="ko">새 .pkg 덮어 설치</td><td class="en">Install the new .pkg over it</td><td class="ko">설치 한 줄 다시 실행</td><td class="en">Run the install line again</td></tr>
-      <tr><td class="ko">데이터 위치</td><td class="en">Where data lives</td><td class="ko">패키지 전용 저장소</td><td class="en">The package's private store</td><td><code>%LOCALAPPDATA%\AgentZeroLite</code></td><td><code>~/Library/Application Support/AgentZeroLite</code></td><td><code>~/.local/share/AgentZeroLite</code></td></tr>
+      <tr><td class="ko">업데이트</td><td class="en">Updates</td><td class="ko">자동</td><td class="en">Automatic</td><td class="ko">새 Setup.exe 덮어 설치</td><td class="en">Install the new Setup.exe over it</td><td class="ko">TestFlight가 자동</td><td class="en">Automatic, through TestFlight</td><td class="ko">설치 한 줄 다시 실행</td><td class="en">Run the install line again</td></tr>
+      <tr><td class="ko">데이터 위치</td><td class="en">Where data lives</td><td class="ko">패키지 전용 저장소</td><td class="en">The package's private store</td><td><code>%LOCALAPPDATA%\AgentZeroLite</code></td><td><code>~/Library/Containers/com.psmon.agentzerolite</code></td><td><code>~/.local/share/AgentZeroLite</code></td></tr>
     </tbody>
   </table>
 
@@ -737,6 +758,19 @@ dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release</code
   document.querySelectorAll('.lang-toggle button').forEach(function(b){
     b.addEventListener('click', function(){ apply(b.dataset.setLang); });
   });
+})();
+
+(function(){
+  // ─── macOS visitor → the TestFlight beta first ──────────────────
+  // Chromium reports the real platform in userAgentData ("macOS"); Safari has none, so read the
+  // user agent there — iPadOS also says "Macintosh", and touch points tell it apart (the beta
+  // is a Mac app). ?os=mac / ?os=other forces either look, for checking the page.
+  var isMac, uad = navigator.userAgentData;
+  if(uad && uad.platform) isMac = uad.platform === 'macOS';
+  else isMac = /Macintosh|Mac OS X/.test(navigator.userAgent || '') && !(navigator.maxTouchPoints > 1);
+  var forced = /[?&]os=(\w+)/.exec(location.search);
+  if(forced) isMac = forced[1] === 'mac';
+  if(isMac) document.body.classList.add('os-mac');
 })();
 
 (function(){

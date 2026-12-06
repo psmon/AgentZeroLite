@@ -24,7 +24,8 @@ No account, no telemetry — your settings and history stay on your PC. Open sou
 | **Microsoft Store** (recommended) | [apps.microsoft.com/detail/9NRHDFMD38H7](https://apps.microsoft.com/detail/9NRHDFMD38H7) | Windows 10/11 x64. Updates itself. |
 | Windows installer | [Releases](https://github.com/psmon/AgentZeroLite/releases/latest) → `AgentZeroLite-v<ver>-Setup.exe` | Self-contained, no .NET to install. |
 | Windows portable | Releases → `AgentZeroLite-v<ver>-win-x64.zip` | Unzip and run. |
-| macOS (Apple Silicon) — test build | Releases → `AgentZeroLite-v<ver>-osx-arm64.pkg` | Signed and notarized. No local LLM. v0.26.9 shipped without it — use v0.26.8's until the next release. |
+| **macOS (Apple Silicon) — TestFlight beta** (recommended) | [testflight.apple.com/join/j6yhYKsa](https://testflight.apple.com/join/j6yhYKsa) (install the TestFlight app first) | The App Store build, through Apple's beta review, while the Mac App Store edition is in review. TestFlight updates it. No local LLM, no Remote. |
+| macOS (Apple Silicon) — .pkg test build | Releases → `AgentZeroLite-v<ver>-osx-arm64.pkg` | Signed and notarized, with Remote. No local LLM. v0.26.9 shipped without it — use v0.26.8's until the next release. |
 | Ubuntu (x64) — test build | `curl -fsSL https://psmon.github.io/AgentZeroLite/Home/install-linux.sh \| bash` | `.deb` from the newest release. |
 
 The Store edition keeps its data (database, settings) inside its package, separate from a
@@ -141,8 +142,8 @@ watch and type into this PC's terminals from a browser. A browser pairs once wit
 issued in the app (8 digits, five minutes) and keeps a key afterwards (the app stores only its hash;
 revoke it from the page at any time). The terminal is drawn at the PC's own columns and rows, with
 buttons for the keys a phone lacks — Esc, Tab, Ctrl+C, arrows — and a field for sending a line.
-Nothing listens until you start it. **Only the Releases builds have it** (installer, portable, macOS,
-Ubuntu); the Microsoft Store and Mac App Store editions leave it out.
+Nothing listens until you start it. **Only the Releases builds have it** (installer, portable, macOS .pkg,
+Ubuntu); the Microsoft Store and Mac App Store / TestFlight editions leave it out.
 
 ### Scriptable from any shell
 
