@@ -18,7 +18,7 @@ and its headless suite `Project/AgentZeroAvalonia.Tests`; the WPF commands below
 - **Do not mirror a change into WPF** and do not keep the two hosts in step by default — `git diff --stat main --
   Project/AgentZeroWpf` stays empty unless WPF was asked for. Shared logic still goes down into `ZeroCommon`.
 - **What WPF still has and Avalonia does not is brought over on demand, one at a time** — the ⏳ rows of
-  `README-Avalonia.md`'s conversion table (Browser page, OS-control / Vision / Music / Note / Document / Scrap
+  `README-Avalonia.md`'s conversion table (Browser page, Vision / Music / Note / Document
   pages, AgentBot skills + slash autocomplete, answer TTS / barge-in, the OUTPUT / LOG / NOTE bottom tabs, …).
   When a request needs one of them, say it is a WPF-only feature, port it (logic down to `ZeroCommon` first),
   and flip its row to ✅.
@@ -306,7 +306,8 @@ saved to `home/screenshots` and returned as a path, every action in
 `%LOCALAPPDATA%\AgentZeroLite\logs\os-audit\*.jsonl` — and the platform is ZeroCommon's
 `Os/IOsControl` (`WindowsOsControl`: classic DllImport, GDI capture + `PngEncoder`, per-monitor
 DPI aware, cloaked windows filtered; `UnsupportedOsControl` elsewhere until a macOS one is
-written). os_element_tree is not ported (UI Automation is WPF-only). Two measured traps the
+written). `OsToolActor` answers os_element_tree / chat_read now (ZeroCommon's own UI Automation, see
+*Chat capture* below), but the watch's toolbelt does not route them yet. Two measured traps the
 code now handles: a background host may not take the foreground, so `Activate` checks it got it
 (ALT-tap workaround) and reports `ok:false` otherwise — two `alt+f4` once reported ok while the keys
 went to another window; and Win11 Notepad titles only its active tab, so `ListWindows` filters by
@@ -609,6 +610,22 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   settings installer create their processes with the desktop-app breakaway policy (`ZeroCommon/Services/
   DesktopAppBreakaway.cs`, applied only when `IsPackagedProcess()`), so npm -g / claude / git write the real
   profile. Packaging, verification and submission history: `Docs/avalonia-v2/microsoft-store.md`.
+- **Chat capture (💬) and AI mode's desktop tools are in the Windows download builds only** (2026-12-06; WPF's Scrap
+  page + the agent's OS control, which WPF verified on Teams, Slack and KakaoTalk). `IncludeDesktopControl` (csproj,
+  default true, Windows RIDs only) defines `DESKTOP_CONTROL`; false compiles out `CaptureView`/`CaptureViewModel`/
+  `MainWindowViewModel.Capture.cs` and `Services/WorkspaceToolHost.Desktop.cs`, and `build-msix.ps1` passes false and
+  refuses a stage whose dll still names `CaptureViewModel` — reading and driving other programs' windows is not a Store
+  edition's business. The engine is ZeroCommon `Capture/` (`WindowsChatCapture`, `CaptureDateFilter`, `ChatApps`,
+  `CaptureSink` → data folder `capture/`). Three things a reader should not re-derive: **UI Automation is hand-declared
+  COM** (`Capture/Windows/Uia.cs`) because `System.Windows.Automation` is WPF's and plain `net10.0` cannot reference it —
+  the interfaces are in `UIAutomationClient.idl` vtable order with placeholder slots, and `UiaInteropTests` reads a real
+  Win32 EDIT through them (a wrong slot calls the wrong method; this is where it shows); **KakaoTalk's messages are
+  invisible to UI Automation**, so it is read by a click in its message list + Ctrl+A / Ctrl+C (the person's clipboard
+  is put back), scrolling up between copies; and **AI mode's tools answer only while Settings → LLM → AGENT LOOP →
+  Desktop control** (`LlmRuntimeSettings.AgentDesktopControl`, off by default, read per call) — they go through the
+  watch's `OsToolActor` (audit `logs/os-audit/aimode-*.jsonl`). `chat_read` (screen, or `scroll` back to `since`) is a
+  catalog verb (GBNF + `KnownTools` + prompt, with a chat-app flow section); the prompt says to reply in a chat only
+  when the user asked and gave or approved the words. `-cli capture status|windows|select|start|stop|text|open`.
 - **Remote (📡, the terminals from a browser) is in the download builds only.** `IncludeRemote` (csproj, default
   true) defines `REMOTE_CONTROL`; false compiles out `Services/Remote/`, the page and `Wasm/remote/`. The Store MSIX
   (`build-msix.ps1`, which also fails if `Wasm\remote` reached the stage) and the Mac App Store build (publish with

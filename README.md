@@ -145,6 +145,18 @@ buttons for the keys a phone lacks — Esc, Tab, Ctrl+C, arrows — and a field 
 Nothing listens until you start it. **Only the Releases builds have it** (installer, portable, macOS .pkg,
 Ubuntu); the Microsoft Store and Mac App Store / TestFlight editions leave it out.
 
+### Teams, Slack and KakaoTalk conversations as text — Chat capture (Windows download edition)
+
+Pick a chat window on the **💬 Chat capture** page — from the list of open Teams, Slack and KakaoTalk
+windows, or by dragging the ⊕ onto it — and it scrolls back through the whole conversation, reading it
+into text (chat or document order, optionally only between two dates); the text is also saved to a
+file. It uses the mouse wheel and keys in that window while it runs (KakaoTalk is read with Ctrl+A /
+Ctrl+C, and the clipboard is put back). With **Settings → LLM → AGENT LOOP → Desktop control** on (off by
+default), AI mode gets the desktop tools too — windows, the UI Automation tree, mouse, keys and
+`chat_read` — so the agent can find a channel, open it, read it and, when you ask, answer in it. Every
+action goes to an audit log. **Windows installer and portable only**; the Microsoft Store, macOS and
+Ubuntu editions leave it out.
+
 ### Scriptable from any shell
 
 Everything above can be driven by a script — or by another agent — through the same executable:
