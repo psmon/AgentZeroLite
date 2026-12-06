@@ -37,6 +37,12 @@ internal sealed class CliCommandRouter
     /// <summary><c>layout workspace &lt;name|index&gt;</c>: show that workspace. Returns an error, or null.</summary>
     public Func<string, string?>? ActivateWorkspace { get; set; }
 
+    /// <summary>
+    /// <c>layout smart [plan] [main tab] | gather</c> on the active workspace: (sub, plan id, main tab title) → reply
+    /// JSON. Runs on the UI thread like every verb.
+    /// </summary>
+    public Func<string, string, string, string>? SmartSplit { get; set; }
+
     /// <summary><c>terminal-rename</c>: (group, tab, new title) → the old title, or an error. Runs on the UI thread.</summary>
     public Func<int, int, string, Task<(string? Old, string? Error)>>? RenameTab { get; set; }
 
@@ -453,6 +459,12 @@ internal sealed class CliCommandRouter
     private string Layout(JsonElement root)
     {
         var sub = Str(root, "sub").ToLowerInvariant();
+        if (sub is "smart" or "gather")
+        {
+            if (SmartSplit is null) return CliIpcProtocol.ErrorJson("smart split is not wired");
+            var words = Str(root, "name").Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            return SmartSplit(sub, words.Length > 0 ? words[0] : "", words.Length > 1 ? words[1] : "");
+        }
         if (sub == "workspace")
         {
             if (ActivateWorkspace is null) return CliIpcProtocol.ErrorJson("workspace switching is not wired");
@@ -483,7 +495,7 @@ internal sealed class CliCommandRouter
             _ => sub.Contains('.') ? sub : "?",
         };
         if (id == "?")
-            return CliIpcProtocol.ErrorJson($"Unknown layout verb '{sub}'. Use: status, workspace <name|index>, split-right, split-down, float, dock, close-tab, close-pane, add, next-tab, prev-tab, move-tab, focus-left|right|up|down, bot-toggle, bot-embed");
+            return CliIpcProtocol.ErrorJson($"Unknown layout verb '{sub}'. Use: status, workspace <name|index>, smart [plan] [main tab], gather, split-right, split-down, float, dock, close-tab, close-pane, add, next-tab, prev-tab, move-tab, focus-left|right|up|down, bot-toggle, bot-embed");
         if (id is not null)
         {
             if (ExecuteWindowCommand is null) return CliIpcProtocol.ErrorJson("layout commands are not wired");

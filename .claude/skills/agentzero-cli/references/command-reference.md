@@ -150,7 +150,7 @@ Read-only verbs always available; input verbs gated by `--allow-input` or env
 
 | Command | Notes |
 |---------|-------|
-| `layout status\|split-right\|split-down\|close-tab\|close-pane\|add\|next-tab\|prev-tab\|move-tab\|focus-<dir>\|float\|dock` | The active workspace's panes and tabs. `layout workspace <name\|index>` switches workspace. |
+| `layout status\|split-right\|split-down\|close-tab\|close-pane\|add\|next-tab\|prev-tab\|move-tab\|focus-<dir>\|float\|dock` | The active workspace's panes and tabs. `layout workspace <name\|index>` switches workspace. `layout smart` lists the recommended splits for the tab count (`plans`), `layout smart <plan> [main tab]` applies one (`grid`, `main-left`, `columns`, `rows`, `main-top`; the named tab takes the main pane), `layout gather` puts every tab back into one pane. |
 | `bot-ask <text…>` | Ask AgentBot in AI mode (starts an agent-loop turn). |
 | `code open [path]\|close\|status` | The code view (bottom panel). `code view preview\|plain` for Markdown; `code tab files\|gitlog\|diff\|ai` picks the face — `diff` is the working tree against HEAD (untracked included), `ai` what the bot's AI mode wrote this run. `code status` carries `gitLog` and `diff` (source, summary, rows, notes, aiChanges). |
 | `attention status\|test` | "An agent needs you" notifications: the settings in effect, or a sample alert (corner popup + taskbar flash / Dock bounce). |

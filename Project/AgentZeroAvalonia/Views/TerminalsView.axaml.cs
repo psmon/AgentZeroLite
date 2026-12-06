@@ -322,6 +322,50 @@ public partial class TerminalsView : UserControl
         return chip;
     }
 
+    // ── smart split previews ─────────────────────────────────────────────────
+
+    /// <summary>A plan as a picture: its panes in proportion, each named after the tab it gets (the main one highlighted), and its caption.</summary>
+    private Control BuildPlanPreview(LayoutPlan plan, IReadOnlyList<TerminalTabViewModel> order)
+    {
+        var picture = new Border
+        {
+            Width = 136, Height = 78,
+            BorderBrush = Avalonia.Media.Brush.Parse("#3C3C3C"), BorderThickness = new Thickness(1),
+            Background = Avalonia.Media.Brush.Parse("#1E1E1E"),
+            Child = PreviewNode(plan.Shape, order),
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 2) };
+        row.Children.Add(picture);
+        row.Children.Add(new TextBlock { Text = plan.Title, VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
+    private static Control PreviewNode(LayoutShape shape, IReadOnlyList<TerminalTabViewModel> order)
+    {
+        if (shape is SlotShape slot)
+            return new Border
+            {
+                Margin = new Thickness(1),
+                Background = Avalonia.Media.Brush.Parse(slot.Slot == 0 ? "#264F78" : "#2D2D30"),
+                Child = new TextBlock
+                {
+                    Text = order[slot.Slot].Title, FontSize = 9, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Avalonia.Media.Brush.Parse("#D4D4D4"), Margin = new Thickness(2, 0),
+                },
+            };
+        var split = (SplitShape)shape;
+        var grid = new Grid();
+        for (var i = 0; i < split.Children.Count; i++)
+        {
+            var child = PreviewNode(split.Children[i], order);
+            if (split.Vertical) { grid.RowDefinitions.Add(new RowDefinition(GridLength.Star)); Grid.SetRow(child, i); }
+            else { grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star)); Grid.SetColumn(child, i); }
+            grid.Children.Add(child);
+        }
+        return grid;
+    }
+
     // ── dragging a tab along / across tab strips ───────────────────────────────
 
     /// <summary>The strip border and the chips' panel of each pane on screen — where a dragged tab can land.</summary>
@@ -463,6 +507,12 @@ public partial class TerminalsView : UserControl
             if (tab.IsFloating) _vm?.DockTab(tab);
             else _vm?.FloatTab(tab);
         };
+        // Smart split: the arrangements worth having for this many terminals, each drawn as a small
+        // preview with the tabs' names in their panes; this tab takes the main slot. Built when the menu
+        // opens, because the menu lives as long as the strip and the tab count changes under it.
+        var smart = new MenuItem { Header = "Smart split" };
+        var gather = new MenuItem { Header = "Gather all tabs into one pane" };
+        gather.Click += (_, _) => _vm?.GatherTabs(ws);
         var restart = new MenuItem { Header = "Restart" };
         restart.Click += (_, _) => Restart(ws, tab);
         var close = new MenuItem { Header = "Close" };
@@ -476,6 +526,22 @@ public partial class TerminalsView : UserControl
             var name = _vm?.TreeNameOf(ws, tab);
             tree.Header = name is null ? null : (tab.Tree is null ? $"⎇ {name}" : $"⎇ {name}  (worktree)");
             tree.IsVisible = treeRule.IsVisible = name is not null;
+
+            var order = ws.Layout.ReadingOrder.ToList();
+            order.Remove(tab);
+            order.Insert(0, tab);
+            smart.Items.Clear();
+            foreach (var plan in SmartLayout.For(order.Count))
+            {
+                var item = new MenuItem { Header = BuildPlanPreview(plan, order) };
+                item.Click += (_, _) =>
+                {
+                    if (_vm?.ArrangeTabs(ws, plan.Id, tab) is { } error && _vm is not null) _vm.StatusText = error;
+                };
+                smart.Items.Add(item);
+            }
+            smart.IsEnabled = smart.Items.Count > 0;
+            gather.IsEnabled = ws.Layout.PaneCount > 1;
         };
         menu.Items.Add(tree);
         menu.Items.Add(treeRule);
@@ -484,6 +550,8 @@ public partial class TerminalsView : UserControl
         menu.Items.Add(splitRight);
         menu.Items.Add(splitDown);
         menu.Items.Add(move);
+        menu.Items.Add(smart);
+        menu.Items.Add(gather);
         menu.Items.Add(floatItem);
         menu.Items.Add(new Separator());
         menu.Items.Add(restart);

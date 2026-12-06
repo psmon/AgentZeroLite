@@ -161,6 +161,47 @@ public sealed class WorkspaceLayout<T> where T : class
         return true;
     }
 
+    /// <summary>Every tab as the panes show them: pane by pane in reading order, each pane's strip left to right.</summary>
+    public IReadOnlyList<T> ReadingOrder => Panes.SelectMany(p => p.Tabs).ToList();
+
+    /// <summary>
+    /// Rebuild the whole tree as <paramref name="shape"/> (smart split): slot <c>i</c> becomes a pane
+    /// holding <paramref name="tabs"/>[i]. The shape must have exactly one slot per tab — a smart layout
+    /// never leaves a pane empty nor two tabs sharing one.
+    /// </summary>
+    public void Arrange(LayoutShape shape, IReadOnlyList<T> tabs)
+    {
+        if (SmartLayout.Slots(shape) != tabs.Count)
+            throw new ArgumentException($"the shape has {SmartLayout.Slots(shape)} slots for {tabs.Count} tabs");
+        Root = Shape(shape, tabs, null);
+        Changed?.Invoke();
+    }
+
+    private static LayoutNode<T> Shape(LayoutShape shape, IReadOnlyList<T> tabs, SplitNode<T>? parent)
+    {
+        if (shape is SlotShape slot)
+        {
+            var pane = new PaneNode<T> { Parent = parent };
+            pane.Tabs.Add(tabs[slot.Slot]);
+            pane.ActiveTab = tabs[slot.Slot];
+            return pane;
+        }
+        var s = (SplitShape)shape;
+        var split = new SplitNode<T> { Vertical = s.Vertical, Parent = parent };
+        foreach (var child in s.Children) split.Children.Add(Shape(child, tabs, split));
+        return split;
+    }
+
+    /// <summary>All tabs back into one pane, in <paramref name="order"/>, showing <paramref name="active"/>.</summary>
+    public void Gather(IReadOnlyList<T> order, T? active)
+    {
+        var pane = new PaneNode<T>();
+        pane.Tabs.AddRange(order);
+        pane.ActiveTab = active is not null && order.Contains(active) ? active : order.FirstOrDefault();
+        Root = pane;
+        Changed?.Invoke();
+    }
+
     /// <summary>The pane after <paramref name="pane"/> in reading order, wrapping.</summary>
     public PaneNode<T> NextPane(PaneNode<T> pane)
     {

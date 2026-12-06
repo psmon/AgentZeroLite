@@ -107,6 +107,31 @@ public partial class App : Application
                     vm.ActiveWorkspace = ws;
                     return null;
                 },
+                SmartSplit = (sub, plan, main) =>
+                {
+                    if (vm.ActiveWorkspace is not { } ws) return CliIpcProtocol.ErrorJson("no active workspace");
+                    var tabs = ws.Layout.ReadingOrder;
+                    string? error = null;
+                    if (sub == "gather") vm.GatherTabs(ws);
+                    else if (plan.Length > 0)
+                    {
+                        var first = main.Length == 0 ? null
+                            : tabs.FirstOrDefault(t => string.Equals(t.Title, main, StringComparison.OrdinalIgnoreCase));
+                        error = main.Length > 0 && first is null ? $"no tab '{main}' in '{ws.DisplayName}'" : vm.ArrangeTabs(ws, plan, first);
+                    }
+                    if (error is not null) return CliIpcProtocol.ErrorJson(error);
+                    var plans = new System.Text.Json.Nodes.JsonArray();
+                    foreach (var p in AgentZeroAvalonia.Layout.SmartLayout.For(ws.Tabs.Count))
+                        plans.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = p.Id, ["title"] = p.Title });
+                    var reply = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["ok"] = true, ["sub"] = sub, ["workspace"] = ws.DisplayName, ["panes"] = ws.Layout.PaneCount,
+                        ["tabs"] = new System.Text.Json.Nodes.JsonArray(ws.Layout.ReadingOrder.Select(t => (System.Text.Json.Nodes.JsonNode?)t.Title).ToArray()),
+                        ["plans"] = plans,
+                    };
+                    if (ws.DockLayoutJson is { } json) reply["layout"] = System.Text.Json.Nodes.JsonNode.Parse(json);
+                    return reply.ToJsonString();
+                },
                 RenameTab = (g, t, name) => Dispatcher.UIThread.InvokeAsync<(string?, string?)>(() =>
                 {
                     if (g < 0 || g >= vm.Workspaces.Count) return (null, $"Invalid group_index {g}.");

@@ -696,6 +696,51 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
     }
 
+    /// <summary>
+    /// Smart split: arrange every tab of <paramref name="ws"/> as <paramref name="planId"/> (one of
+    /// <see cref="SmartLayout.For"/> for its tab count), <paramref name="main"/> in the main slot and the
+    /// rest in reading order. The flat tab list follows that order too (what is stored, and the
+    /// <c>-cli</c> tab numbers). Null on success, otherwise why not.
+    /// </summary>
+    public string? ArrangeTabs(WorkspaceViewModel ws, string planId, TerminalTabViewModel? main = null)
+    {
+        var order = ws.Layout.ReadingOrder.ToList();
+        var plan = SmartLayout.For(order.Count).FirstOrDefault(p => p.Id == planId);
+        if (plan is null)
+            return order.Count < 2
+                ? "smart split needs two terminals or more"
+                : $"no layout '{planId}' for {order.Count} terminals — have: {string.Join(", ", SmartLayout.For(order.Count).Select(p => p.Id))}";
+        if (main is not null && order.Remove(main)) order.Insert(0, main);
+        FollowOrder(ws, order);
+        ws.Layout.Arrange(plan.Shape, order);
+        AppLogger.Log($"[Layout] smart split '{ws.DisplayName}' as {plan.Id} ({plan.Title}), main '{order[0].Title}'");
+        SelectTab(main ?? ws.ActiveTab ?? order[0]);
+        Persist();
+        return null;
+    }
+
+    /// <summary>All tabs of <paramref name="ws"/> back into one pane, in the order they were on screen.</summary>
+    public void GatherTabs(WorkspaceViewModel ws)
+    {
+        var order = ws.Layout.ReadingOrder.ToList();
+        if (order.Count == 0) return;
+        FollowOrder(ws, order);
+        ws.Layout.Gather(order, ws.ActiveTab);
+        AppLogger.Log($"[Layout] gathered {order.Count} tab(s) of '{ws.DisplayName}' into one pane");
+        if (ws.ActiveTab is { } t) SelectTab(t);
+        Persist();
+    }
+
+    /// <summary>Make the flat tab list <paramref name="order"/>: an unsplit workspace stores nothing but that order.</summary>
+    private static void FollowOrder(WorkspaceViewModel ws, IReadOnlyList<TerminalTabViewModel> order)
+    {
+        for (var i = 0; i < order.Count; i++)
+        {
+            var at = ws.Tabs.IndexOf(order[i]);
+            if (at >= 0 && at != i) ws.Tabs.Move(at, i);
+        }
+    }
+
     // ── detach / dock (the WPF host's Float / Dock) ──────────────────────────
 
     /// <summary>Tabs currently in their own window, across every workspace.</summary>
