@@ -145,6 +145,22 @@
     <Content Remove="Wasm\remote\**" />
   </ItemGroup>
 
+  <!-- Desktop control: the Chat capture page (Teams / Slack / KakaoTalk → text, the WPF host's Scrap
+       page) and AI mode's desktop tools (windows, UI Automation tree, mouse, keyboard, chat_read).
+       Windows download builds only: both read and drive other programs' windows, so the Microsoft
+       Store MSIX (msix/build-msix.ps1) passes IncludeDesktopControl=false and neither is compiled;
+       a non-Windows RID leaves them out too (UI Automation is Windows'). DESKTOP_CONTROL fences
+       the few lines outside these files. -->
+  <PropertyGroup>
+    <IncludeDesktopControl Condition="'$(IncludeDesktopControl)' == ''">true</IncludeDesktopControl>
+    <_DesktopControlApplies Condition="'$(IncludeDesktopControl)' == 'true' And ('$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win')))">true</_DesktopControlApplies>
+    <DefineConstants Condition="'$(_DesktopControlApplies)' == 'true'">$(DefineConstants);DESKTOP_CONTROL</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_DesktopControlApplies)' != 'true'">
+    <Compile Remove="Services\WorkspaceToolHost.Desktop.cs;ViewModels\CaptureViewModel.cs;ViewModels\MainWindowViewModel.Capture.cs;Views\CaptureView.axaml.cs" />
+    <AvaloniaXaml Remove="Views\CaptureView.axaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="AgentZeroAvalonia.Tests" />
   </ItemGroup>

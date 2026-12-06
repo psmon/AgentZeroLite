@@ -73,6 +73,15 @@ public interface IAgentToolbelt
     Task<string> OsElementTreeAsync(long hwnd, int maxDepth, string? search, CancellationToken ct)
         => Task.FromResult("{\"ok\":false,\"error\":\"os tools not available in this host\"}");
 
+    /// <summary>
+    /// Read the conversation in a chat window (Teams, Slack, KakaoTalk, …): what is on screen, or
+    /// scrolled back through the history when <paramref name="scroll"/> — stopping at
+    /// <paramref name="since"/> (yyyy-mm-dd) when given. JSON envelope with the newest
+    /// <paramref name="maxChars"/> characters.
+    /// </summary>
+    Task<string> ChatReadAsync(long hwnd, bool scroll, string? since, int maxChars, CancellationToken ct)
+        => Task.FromResult("{\"ok\":false,\"error\":\"chat reading is not available in this host\"}");
+
     /// <summary>Synthesize a mouse click at screen coordinates. Gated by approval.</summary>
     Task<string> OsMouseClickAsync(int x, int y, bool right, bool dbl, CancellationToken ct)
         => Task.FromResult("{\"ok\":false,\"error\":\"os tools not available in this host\"}");

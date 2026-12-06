@@ -33,6 +33,11 @@ public partial class MainWindow : Window
             RemotePageHost.Children.Clear();
             if (Vm?.Remote is { } remote) RemotePageHost.Children.Add(new RemoteView { DataContext = remote });
 #endif
+#if DESKTOP_CONTROL
+            // Windows download builds only — the Store MSIX compiles the page out.
+            CapturePageHost.Children.Clear();
+            if (Vm?.Capture is { } capture) CapturePageHost.Children.Add(new CaptureView { DataContext = capture });
+#endif
         };
         BotSplitter.DragCompleted += (_, _) => RememberBotPaneHeight();
 

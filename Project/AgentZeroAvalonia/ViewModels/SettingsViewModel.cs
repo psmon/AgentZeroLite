@@ -240,6 +240,14 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private decimal? _externalMaxTokens = 4096;
     [ObservableProperty] private decimal? _temperature = 0.7m;
     [ObservableProperty] private decimal? _agentLoopMaxTurns = LlmRuntimeSettings.DefaultAgentLoopMaxTurns;
+    [ObservableProperty] private bool _agentDesktopControl;
+
+    /// <summary>AI mode's desktop tools are compiled into this build (Windows download builds; not the Store MSIX).</summary>
+#if DESKTOP_CONTROL
+    public bool DesktopControlSupported => OperatingSystem.IsWindows();
+#else
+    public bool DesktopControlSupported => false;
+#endif
     [ObservableProperty] private string _openAIApiKey = "";
     [ObservableProperty] private string _openAIBaseUrl = "";
     [ObservableProperty] private string _lMStudioApiKey = "";
@@ -395,6 +403,7 @@ public partial class SettingsViewModel : ObservableObject
         ExternalMaxTokens = s.External.MaxTokens;
         Temperature = (decimal)s.Temperature;
         AgentLoopMaxTurns = s.ResolveAgentLoopMaxTurns();
+        AgentDesktopControl = s.AgentDesktopControl;
         OpenAIApiKey = s.External.OpenAIApiKey;
         OpenAIBaseUrl = s.External.OpenAIBaseUrl;
         LMStudioApiKey = s.External.LMStudioApiKey;
@@ -430,6 +439,8 @@ public partial class SettingsViewModel : ObservableObject
         // spinner and a hand-edited file cannot disagree about what is allowed.
         s.AgentLoopMaxTurns = (int)(AgentLoopMaxTurns ?? LlmRuntimeSettings.DefaultAgentLoopMaxTurns);
         s.AgentLoopMaxTurns = s.ResolveAgentLoopMaxTurns();
+        // Only a build that has the tools may switch them on; elsewhere the stored value is kept as it is.
+        if (DesktopControlSupported) s.AgentDesktopControl = AgentDesktopControl;
         s.External.OpenAIApiKey = OpenAIApiKey.Trim();
         s.External.OpenAIBaseUrl = OpenAIBaseUrl.Trim();
         s.External.LMStudioApiKey = LMStudioApiKey.Trim();

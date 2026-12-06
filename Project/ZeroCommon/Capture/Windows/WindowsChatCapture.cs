@@ -107,6 +107,13 @@ public static class WindowsChatCapture
         var partial = "";
         try
         {
+            // Every strategy but TextPattern scrolls or types in the window, so it must be in front.
+            if (CaptureNative.GetForegroundWindow() != hwnd)
+            {
+                CaptureWindowPicker.BringToFront((long)hwnd);
+                Thread.Sleep(500);
+            }
+
             if (app.Kind == ChatAppKind.KakaoTalk)
             {
                 progress?.Report("KakaoTalk — reading with copy (Ctrl+A / Ctrl+C)…");
@@ -216,7 +223,7 @@ public static class WindowsChatCapture
         var saved = CaptureNative.ReadClipboardText();
         try
         {
-            CaptureNative.SetForegroundWindow(root);
+            CaptureWindowPicker.BringToFront((long)root);
             Thread.Sleep(300);
             CaptureNative.ClickAt(point.Value.X, point.Value.Y);
             Thread.Sleep(300);

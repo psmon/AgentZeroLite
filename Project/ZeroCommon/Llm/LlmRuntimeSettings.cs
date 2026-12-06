@@ -88,6 +88,15 @@ public sealed class LlmRuntimeSettings
         Math.Clamp(AgentLoopMaxTurns <= 0 ? DefaultAgentLoopMaxTurns : AgentLoopMaxTurns,
                    MinAgentLoopMaxTurns, MaxAgentLoopMaxTurns);
 
+    /// <summary>
+    /// Whether AI mode may use the desktop: list and read windows (UI Automation), read chat
+    /// apps (<c>chat_read</c>), click, press keys and type. Off by default — it reads other
+    /// programs' windows, including people's conversations, and its input lands in whatever has
+    /// the focus. Honoured only by a host built with the desktop tools (the Avalonia download
+    /// builds on Windows); elsewhere the tools stay unavailable whatever this says.
+    /// </summary>
+    public bool AgentDesktopControl { get; set; }
+
     public float Temperature { get; set; } = 0.7f;
 
     public int GpuLayerCount { get; set; } = 999;

@@ -269,8 +269,27 @@ Available tools:
                                screen"): os_list_windows gives the hwnd and the screen it is
                                on now, os_list_screens the numbers. Needs no focus.
                                args: { "hwnd": <int>, "screen": <int 1..>, "maximize": <bool> }
-  - os_element_tree            UI Automation tree dump. Use ONLY for inspection.
+  - os_element_tree            UI Automation tree of a window, one element per line:
+                               [ListItem] "General" @(x,y) [w x h] — screen pixels, so the centre
+                               (x + w/2, y + h/2) is what os_mouse_click takes. "search" keeps only
+                               the lines containing it (a channel, a chat or a button name).
                                args: { "hwnd": <int>, "depth": <int 1..50>, "search": <string?> }
+  - chat_read                  read the conversation in a chat window (Microsoft Teams, Slack,
+                               KakaoTalk, or any window whose text can be reached). scroll=false
+                               reads what is on screen now; scroll=true scrolls back through the
+                               history (slow, it moves the mouse in that window) — with "since"
+                               (yyyy-mm-dd) it stops at that date. Returns the newest text, up to
+                               max_chars. KakaoTalk is read by clicking its message list and
+                               copying (Ctrl+A / Ctrl+C); the clipboard is put back afterwards.
+                               args: { "hwnd": <int>, "scroll": <bool>, "since": <string?>, "max_chars": <int?> }
+
+  --- Chat apps (Teams / Slack / KakaoTalk) — only when the user asks to read or answer a chat.
+      Find the window: os_list_windows with "teams", "slack" or "kakao". Find a channel or chat:
+      os_element_tree with search=<its name>, then os_mouse_click at the centre of that line.
+      Read: chat_read. Reply ONLY when the user asked you to and gave or approved the words:
+      os_activate the window, click the message box (os_element_tree search "message" or the
+      Edit near the bottom), os_type_text, then os_key_press "enter". Say which window and channel
+      you wrote in. KakaoTalk opens each chat room as its own window (its title is the room). ---
 
   --- OS-control (mission M0014, INPUT SIMULATION — gated, may be denied) ---
   Only call these if the user explicitly asked you to drive the mouse/keyboard.
@@ -391,7 +410,7 @@ Hard rules (apply to BOTH modes):
     public const string Gbnf = """
 root         ::= ws "{" ws "\"tool\"" ws ":" ws toolname ws "," ws "\"args\"" ws ":" ws args ws "}" ws
 
-toolname     ::= "\"list_terminals\"" | "\"read_terminal\"" | "\"send_to_terminal\"" | "\"send_key\"" | "\"wait\"" | "\"os_list_windows\"" | "\"os_screenshot\"" | "\"os_activate\"" | "\"os_close_window\"" | "\"os_list_screens\"" | "\"os_move_window\"" | "\"os_element_tree\"" | "\"os_mouse_click\"" | "\"os_key_press\"" | "\"os_type_text\"" | "\"os_launch\"" | "\"read_file\"" | "\"write_file\"" | "\"edit_file\"" | "\"grep\"" | "\"list_files\"" | "\"find_files\"" | "\"open_file\"" | "\"stop_media\"" | "\"delete_file\"" | "\"note_save\"" | "\"note_read\"" | "\"web_search\"" | "\"web_open\"" | "\"web_read\"" | "\"done\""
+toolname     ::= "\"list_terminals\"" | "\"read_terminal\"" | "\"send_to_terminal\"" | "\"send_key\"" | "\"wait\"" | "\"os_list_windows\"" | "\"os_screenshot\"" | "\"os_activate\"" | "\"os_close_window\"" | "\"os_list_screens\"" | "\"os_move_window\"" | "\"os_element_tree\"" | "\"chat_read\"" | "\"os_mouse_click\"" | "\"os_key_press\"" | "\"os_type_text\"" | "\"os_launch\"" | "\"read_file\"" | "\"write_file\"" | "\"edit_file\"" | "\"grep\"" | "\"list_files\"" | "\"find_files\"" | "\"open_file\"" | "\"stop_media\"" | "\"delete_file\"" | "\"note_save\"" | "\"note_read\"" | "\"web_search\"" | "\"web_open\"" | "\"web_read\"" | "\"done\""
 
 args         ::= "{" ws "}" | "{" ws kv (ws "," ws kv)* ws "}"
 kv           ::= string ws ":" ws value
@@ -462,6 +481,7 @@ ws           ::= ([ \t\n\r])*
         "os_list_screens",
         "os_move_window",
         "os_element_tree",
+        "chat_read",
         "os_mouse_click",
         "os_key_press",
         "os_type_text",

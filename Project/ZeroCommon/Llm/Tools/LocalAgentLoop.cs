@@ -280,6 +280,15 @@ public sealed class LocalAgentLoop : IAgentLoop
                 return await _host.OsElementTreeAsync(hwnd, depth, string.IsNullOrEmpty(search) ? null : search, ct);
             }
 
+            case "chat_read":
+            {
+                var hwnd = ReadLong(call.Args, "hwnd", 0);
+                var scroll = ReadBool(call.Args, "scroll", false);
+                var since = ReadString(call.Args, "since", "");
+                var maxChars = Math.Clamp(ReadInt(call.Args, "max_chars", 8000), 1000, 30000);
+                return await _host.ChatReadAsync(hwnd, scroll, string.IsNullOrWhiteSpace(since) ? null : since, maxChars, ct);
+            }
+
             case "os_mouse_click":
             {
                 var x = ReadInt(call.Args, "x", 0);

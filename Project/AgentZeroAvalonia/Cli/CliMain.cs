@@ -84,6 +84,7 @@ internal static class CliMain
             "window" => Window(client, rest),
             "remote" => Remote(client, rest),
             "remote-pin" => Remote(client, ["pin"]),
+            "capture" => Capture(client, rest),
             "cost" => Cost(rest),
             "webview2" => WebView2(rest),
             _ => Unknown(command),
@@ -340,6 +341,45 @@ internal static class CliMain
             return 0;
         }
         var payload = new System.Text.Json.Nodes.JsonObject { ["command"] = "remote", ["verb"] = verb };
+        var reply = client.Send(payload.ToJsonString());
+        if (reply is null) return client.NoWait ? 0 : 1;
+        Console.WriteLine(reply);
+        return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
+    }
+
+    /// <summary><c>capture …</c> — drive the Chat capture page (Windows download builds).</summary>
+    private static int Capture(CliClient client, string[] args)
+    {
+        var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
+        if (verb is "help" or "--help" or "-h")
+        {
+            Console.WriteLine("Usage: AgentZeroLite -cli capture status | windows [--all] | select <hwnd> | start [--up|--down] [--from yyyy-mm-dd] [--to yyyy-mm-dd] | stop | text | open");
+            Console.WriteLine("  windows  The open Teams, Slack and KakaoTalk windows (--all: every titled window)");
+            Console.WriteLine("  select   Pick the window to capture by HWND (decimal or 0x...)");
+            Console.WriteLine("  start    Capture it: scrolls and copies in that window, so leave the mouse and keyboard alone");
+            Console.WriteLine("           --up: chat order (newest at the bottom), --down: document order; --from/--to: date range");
+            Console.WriteLine("  stop     Stop a running capture (what was read so far is kept)");
+            Console.WriteLine("  text     The captured text and the file it was saved to");
+            Console.WriteLine("  open     Show the Chat capture page");
+            Console.WriteLine("Windows download builds only — the Microsoft Store build leaves it out.");
+            return 0;
+        }
+        string Opt(string name)
+        {
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : "";
+        }
+        var payload = new System.Text.Json.Nodes.JsonObject
+        {
+            ["command"] = "capture",
+            ["verb"] = verb,
+            ["arg"] = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal) ? args[1] : "",
+            ["up"] = args.Contains("--up"),
+            ["down"] = args.Contains("--down"),
+            ["all"] = args.Contains("--all"),
+            ["from"] = Opt("--from"),
+            ["to"] = Opt("--to"),
+        };
         var reply = client.Send(payload.ToJsonString());
         if (reply is null) return client.NoWait ? 0 : 1;
         Console.WriteLine(reply);

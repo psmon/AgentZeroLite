@@ -161,7 +161,14 @@
                          LlmRuntimeSettings.Min/MaxAgentLoopMaxTurns, which clamp the stored
                          value again for hand-edited files. -->
                     <TextBlock Classes="h2" Text="AGENT LOOP (AI MODE)" />
-                    <Grid Classes="form" ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto">
+                    <Grid Classes="form" ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                        <!-- Windows download builds only (DESKTOP_CONTROL): the switch is hidden where the tools are not compiled. -->
+                        <TextBlock Classes="lbl" Grid.Row="3" Text="Desktop control" IsVisible="{Binding DesktopControlSupported}" Margin="0,8,0,0" />
+                        <CheckBox Grid.Row="3" Grid.Column="1" IsChecked="{Binding AgentDesktopControl}" IsVisible="{Binding DesktopControlSupported}" Margin="0,8,0,0"
+                                  Content="Let AI mode use windows, the mouse and keyboard, and read chat apps (Teams, Slack, KakaoTalk)" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding DesktopControlSupported}"
+                                   Foreground="{DynamicResource TextDim}"
+                                   Text="Off by default. On, the agent can list windows, read their UI Automation tree, click, press keys and type, and read a chat's conversation (chat_read) — so it can find a channel, open it, read it and, when you ask, answer in it. It acts on your real desktop: keys go to whatever has the focus. Every action is logged under logs/os-audit (aimode-*.jsonl). Windows download edition only." />
                         <TextBlock Classes="lbl" Grid.Row="2" Text="Temperature" />
                         <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding Temperature}" Minimum="0" Maximum="2" Increment="0.1" FormatString="0.0" HorizontalAlignment="Left" Width="160" Margin="0,8,0,0"
                                        ToolTip.Tip="Sampling temperature — used by whichever backend is active." />

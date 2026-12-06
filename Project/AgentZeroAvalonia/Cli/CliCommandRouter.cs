@@ -88,6 +88,12 @@ internal sealed class CliCommandRouter
     /// <summary>The Remote page: <c>remote status|start|stop|pin</c> (verb) → reply; null where it is compiled out (Store builds) and in tests.</summary>
     public Func<string, Task<string>>? RemoteCommand { get; set; }
 
+    /// <summary>
+    /// <c>capture …</c> — the Chat capture page (verb, arg, up, down, from, to, all). Null in builds
+    /// without desktop control (the Store MSIX, non-Windows).
+    /// </summary>
+    public Func<string, string, bool, bool, string, string, bool, Task<string>>? CaptureCommand { get; set; }
+
     public CliCommandRouter(IClassicDesktopStyleApplicationLifetime? desktop) => _desktop = desktop;
 
     public Task<string> HandleAsync(string json, CancellationToken ct)
@@ -198,6 +204,12 @@ internal sealed class CliCommandRouter
                             ? Task.FromResult(CliIpcProtocol.ErrorJson("remote control is not part of this edition (the Store builds leave it out — use the download from GitHub Releases)"))
                             : RemoteCommand(command == "remote-pin" ? "pin" : Str(root, "verb").ToLowerInvariant());
 
+                    case "capture":
+                        return CaptureCommand is null
+                            ? Task.FromResult(CliIpcProtocol.ErrorJson("chat capture is not part of this edition (Windows download builds only — use the download from GitHub Releases)"))
+                            : CaptureCommand(Str(root, "verb").ToLowerInvariant(), Str(root, "arg"), Bool(root, "up"), Bool(root, "down"),
+                                Str(root, "from"), Str(root, "to"), Bool(root, "all"));
+
                     default:
                         return Task.FromResult(CliIpcProtocol.ErrorJson($"unknown command '{command}' (not ported to the Avalonia host yet)"));
                 }
@@ -209,6 +221,9 @@ internal sealed class CliCommandRouter
             }
         }
     }
+
+    private static bool Bool(JsonElement r, string name)
+        => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     private static string Str(JsonElement r, string name)
         => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";

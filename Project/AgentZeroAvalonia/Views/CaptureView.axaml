@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentZeroAvalonia.ViewModels"
+             x:Class="AgentZeroAvalonia.Views.CaptureView"
+             x:DataType="vm:CaptureViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.lbl">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBox.mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="16,12" Background="{DynamicResource CyberBgDeep}">
+
+        <!-- 0: title -->
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,10">
+            <TextBlock Classes="h1" Text="Chat capture — Teams · Slack · KakaoTalk" />
+            <TextBlock Classes="note"
+                       Text="Reads a chat window's whole conversation into text, scrolling back through it — optionally only between two dates. It moves the mouse and presses keys in that window while it runs, so leave them alone until it ends. KakaoTalk: open the chat room in its own window. Windows download edition only." />
+        </StackPanel>
+
+        <!-- 1: target -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
+            <Border x:Name="Crosshair" Grid.Column="0" Width="38" Height="38" Cursor="Cross"
+                    Background="{DynamicResource CyberBgPanel}" BorderBrush="{DynamicResource CyberCyanBrush}" BorderThickness="1.5"
+                    ToolTip.Tip="Drag this onto the chat window and release over its messages">
+                <TextBlock Text="⊕" FontSize="22" Foreground="{DynamicResource CyberCyanBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Grid.Column="1" Classes="h2" Text="CHAT WINDOW" Margin="12,0,8,0" />
+            <ComboBox Grid.Column="2" ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedListWindow}"
+                      HorizontalAlignment="Stretch" PlaceholderText="(open Teams, Slack or a KakaoTalk room, then ⟳)">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="3" Content="⟳" Margin="6,0,0,0" Command="{Binding RefreshWindowsCommand}" ToolTip.Tip="List the open chat windows again" />
+            <CheckBox Grid.Column="4" Content="all windows" Margin="8,0" IsChecked="{Binding ShowAllWindows}" />
+            <TextBox Grid.Column="5" Width="120" Text="{Binding HwndText}" Watermark="HWND" />
+            <Button Grid.Column="6" Content="SELECT" Margin="4,0,0,0" Command="{Binding SelectByHwndCommand}" />
+        </Grid>
+
+        <!-- 2: window info + element tree -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,0,0,8">
+            <Border Grid.Column="0" Padding="8,6" Background="{DynamicResource CyberBgPanel}" CornerRadius="3">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="h2" Text="WINDOW" />
+                        <TextBlock Classes="lbl" Text="{Binding AppLabel}" Foreground="{DynamicResource CyberMintBrush}" />
+                        <CheckBox Content="element tree" IsChecked="{Binding ShowTree}" IsEnabled="{Binding HasWindow}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding WindowInfo}" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="11"
+                               Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Margin="8,0,0,0" Padding="8,6" Background="{DynamicResource CyberBgPanel}" CornerRadius="3"
+                    IsVisible="{Binding ShowTree}">
+                <Grid RowDefinitions="Auto,*">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="h2" Text="ELEMENT TREE" />
+                        <TextBlock Classes="lbl" Text="{Binding TreeCount}" />
+                        <TextBox Width="140" Text="{Binding TreeSearch}" Watermark="filter" />
+                        <Button Content="SCAN" Command="{Binding ScanTreeCommand}" />
+                    </StackPanel>
+                    <TextBox Grid.Row="1" Classes="mono" Text="{Binding TreeText}" Height="150" Margin="0,6,0,0" TextWrapping="NoWrap" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 3: options + actions -->
+        <Border Grid.Row="3" Padding="8,6" Margin="0,0,0,8" Background="{DynamicResource CyberBgPanel}" CornerRadius="3">
+            <StackPanel Spacing="6">
+                <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+                    <Button Content="{Binding CaptureButtonText}" Command="{Binding CaptureCommand}" IsEnabled="{Binding HasWindow}"
+                            Classes="accent" MinWidth="110" />
+                    <Button Content="{Binding DirectionText}" Command="{Binding ToggleDirectionCommand}"
+                            ToolTip.Tip="↑ UP: start at the newest message (bottom) and scroll up — chat apps. ↓ DOWN: start at the top — documents, feeds." />
+                    <TextBlock Classes="lbl" Text="FROM" />
+                    <CalendarDatePicker SelectedDate="{Binding Since}" Width="130" Watermark="any" />
+                    <TextBlock Classes="lbl" Text="TO" />
+                    <CalendarDatePicker SelectedDate="{Binding Until}" Width="130" Watermark="any" />
+                    <TextBlock Classes="lbl" Text="DELAY ms" />
+                    <NumericUpDown Value="{Binding DelayMs}" Minimum="50" Maximum="2000" Increment="50" Width="110" />
+                    <TextBlock Classes="lbl" Text="MAX" />
+                    <NumericUpDown Value="{Binding MaxAttempts}" Minimum="10" Maximum="9999" Increment="50" Width="110" />
+                    <TextBlock Classes="lbl" Text="WHEEL" />
+                    <NumericUpDown Value="{Binding WheelDelta}" Minimum="1" Maximum="20" Increment="1" Width="90" />
+                </WrapPanel>
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Classes="lbl" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Status}" />
+                    <Button Grid.Column="1" Content="COPY" Margin="6,0,0,0" Command="{Binding CopyCommand}" IsEnabled="{Binding HasText}" />
+                    <Button Grid.Column="2" Content="CLEAR" Margin="6,0,0,0" Command="{Binding ClearTextCommand}" IsEnabled="{Binding HasText}" />
+                    <Button Grid.Column="3" Content="📁 FOLDER" Margin="6,0,0,0" Command="{Binding OpenFolderCommand}" ToolTip.Tip="{Binding Folder}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 4: the text -->
+        <TextBox Grid.Row="4" Classes="mono" Text="{Binding CapturedText}" Watermark="The captured conversation appears here as it is read." />
+    </Grid>
+</UserControl>

@@ -79,6 +79,7 @@ public partial class MainWindowViewModel
         items.Add(new PaletteItem("Go to", "Plugins", "", () => Page = AppPage.Plugins));
         if (Wearable is not null) items.Add(new PaletteItem("Go to", "Wearable", "", () => Page = AppPage.Wearable));
         if (RemoteSupported) items.Add(new PaletteItem("Go to", "Remote", "", () => Page = AppPage.Remote));
+        if (CaptureSupported) items.Add(new PaletteItem("Go to", "Chat capture", "", () => Page = AppPage.Capture));
         foreach (var section in Enum.GetValues<SettingsSection>())
         {
             var s = section;

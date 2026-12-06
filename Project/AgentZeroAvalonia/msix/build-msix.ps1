@@ -99,9 +99,12 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 # certification question - capabilities, size); see the csproj.
 # IncludeRemote=false: Remote (the terminals from a browser) listens on the LAN; the Store edition
 # leaves it out - the page, its server and its web client are not compiled or packaged.
-dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeWearableHost=false -p:IncludeRemote=false -o $stage
+# IncludeDesktopControl=false: the Chat capture page and AI mode's desktop tools read and drive other
+# programs' windows (UI Automation, mouse, keyboard); the Store edition leaves both out.
+dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeWearableHost=false -p:IncludeRemote=false -p:IncludeDesktopControl=false -o $stage
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 if (Test-Path (Join-Path $stage 'Wasm\remote')) { throw "Wasm\remote is in the Store stage - Remote must be compiled out (-p:IncludeRemote=false)" }
+if (Select-String -Path (Join-Path $stage 'AgentZeroLite.dll') -Pattern 'CaptureViewModel' -SimpleMatch -Quiet) { throw "the Chat capture page is in the Store stage - desktop control must be compiled out (-p:IncludeDesktopControl=false)" }
 
 Copy-Item (Join-Path $here "Assets") (Join-Path $stage "Assets") -Recurse -Force
 Remove-Item (Join-Path $stage "Assets\StoreListing*.png") -ErrorAction SilentlyContinue   # listing art, not package content

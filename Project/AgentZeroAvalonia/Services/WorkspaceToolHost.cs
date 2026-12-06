@@ -22,9 +22,11 @@ namespace AgentZeroAvalonia.Services;
 /// workspace root; <c>find_files/open_file/stop_media</c> through <see cref="FileOpenPolicy"/>
 /// and the OS's default program; web through the headless surface (no browser page in
 /// this host yet); MCP tools (<c>server.tool</c>) through <see cref="McpHub.Shared"/>. The
-/// OS-control verbs keep the interface's "not available" defaults.
+/// OS-control verbs and chat_read are in <c>WorkspaceToolHost.Desktop.cs</c>, compiled only into the
+/// Windows download builds (<c>IncludeDesktopControl</c>); elsewhere they keep the interface's
+/// "not available" defaults.
 /// </summary>
-internal sealed class WorkspaceToolHost : IAgentToolbelt
+internal sealed partial class WorkspaceToolHost : IAgentToolbelt
 {
     /// <summary>One headless web surface for the whole host: the agent's web tools and <c>-cli web</c> share its tabs.</summary>
     internal static HeadlessWebToolSurface SharedWeb { get; } = new();

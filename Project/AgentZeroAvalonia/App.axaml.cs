@@ -165,6 +165,10 @@ public partial class App : Application
 #if REMOTE_CONTROL
                 RemoteCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.RemoteCommand(verb)).GetTask(),
 #endif
+#if DESKTOP_CONTROL
+                CaptureCommand = (verb, arg, up, down, from, to, all) => Dispatcher.UIThread.InvokeAsync(
+                    () => vm.CaptureCommand(verb, arg, up, down, from, to, all)).GetTask(),
+#endif
             };
             _cliServer = CliServer.Start(router);
 

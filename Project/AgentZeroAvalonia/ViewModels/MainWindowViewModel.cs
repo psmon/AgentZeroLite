@@ -25,6 +25,7 @@ public enum AppPage
     Wearable,
     Plugins,
     Remote,
+    Capture,
 }
 
 /// <summary>
@@ -171,6 +172,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         Plugins = new PluginsViewModel();
         InitRemote();
+        InitCapture();
 
         Settings = new SettingsViewModel();
         Settings.CliDefinitionsChanged += ReloadCliDefinitions;
@@ -224,6 +226,22 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsWearablePage => Page == AppPage.Wearable;
     public bool IsPluginsPage => Page == AppPage.Plugins;
     public bool IsRemotePage => Page == AppPage.Remote;
+    public bool IsCapturePage => Page == AppPage.Capture;
+
+    /// <summary>
+    /// The Chat capture page (Teams / Slack / KakaoTalk → text) exists in the Windows download builds
+    /// only: it scrolls and types in other programs' windows, so the Store MSIX compiles it out
+    /// (<c>-p:IncludeDesktopControl=false</c>), and it needs UI Automation, which is Windows'.
+    /// See <c>MainWindowViewModel.Capture.cs</c>.
+    /// </summary>
+#if DESKTOP_CONTROL
+    public bool CaptureSupported => OperatingSystem.IsWindows();
+#else
+    public bool CaptureSupported => false;
+#endif
+
+    /// <summary>Builds the Chat capture page where it is compiled in (<c>MainWindowViewModel.Capture.cs</c>).</summary>
+    partial void InitCapture();
 
     /// <summary>
     /// The Remote page (browser control of the terminals) exists only in the download builds:
@@ -269,6 +287,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsWearablePage));
         OnPropertyChanged(nameof(IsPluginsPage));
         OnPropertyChanged(nameof(IsRemotePage));
+        OnPropertyChanged(nameof(IsCapturePage));
         RemotePageShown(value == AppPage.Remote);
         RaiseSidebar();
         if (value == AppPage.Plugins) Plugins.NotifyShown();
@@ -297,6 +316,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private void ShowSettings() => Page = Page == AppPage.Settings ? AppPage.Terminals : AppPage.Settings;
     [RelayCommand] private void ShowWearable() => Page = Page == AppPage.Wearable ? AppPage.Terminals : AppPage.Wearable;
     [RelayCommand] private void ShowPlugins() => Page = Page == AppPage.Plugins ? AppPage.Terminals : AppPage.Plugins;
+    [RelayCommand] private void ShowCapture() => Page = Page == AppPage.Capture || !CaptureSupported ? AppPage.Terminals : AppPage.Capture;
     [RelayCommand] private void ShowRemote() => Page = Page == AppPage.Remote || !RemoteSupported ? AppPage.Terminals : AppPage.Remote;
     [RelayCommand] private void ToggleSidebar() => SidebarExpanded = !SidebarExpanded;
 
