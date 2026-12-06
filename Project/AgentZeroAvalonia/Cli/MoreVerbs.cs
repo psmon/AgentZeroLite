@@ -123,6 +123,32 @@ internal static class MoreVerbs
         return 0;
     }
 
+    // ── terminal-move ──
+
+    /// <summary>
+    /// Move a tab along its pane's strip — what dragging its chip does. <c>position</c> is where it ends
+    /// up in that pane (0 = first). Tab indexes follow the new order afterwards, as <c>terminal-list</c> shows.
+    /// </summary>
+    public static int TerminalMove(CliClient client, string[] args)
+    {
+        if (args.Length < 3 || !int.TryParse(args[0], out var g) || !int.TryParse(args[1], out var t)
+            || !int.TryParse(args[2], out var to))
+        {
+            Console.Error.WriteLine("Usage: terminal-move <group_index> <tab_index> <position>");
+            return 1;
+        }
+        var reply = client.Send($"{{\"command\":\"terminal-move\",\"group_index\":{g},\"tab_index\":{t},\"to\":{to}}}");
+        if (reply is null) return client.NoWait ? 0 : 1;
+        var root = CliClient.Parse(reply);
+        if (!CliClient.Ok(root))
+        {
+            Console.Error.WriteLine($"Error: {CliClient.Str(root, "error", "unknown")}");
+            return 1;
+        }
+        Console.WriteLine(reply);
+        return 0;
+    }
+
     // ── terminal-alias ──
 
     public static int TerminalAlias(CliClient client, string[] args)

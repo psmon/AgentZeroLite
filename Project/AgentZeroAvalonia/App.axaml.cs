@@ -119,6 +119,16 @@ public partial class App : Application
                     vm.RenameTab(ws, tab, name);
                     return (old, null);
                 }).GetTask(),
+                MoveTab = (g, t, to) => Dispatcher.UIThread.InvokeAsync<(IReadOnlyList<string>?, string?)>(() =>
+                {
+                    if (g < 0 || g >= vm.Workspaces.Count) return (null, $"Invalid group_index {g}.");
+                    var ws = vm.Workspaces[g];
+                    if (t < 0 || t >= ws.Tabs.Count) return (null, $"Invalid tab_index {t} in group {g}.");
+                    var tab = ws.Tabs[t];
+                    if (ws.Layout.PaneOf(tab) is not { } pane) return (null, $"'{tab.Title}' has no pane.");
+                    if (vm.MoveTab(ws, tab, pane, to) is { } error) return (null, error);
+                    return (ws.Tabs.Select(x => x.Title).ToList(), null);
+                }).GetTask(),
                 AgentState = () => Dispatcher.UIThread.InvokeAsync(vm.AgentStateJson).GetTask(),
                 LayoutStatus = () => (vm.ActiveWorkspace?.DockLayoutJson, vm.ActiveWorkspace?.Layout.PaneCount ?? 0, vm.ActiveWorkspace?.DisplayName),
                 FloatingCount = () => vm.FloatingCount,

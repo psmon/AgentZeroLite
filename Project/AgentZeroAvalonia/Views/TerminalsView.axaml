@@ -22,6 +22,18 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
         </Style>
+        <!-- A tab being dragged, and the bar showing where it would land. -->
+        <Style Selector="Border.tab.dragging">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <Style Selector="Border.tab.drop-before">
+            <Setter Property="BorderBrush" Value="{DynamicResource CyberCyanBrush}" />
+            <Setter Property="BorderThickness" Value="2,0,0,0" />
+        </Style>
+        <Style Selector="Border.tab.drop-after">
+            <Setter Property="BorderBrush" Value="{DynamicResource CyberCyanBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,2,0" />
+        </Style>
         <Style Selector="Border.tab.selected Button.tabtitle">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         </Style>

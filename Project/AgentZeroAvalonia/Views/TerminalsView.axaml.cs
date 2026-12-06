@@ -169,6 +169,8 @@ public partial class TerminalsView : UserControl
         LayoutRoot.Children.Clear();
         _slots.Clear();
         _tabTitles.Clear();
+        _strips.Clear();
+        EndTabDrag();
         _builtFor = ws;
         if (ws is null || ws.Tabs.Count == 0) return;
         LayoutRoot.Children.Add(BuildNode(ws, ws.Layout.Root));
@@ -244,6 +246,7 @@ public partial class TerminalsView : UserControl
         }
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var tab in pane.Tabs) tabs.Children.Add(BuildTabChip(ws, pane, tab));
+        _strips[pane] = (strip, tabs);
         stripDock.Children.Add(new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -305,7 +308,116 @@ public partial class TerminalsView : UserControl
         row.Children.Add(title);
         row.Children.Add(close);
         chip.Child = row;
+        // Drag the chip along the strip (or onto another pane's) to move the tab. Tunnel handlers on
+        // the chip, because the title button captures the pointer on press: a press that never moves
+        // far enough stays a click.
+        chip.AddHandler(PointerPressedEvent, (_, e) => OnChipPressed(ws, pane, tab, chip, close, e),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        chip.AddHandler(PointerMovedEvent, (_, e) => OnChipMoved(chip, e),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        chip.AddHandler(PointerReleasedEvent, (_, e) => OnChipReleased(chip, e),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        chip.AddHandler(PointerCaptureLostEvent, (_, _) => { if (_drag?.Chip == chip && !_drag.Dropping) EndTabDrag(); },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         return chip;
+    }
+
+    // ── dragging a tab along / across tab strips ───────────────────────────────
+
+    /// <summary>The strip border and the chips' panel of each pane on screen — where a dragged tab can land.</summary>
+    private readonly Dictionary<Pane, (Border Strip, StackPanel Tabs)> _strips = new();
+
+    private sealed class TabDrag
+    {
+        public required WorkspaceViewModel Ws { get; init; }
+        public required Pane From { get; init; }
+        public required TerminalTabViewModel Tab { get; init; }
+        public required Border Chip { get; init; }
+        public required Point Start { get; init; }
+        public bool Active { get; set; }
+        public bool Dropping { get; set; }
+        public Control? Marked { get; set; }
+    }
+
+    private TabDrag? _drag;
+
+    /// <summary>How far (px) the pointer moves before a press on a tab becomes a drag.</summary>
+    private const double DragThreshold = 6;
+
+    private void OnChipPressed(WorkspaceViewModel ws, Pane pane, TerminalTabViewModel tab, Border chip, Button close, PointerPressedEventArgs e)
+    {
+        EndTabDrag();
+        if (!e.GetCurrentPoint(chip).Properties.IsLeftButtonPressed) return;
+        // A press on ✕ is a close, never the start of a drag.
+        if (e.Source is Visual v && (ReferenceEquals(v, close) || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Button>(v) == close)) return;
+        _drag = new TabDrag { Ws = ws, From = pane, Tab = tab, Chip = chip, Start = e.GetPosition(this) };
+    }
+
+    private void OnChipMoved(Border chip, PointerEventArgs e)
+    {
+        if (_drag is not { } d || !ReferenceEquals(d.Chip, chip)) return;
+        if (!d.Active)
+        {
+            var p = e.GetPosition(this);
+            if (Math.Abs(p.X - d.Start.X) < DragThreshold && Math.Abs(p.Y - d.Start.Y) < DragThreshold) return;
+            d.Active = true;
+            chip.Classes.Add("dragging");
+            Cursor = new Cursor(StandardCursorType.DragMove);
+        }
+        Mark(DropTarget(e));
+    }
+
+    private void OnChipReleased(Border chip, PointerReleasedEventArgs e)
+    {
+        if (_drag is not { } d || !ReferenceEquals(d.Chip, chip)) return;
+        if (!d.Active) { _drag = null; return; }   // a click: the button's own handler selects the tab
+        e.Handled = true;                          // a drop is not also a click
+        d.Dropping = true;
+        var target = DropTarget(e);
+        e.Pointer.Capture(null);
+        EndTabDrag();
+        if (target is not { } t) return;
+        var from = ReferenceEquals(t.Pane, d.From) ? d.From.Tabs.IndexOf(d.Tab) : -1;
+        if (TabDrop.IsNoMove(from, t.Slot)) return;
+        if (_vm?.MoveTab(d.Ws, d.Tab, t.Pane, TabDrop.Index(from, t.Slot)) is { } error && _vm is not null)
+            _vm.StatusText = error;
+    }
+
+    /// <summary>The pane strip under the pointer and the gap between its chips the pointer is nearest; null off every strip.</summary>
+    private (Pane Pane, StackPanel Tabs, int Slot)? DropTarget(PointerEventArgs e)
+    {
+        foreach (var (pane, (strip, tabs)) in _strips)
+        {
+            var p = e.GetPosition(strip);
+            if (p.X < 0 || p.Y < 0 || p.X > strip.Bounds.Width || p.Y > strip.Bounds.Height) continue;
+            var chips = tabs.Children.Select(c => (c.Bounds.X, c.Bounds.Width)).ToList();
+            return (pane, tabs, TabDrop.Slot(chips, e.GetPosition(tabs).X));
+        }
+        return null;
+    }
+
+    /// <summary>Show where the tab would land: a bar before the chip at the gap, or after the last chip.</summary>
+    private void Mark((Pane Pane, StackPanel Tabs, int Slot)? target)
+    {
+        if (_drag is not { } d) return;
+        if (d.Marked is { } old) { old.Classes.Remove("drop-before"); old.Classes.Remove("drop-after"); }
+        d.Marked = null;
+        if (target is not { } t || t.Tabs.Children.Count == 0) return;
+        var from = ReferenceEquals(t.Pane, d.From) ? d.From.Tabs.IndexOf(d.Tab) : -1;
+        if (TabDrop.IsNoMove(from, t.Slot)) return;
+        var last = t.Slot >= t.Tabs.Children.Count;
+        var chip = t.Tabs.Children[last ? t.Tabs.Children.Count - 1 : t.Slot];
+        chip.Classes.Add(last ? "drop-after" : "drop-before");
+        d.Marked = chip;
+    }
+
+    private void EndTabDrag()
+    {
+        if (_drag is not { } d) return;
+        _drag = null;
+        d.Chip.Classes.Remove("dragging");
+        if (d.Marked is { } m) { m.Classes.Remove("drop-before"); m.Classes.Remove("drop-after"); }
+        Cursor = null;
     }
 
     /// <summary>The title buttons of the tab strips now on screen, so a tab's caption can change without rebuilding the panes.</summary>

@@ -40,6 +40,9 @@ internal sealed class CliCommandRouter
     /// <summary><c>terminal-rename</c>: (group, tab, new title) → the old title, or an error. Runs on the UI thread.</summary>
     public Func<int, int, string, Task<(string? Old, string? Error)>>? RenameTab { get; set; }
 
+    /// <summary><c>terminal-move</c>: (group, tab, position in its pane) → the workspace's tab titles in their new order, or an error. UI thread.</summary>
+    public Func<int, int, int, Task<(IReadOnlyList<string>? Order, string? Error)>>? MoveTab { get; set; }
+
     /// <summary>The active workspace's split layout as stored JSON (null while unsplit), plus its pane count.</summary>
     public Func<(string? Json, int Panes, string? Workspace)>? LayoutStatus { get; set; }
 
@@ -120,6 +123,9 @@ internal sealed class CliCommandRouter
 
                     case "terminal-rename":
                         return TerminalRenameAsync(root);
+
+                    case "terminal-move":
+                        return TerminalMoveAsync(root);
 
                     case "layout":
                         return Task.FromResult(Layout(root));
@@ -363,6 +369,21 @@ internal sealed class CliCommandRouter
         if (error is not null) return CliIpcProtocol.ErrorJson(error);
         AppLogger.Log($"[IPC] terminal-rename [{g}:{t}] '{old}' -> '{name}'");
         return $"{{\"ok\":true,\"group_index\":{g},\"tab_index\":{t},\"old\":\"{CliIpcProtocol.Escape(old ?? "")}\",\"title\":\"{CliIpcProtocol.Escape(name)}\"}}";
+    }
+
+    // ── terminal-move (the drag along a tab strip, for scripts and tests) ──
+
+    private async Task<string> TerminalMoveAsync(JsonElement root)
+    {
+        if (MoveTab is null) return CliIpcProtocol.ErrorJson("tab moving is not wired");
+        if (!TryTarget(root, out var g, out var t, out var err)) return CliIpcProtocol.ErrorJson(err!);
+        var to = Int(root, "to", -1);
+        if (to < 0) return CliIpcProtocol.ErrorJson("position must be 0 or more");
+        var (order, error) = await MoveTab(g, t, to);
+        if (error is not null) return CliIpcProtocol.ErrorJson(error);
+        AppLogger.Log($"[IPC] terminal-move [{g}:{t}] -> {to}");
+        var titles = string.Join(",", (order ?? []).Select(x => $"\"{CliIpcProtocol.Escape(x)}\""));
+        return $"{{\"ok\":true,\"group_index\":{g},\"position\":{to},\"tabs\":[{titles}]}}";
     }
 
     // ── terminal-alias (WPF HandleTerminalAlias, same replies) ──

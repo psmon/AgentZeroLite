@@ -73,6 +73,7 @@ internal static class CliMain
             "terminal-wait" => MoreVerbs.TerminalWait(client, rest),
             "terminal-alias" => MoreVerbs.TerminalAlias(client, rest),
             "terminal-rename" => MoreVerbs.TerminalRename(client, rest),
+            "terminal-move" => MoreVerbs.TerminalMove(client, rest),
             "web" => MoreVerbs.Web(client, rest),
             "mcp" => MoreVerbs.Mcp(client, rest),
             "plugin" => PluginVerbs.Run(client, rest),
@@ -432,6 +433,7 @@ internal static class CliMain
         Console.WriteLine("  terminal-wait <g> <t> [--until working|blocked|idle|done] [--agent <name>] [--timeout-ms N] [--idle-ms N]");
         Console.WriteLine("  terminal-alias list | set <g> <t> <name> | rm <name>   Name a terminal; then use --alias <name> as the target");
         Console.WriteLine("  terminal-rename <g> <t> <name>    Rename a tab — its title is the peer name AgentBot and --from use");
+        Console.WriteLine("  terminal-move <g> <t> <position>  Move a tab along its pane's tab strip (0 = first) — the drag, scripted");
         Console.WriteLine("  web open|search|read|tabs ...        Web surface (headless in this host); 'web help' for options");
         Console.WriteLine("  mcp list|import|refresh|allow|deny|call ...   MCP servers for AI mode; 'mcp help' for options");
         Console.WriteLine("  plugin list|open|call|capture ...    The Plugins page (WebDev plugins); 'plugin help' for options");

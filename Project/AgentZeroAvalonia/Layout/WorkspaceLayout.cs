@@ -138,6 +138,29 @@ public sealed class WorkspaceLayout<T> where T : class
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Put <paramref name="tab"/> at <paramref name="index"/> of <paramref name="target"/>'s tabs — a reorder
+    /// inside its own pane, or a move into another one (a tab dragged along or across tab strips).
+    /// <paramref name="index"/> is the position the tab ends up at, counted without it, and is clamped;
+    /// the tab becomes the target's shown tab. An emptied source pane collapses as in <see cref="MoveTab"/>.
+    /// Returns false (and raises nothing) when the tab is already there.
+    /// </summary>
+    public bool PlaceTab(T tab, PaneNode<T> target, int index)
+    {
+        var source = PaneOf(tab);
+        if (source is null || !Panes.Contains(target)) return false;
+        var same = ReferenceEquals(source, target);
+        index = Math.Clamp(index, 0, same ? target.Tabs.Count - 1 : target.Tabs.Count);
+        if (same && target.Tabs.IndexOf(tab) == index) return false;
+        source.Tabs.Remove(tab);
+        source.FixActive();
+        target.Tabs.Insert(index, tab);
+        target.ActiveTab = tab;
+        if (!same && source.Tabs.Count == 0 && source.Parent is not null) RemovePane(source);
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>The pane after <paramref name="pane"/> in reading order, wrapping.</summary>
     public PaneNode<T> NextPane(PaneNode<T> pane)
     {

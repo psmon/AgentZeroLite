@@ -674,6 +674,28 @@ public partial class MainWindowViewModel : ObservableObject
         SelectTab(tab);
     }
 
+    /// <summary>
+    /// A tab dragged along a tab strip, or onto another pane's (also <c>-cli terminal-move</c>): put it at
+    /// <paramref name="index"/> of <paramref name="target"/> (counted without it), keep the flat tab list —
+    /// what is stored — in the same order (<see cref="TabDrop.FlatIndex{T}"/>), and show it. Null on
+    /// success or when nothing had to move; otherwise why not.
+    /// </summary>
+    public string? MoveTab(WorkspaceViewModel ws, TerminalTabViewModel tab, PaneNode<TerminalTabViewModel> target, int index)
+    {
+        var source = ws.Layout.PaneOf(tab);
+        if (source is null) return $"'{tab.Title}' is not in '{ws.DisplayName}'";
+        if (!ReferenceEquals(source, target) && tab.IsFloating)
+            return $"'{tab.Title}' is in its own window — dock it back before moving it to another pane";
+        if (!ws.Layout.PlaceTab(tab, target, index)) return null;
+        var from = ws.Tabs.IndexOf(tab);
+        var to = TabDrop.FlatIndex(ws.Tabs, tab, target.Tabs);
+        if (from >= 0 && to >= 0 && to != from) ws.Tabs.Move(from, to);
+        AppLogger.Log($"[Layout] moved tab '{ws.DisplayName}/{tab.Title}' to {target.Tabs.IndexOf(tab)} of its pane (flat {from} -> {to})");
+        SelectTab(tab);
+        Persist();
+        return null;
+    }
+
     // ── detach / dock (the WPF host's Float / Dock) ──────────────────────────
 
     /// <summary>Tabs currently in their own window, across every workspace.</summary>
