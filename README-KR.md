@@ -25,7 +25,7 @@ Claude Code, Codex, PowerShell 같은 CLI를 진짜 터미널 탭으로 열고, 
 | Windows 설치판 | [Releases](https://github.com/psmon/AgentZeroLite/releases/latest) → `AgentZeroLite-v<ver>-Setup.exe` | 자가 포함 빌드라 .NET을 따로 설치할 필요가 없습니다. |
 | Windows 포터블 | Releases → `AgentZeroLite-v<ver>-win-x64.zip` | 압축을 풀고 실행. |
 | **macOS (Apple Silicon) — TestFlight 베타** (추천) | [testflight.apple.com/join/j6yhYKsa](https://testflight.apple.com/join/j6yhYKsa) (TestFlight 앱을 먼저 설치) | Mac App Store 정식판이 심사 중인 동안 쓰는, Apple 베타 심사를 통과한 App Store 빌드. TestFlight가 업데이트합니다. 로컬 LLM·리모트 없음. |
-| macOS (Apple Silicon) — .pkg 테스트 빌드 | Releases → `AgentZeroLite-v<ver>-osx-arm64.pkg` | 서명·공증 완료, 리모트 포함. 로컬 LLM 없음. v0.26.9에는 빠졌으니 다음 릴리스 전까지는 v0.26.8의 것을 쓰세요. |
+| macOS (Apple Silicon) — .pkg 테스트 빌드 | Releases → `AgentZeroLite-v<ver>-osx-arm64.pkg` | 서명·공증 완료, 리모트 포함. 로컬 LLM 없음. |
 | Ubuntu (x64) — 테스트 빌드 | `curl -fsSL https://psmon.github.io/AgentZeroLite/Home/install-linux.sh \| bash` | 최신 릴리스의 `.deb`. |
 
 Store 판은 데이터(데이터베이스, 설정)를 패키지 안에 따로 보관하며, Releases 설치본과 공유하지

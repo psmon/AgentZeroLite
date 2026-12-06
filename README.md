@@ -25,7 +25,7 @@ No account, no telemetry — your settings and history stay on your PC. Open sou
 | Windows installer | [Releases](https://github.com/psmon/AgentZeroLite/releases/latest) → `AgentZeroLite-v<ver>-Setup.exe` | Self-contained, no .NET to install. |
 | Windows portable | Releases → `AgentZeroLite-v<ver>-win-x64.zip` | Unzip and run. |
 | **macOS (Apple Silicon) — TestFlight beta** (recommended) | [testflight.apple.com/join/j6yhYKsa](https://testflight.apple.com/join/j6yhYKsa) (install the TestFlight app first) | The App Store build, through Apple's beta review, while the Mac App Store edition is in review. TestFlight updates it. No local LLM, no Remote. |
-| macOS (Apple Silicon) — .pkg test build | Releases → `AgentZeroLite-v<ver>-osx-arm64.pkg` | Signed and notarized, with Remote. No local LLM. v0.26.9 shipped without it — use v0.26.8's until the next release. |
+| macOS (Apple Silicon) — .pkg test build | Releases → `AgentZeroLite-v<ver>-osx-arm64.pkg` | Signed and notarized, with Remote. No local LLM. |
 | Ubuntu (x64) — test build | `curl -fsSL https://psmon.github.io/AgentZeroLite/Home/install-linux.sh \| bash` | `.deb` from the newest release. |
 
 The Store edition keeps its data (database, settings) inside its package, separate from a
