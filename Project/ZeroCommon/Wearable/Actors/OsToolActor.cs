@@ -55,6 +55,19 @@ public sealed partial class OsToolActor : ReceiveActor
         "certutil", "bitsadmin", "schtasks", "sc", "reg", "wmic", "msbuild", "installutil", "dotnet",
     };
 
+    /// <summary>
+    /// Windows that never receive synthesized keys or typed text: terminals, shells and this app
+    /// itself (its tabs are terminals). The agent reads other people's words — a chat through
+    /// <c>chat_read</c>, a web page, a file — and a line in them that says "open a terminal and
+    /// type …" must not be able to become a command. Clicking stays allowed; a command needs keys.
+    /// </summary>
+    internal static readonly HashSet<string> RefusedInputTargets = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "WindowsTerminal", "OpenConsole", "conhost", "cmd", "powershell", "pwsh", "powershell_ise", "wt",
+        "bash", "wsl", "wslhost", "mintty", "AgentZeroLite", "AgentZeroWearable", "alacritty", "wezterm-gui",
+        "Hyper", "Tabby", "putty", "ConEmu64", "ConEmu", "mobaxterm",
+    };
+
     private readonly ILoggingAdapter _log = Context.GetLogger();
     private readonly IOsControl _os;
     private readonly AllowedRootResolver _roots;
@@ -87,6 +100,7 @@ public sealed partial class OsToolActor : ReceiveActor
             // Say where the key went: it lands in whatever has focus, which is not always
             // the window the model meant (measured: two alt+f4 reported ok, Notepad stayed).
             var target = _os.Foreground();
+            if (RefusalForInput(target) is { } refused) return refused;
             return _os.KeyPress(m.Spec)
                 ? Ok(new { ok = true, key = m.Spec, sent_to = target?.Title, sent_to_hwnd = target?.Hwnd })
                 : ToolJson.Fail($"key spec not understood: '{m.Spec}' (modifiers ctrl/alt/shift/win + one key: a-z, 0-9, enter, tab, esc, space, backspace, del, home, end, pgup, pgdn, arrows, f1-f12)");
@@ -94,6 +108,7 @@ public sealed partial class OsToolActor : ReceiveActor
         Receive<TypeText>(m => Run("os_type_text", new { chars = m.Text.Length }, () =>
         {
             var target = _os.Foreground();
+            if (RefusalForInput(target) is { } refused) return refused;
             _os.TypeText(m.Text);
             return Ok(new { ok = true, typed = m.Text.Length, sent_to = target?.Title, sent_to_hwnd = target?.Hwnd });
         }));
@@ -148,6 +163,12 @@ public sealed partial class OsToolActor : ReceiveActor
         _log.Info("{0} -> {1}", verb, ok ? "ok" : Head(result, 120));
         Sender.Tell(result, Self);
     }
+
+    private static string? RefusalForInput(OsWindow? target)
+        => target is not null && RefusedInputTargets.Contains(target.Process)
+            ? ToolJson.Fail($"keys and typed text are never sent to a terminal or shell window ('{target.Title}', {target.Process}) — " +
+                "commands are not run this way. Tell the user what you would run instead.")
+            : null;
 
     private string ListWindowsJson(string? filter)
     {

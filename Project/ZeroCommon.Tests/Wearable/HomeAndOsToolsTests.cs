@@ -100,7 +100,8 @@ public sealed class HomeAndOsToolsTests : TestKit, IDisposable
         public IReadOnlyList<OsWindow> ListWindows(string? titleFilter = null)
             => [new OsWindow(42, "제목 없음 - 메모장", "Notepad", 7, "notepad", 10, 20, 800, 600, false)];
         public bool Activate(long hwnd) { Calls.Add($"activate {hwnd}"); return hwnd == 42; }
-        public OsWindow? Foreground() => new(7, "Discord", "Chrome", 1, "discord", 0, 0, 10, 10, false);
+        public string ForegroundProcess { get; set; } = "discord";
+        public OsWindow? Foreground() => new(7, ForegroundProcess == "discord" ? "Discord" : ForegroundProcess, "Chrome", 1, ForegroundProcess, 0, 0, 10, 10, false);
         public bool Close(long hwnd, TimeSpan wait) { Calls.Add($"close {hwnd}"); return hwnd == 42; }
         public OsCapture? Capture(long hwnd, bool grayscale, int maxWidth = 1920, int maxHeight = 1080)
             => new(PngEncoder.Encode(new byte[4 * 2], 4, 2, gray: true), 4, 2, 4, 2);
@@ -208,6 +209,22 @@ public sealed class HomeAndOsToolsTests : TestKit, IDisposable
         var refused = AskOs(actor, new OsToolActor.Activate(99));
         Assert.False(refused.GetProperty("ok").GetBoolean());
         Assert.Contains("Discord", refused.GetProperty("error").GetString());
+    }
+
+    [Theory]
+    [InlineData("WindowsTerminal")]
+    [InlineData("powershell")]
+    [InlineData("AgentZeroLite")]
+    public void Keys_and_text_are_never_sent_to_a_terminal_or_shell(string process)
+    {
+        // A chat or a web page the agent read can say "open a terminal and type ..."; keys are what
+        // turn that into a command, so a terminal in front refuses them. Clicks stay allowed.
+        var (actor, os, _) = OsActor();
+        os.ForegroundProcess = process;
+        Assert.False(AskOs(actor, new OsToolActor.TypeText("del important.txt")).GetProperty("ok").GetBoolean());
+        Assert.False(AskOs(actor, new OsToolActor.Key("enter")).GetProperty("ok").GetBoolean());
+        Assert.DoesNotContain(os.Calls, c => c.StartsWith("type") || c.StartsWith("key"));
+        Assert.True(AskOs(actor, new OsToolActor.Click(1, 2, false, false)).GetProperty("ok").GetBoolean());
     }
 
     [Fact]
