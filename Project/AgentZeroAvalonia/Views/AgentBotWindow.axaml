@@ -8,7 +8,7 @@
         Icon="avares://AgentZeroLite/Assets/agentzero.ico"
         Width="420" Height="600" MinWidth="320" MinHeight="400"
         Background="{DynamicResource CyberBgPanel}"
-        WindowStartupLocation="CenterOwner">
+        WindowStartupLocation="Manual">
 
     <!-- Native decorations rather than the WPF host's custom 32px chrome: macOS traffic
          lights and a hand-drawn title bar do not mix, and embedding is a view-model flag

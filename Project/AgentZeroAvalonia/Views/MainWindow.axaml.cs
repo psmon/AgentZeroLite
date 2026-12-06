@@ -188,7 +188,16 @@ public partial class MainWindow : Window
 
         _botWindow = new AgentBotWindow { DataContext = _botVm.Bot };
         _botWindow.EmbedRequested += () => _botVm.EmbedBot();
-        _botWindow.Show(this);
+        // No owner: an owned window is minimized with its owner, and the point of floating the bot
+        // is to keep it up while the main window is out of the way (the Plugins page's detached
+        // windows do the same). CenterOwner needs an owner, so centre it over this window by hand;
+        // ShutdownMode.OnMainWindowClose still closes it with the app.
+        _botWindow.WindowStartupLocation = WindowStartupLocation.Manual;
+        var scale = DesktopScaling;
+        _botWindow.Position = new Avalonia.PixelPoint(
+            Position.X + (int)Math.Max(0, (Bounds.Width - _botWindow.Width) * scale / 2),
+            Position.Y + (int)Math.Max(0, (Bounds.Height - _botWindow.Height) * scale / 2));
+        _botWindow.Show();
     }
 
     // ── Attention: the corner popup and the taskbar flash / Dock bounce ──────
