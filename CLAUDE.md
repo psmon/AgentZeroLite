@@ -586,7 +586,12 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   capture the output — cannot start a batch file by bare name (measured: "file not found"); a successful install
   is reported as "installed, but restart" rather than plain "installed", because this process keeps the PATH it
   started with and the tabs it spawns inherit it; and stdin is closed, so anything that still prompts fails
-  instead of hanging.
+  instead of hanging. **The Mac App Store edition (App Sandbox) does not install at all**: the button becomes
+  *How to install …* and shows the command to run in the Terminal app, with *Copy command*
+  (`AgentCliTools.OutsideAppInstructions`), because macOS quarantines every file a sandboxed process writes and a
+  quarantined program cannot run in a tab — measured: agent-one installed from the app answered "operation not
+  permitted", the same package installed from Terminal ran. Sandboxed tabs also get `DISABLE_AUTOUPDATER=1` so
+  Claude Code does not update itself into the same state. Windows and the Developer ID build are unchanged.
 - **Icon**: the WPF host's `agentzero.ico`, linked (not copied) as `ApplicationIcon` and as the
   `avares://AgentZeroLite/Assets/agentzero.ico` window icon; macOS gets `macos/AgentZeroLite.icns`, generated
   from the same file, which `build-app.sh` and `Info.plist` already expected.

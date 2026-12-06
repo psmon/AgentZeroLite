@@ -245,9 +245,12 @@
                             <TextBlock Classes="status" Margin="0,0,0,8" Text="{Binding CliToolStatus}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Content="Check again" Command="{Binding CheckCliToolCommand}" />
-                                <Button Content="{Binding CliToolName, StringFormat='Install {0}'}"
+                                <Button Content="{Binding InstallButtonText}"
                                         Command="{Binding InstallCliToolCommand}"
                                         IsEnabled="{Binding CanInstallCliTool}" />
+                                <Button x:Name="CopyInstallCommandButton" Content="Copy command"
+                                        IsVisible="{Binding HasInstallCommand}"
+                                        ToolTip.Tip="Copy the install command to paste in the Terminal app" />
                                 <TextBlock Classes="lbl" Text="working…" IsVisible="{Binding IsInstallingTool}" />
                             </StackPanel>
                             <TextBox Text="{Binding InstallLog}" IsVisible="{Binding HasInstallLog}"

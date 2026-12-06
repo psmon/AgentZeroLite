@@ -173,6 +173,7 @@ public class TerminalEnvironmentTests
 
         Assert.Equal(container + "/tmp/", withTmp["CLAUDE_CODE_TMPDIR"]);
         Assert.Equal(container + "/tmp/", withoutTmp["CLAUDE_CODE_TMPDIR"]);
+        Assert.Equal("1", withTmp["DISABLE_AUTOUPDATER"]);
     }
 
     [Fact]
@@ -183,6 +184,7 @@ public class TerminalEnvironmentTests
         Assert.Equal("/Users/me", env["HOME"]);
         Assert.Equal("/usr/bin", env["PATH"]);
         Assert.False(env.ContainsKey("CLAUDE_CODE_TMPDIR"));
+        Assert.False(env.ContainsKey("DISABLE_AUTOUPDATER"));
     }
 
     /// <summary>A bash tab is the person's choice: no "default shell is now zsh" notice, unless they set the variable.</summary>

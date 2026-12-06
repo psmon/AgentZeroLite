@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using AgentZeroAvalonia.ViewModels;
 
@@ -12,6 +13,12 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         PickExeButton.Click += async (_, _) => await PickAsync("Choose the executable", p => Vm!.SelectedCli!.ExePath = p);
         PickKeyButton.Click += async (_, _) => await PickAsync("Choose the SSH key file", p => Vm!.SelectedCli!.SshKeyPath = p);
+        CopyInstallCommandButton.Click += async (_, _) =>
+        {
+            if (Vm is not { HasInstallCommand: true } vm || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+            await clipboard.SetTextAsync(vm.InstallCommand);
+            vm.InstallCommandCopied();
+        };
     }
 
     private SettingsViewModel? Vm => DataContext as SettingsViewModel;

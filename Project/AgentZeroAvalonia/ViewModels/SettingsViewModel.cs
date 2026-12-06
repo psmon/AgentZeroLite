@@ -669,6 +669,7 @@ public partial class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowCliTool));
             OnPropertyChanged(nameof(CliToolName));
             OnPropertyChanged(nameof(CanInstallCliTool));
+            OnPropertyChanged(nameof(InstallButtonText));
         }
     }
 
@@ -676,6 +677,22 @@ public partial class SettingsViewModel : ObservableObject
     public bool HasInstallLog => InstallLog.Length > 0;
     public string CliToolName => CliTool?.Name ?? "";
     public bool CanInstallCliTool => CliTool is not null && !IsInstallingTool;
+
+    /// <summary>
+    /// Mac App Store edition: the button explains instead of installing — a tool installed from inside the
+    /// App Sandbox is quarantined by macOS and cannot run (<see cref="AgentCliTools.OutsideAppInstructions"/>).
+    /// </summary>
+    public static bool InstallsOutsideApp => Agent.Common.Platform.SandboxFolderAccess.IsSandboxed;
+
+    /// <summary>The command "How to install" told the person to run in Terminal; the Copy button puts it on the clipboard.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasInstallCommand))] private string _installCommand = "";
+    public bool HasInstallCommand => InstallCommand.Length > 0;
+
+    /// <summary>After the view copied <see cref="InstallCommand"/>.</summary>
+    public void InstallCommandCopied() =>
+        CliToolStatus = $"Copied: {InstallCommand} — paste it in the Terminal app, then press Check again.";
+
+    public string InstallButtonText => InstallsOutsideApp ? $"How to install {CliToolName}" : $"Install {CliToolName}";
 
     partial void OnIsInstallingToolChanged(bool value) => OnPropertyChanged(nameof(CanInstallCliTool));
     partial void OnInstallLogChanged(string value) => OnPropertyChanged(nameof(HasInstallLog));
@@ -686,7 +703,7 @@ public partial class SettingsViewModel : ObservableObject
         var same = ReferenceEquals(tool, CliTool);
         CliTool = tool;
         if (tool is null) { CliToolStatus = ""; return; }
-        if (!same) InstallLog = "";
+        if (!same) { InstallLog = ""; InstallCommand = ""; }
         ProbeCliTool(tool);
     }
 
@@ -702,6 +719,7 @@ public partial class SettingsViewModel : ObservableObject
                 // launches inherit that stale PATH, so saying "installed" here would be
                 // followed by a tab that cannot find the command.
                 { Installed: true } => $"{tool.Name} is installed at {state.ResolvedPath}, but this app started before it was on PATH — restart AgentZero so new tabs can find it.",
+                _ when InstallsOutsideApp => $"{tool.Name} was not found on PATH. Install it from the Terminal app (How to install, below), or see {tool.DocsUrl}",
                 _ => $"{tool.Name} was not found on PATH. Install it below, or see {tool.DocsUrl}",
             };
         }
@@ -723,6 +741,13 @@ public partial class SettingsViewModel : ObservableObject
         if (CliTool is not { } tool || IsInstallingTool) return;
 
         var plan = AgentCliTools.PlanInstall(tool);
+        if (InstallsOutsideApp)
+        {
+            InstallLog = AgentCliTools.OutsideAppInstructions(tool, plan) + "\n";
+            InstallCommand = string.IsNullOrWhiteSpace(plan.CommandLine) ? "" : plan.CommandLine;
+            CliToolStatus = $"Install {tool.Name} from the Terminal app — see below.";
+            return;
+        }
         InstallLog = plan.CanRun ? "$ " + plan.CommandLine + "\n" : plan.Problem + "\n";
         if (!plan.CanRun)
         {

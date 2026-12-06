@@ -245,4 +245,16 @@ public sealed class AgentCliToolsTests : IDisposable
         Assert.Equal(-1, exit);
         Assert.Contains(lines, l => l.Contains("agentzero-no-such-installer"));
     }
+
+    /// <summary>The sandboxed edition tells the person to install from Terminal: a tool installed from inside the sandbox is quarantined and cannot run.</summary>
+    [Fact]
+    public void OutsideAppInstructions_NameTheCommandAndTerminal()
+    {
+        var plan = AgentCliTools.PlanInstall(AgentCliTools.AgentOne, isWindows: false);
+        var text = AgentCliTools.OutsideAppInstructions(AgentCliTools.AgentOne, plan);
+
+        Assert.Contains("npm install -g @webnori/agent-one", text);
+        Assert.Contains("Terminal", text);
+        Assert.Contains("operation not permitted", text);
+    }
 }

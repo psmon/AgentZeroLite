@@ -142,6 +142,10 @@ public static class TerminalEnvironment
                 ? t
                 : home.TrimEnd('/') + "/tmp/";
             env["CLAUDE_CODE_TMPDIR"] = tmp;
+            // An update Claude Code installs from inside the sandbox is quarantined by macOS and cannot be
+            // started from a tab again ("operation not permitted" — measured with agent-one installed from
+            // the app). Updates happen in Terminal; the person's own value wins.
+            env.TryAdd("DISABLE_AUTOUPDATER", "1");
         }
         return env;
     }

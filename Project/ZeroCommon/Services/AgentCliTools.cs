@@ -310,6 +310,24 @@ public static class AgentCliTools
     // ── install ─────────────────────────────────────────────────────────────
 
     /// <summary>
+    /// What the Install button says instead of installing, in a macOS App Sandbox (the Mac App Store
+    /// edition). Every file a sandboxed process writes gets macOS's quarantine flag, and a quarantined
+    /// program cannot be run from the sandbox — measured: agent-one installed with this button answered
+    /// "zsh: operation not permitted: agent-one" in every tab, while the same package installed from
+    /// Terminal ran. So the tool is installed outside the app, and an earlier install from here is
+    /// replaced by running the same command there.
+    /// </summary>
+    public static string OutsideAppInstructions(AgentCliTool tool, AgentCliInstallPlan plan)
+    {
+        var command = string.IsNullOrWhiteSpace(plan.CommandLine) ? tool.DocsUrl : plan.CommandLine;
+        return $"Install {tool.Name} outside AgentZero, in the Terminal app:\n\n    {command}\n\n"
+             + "then press Check again. This edition runs in the App Sandbox: macOS quarantines every program "
+             + "installed or updated from inside it, and a quarantined program cannot run in a tab "
+             + "(\"operation not permitted\"). If it was installed from here before, run the same command in "
+             + "Terminal to replace it. Update agent tools from Terminal too, not from a tab.";
+    }
+
+    /// <summary>
     /// How to install this tool here: <c>npm install -g</c> on every OS for an npm tool —
     /// npm is probed first so a machine without Node.js is told that, not handed an exit
     /// code — or the vendor's own script for one that is not on npm.

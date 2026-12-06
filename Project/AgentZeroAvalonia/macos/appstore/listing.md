@@ -82,7 +82,7 @@ Temporary exceptions, all used only by commands the user types in a terminal tab
 
 China mainland: not offered there; the metadata does not mention ChatGPT or OpenAI (guideline 5).
 
-The app does not download or run code on its own. Commands run only when the user types them, or presses Install for an agent CLI in Settings → CLI Definitions, which runs the user's own npm (npm install -g <package>). Outbound HTTPS goes only to the LLM endpoint the user configures and to model files the user chooses to download.
+The app does not download or run code on its own. Commands run only when the user types them. Settings → CLI Definitions does not install anything in this edition: it shows the install command for the user to run in the Terminal app, with a Copy button. Outbound HTTPS goes only to the LLM endpoint the user configures and to model files the user chooses to download.
 
 network.server: loopback only. Each terminal tab is an xterm.js page in the app's web view, served from an HTTP server inside the app bound to 127.0.0.1 on an ephemeral port with a random token in every URL (the web view offers no custom-scheme handler). Nothing is reachable from other machines. Check: lsof -nP -iTCP -sTCP:LISTEN | grep AgentZero in a tab.
 
