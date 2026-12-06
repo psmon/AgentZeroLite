@@ -605,6 +605,15 @@ public partial class TerminalsView : UserControl
                     tab.HealthText = "";
                 }
 
+                if (choice?.CloseTerminal == true)
+                {
+                    // Nothing was started: closing the tab disposes the control, so StillOurs() is
+                    // false below and no process is launched.
+                    AppLogger.Log($"[Terminals] {ws.DisplayName}/{tab.Title}: closed from the resume question (not started)");
+                    if (StillOurs()) _vm?.CloseTab(ws, tab);
+                    return;
+                }
+
                 if (choice?.DontAskAgain == true)
                 {
                     var settings = AgentResumeSettingsStore.Load();

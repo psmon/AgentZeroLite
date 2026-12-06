@@ -10,7 +10,8 @@
         Background="{DynamicResource CyberBgPanel}">
 
     <!-- Asked before a Claude / Codex tab starts: reopen one of the sessions the agent
-         already recorded for this folder (newest first), or start a new one. When the tab
+         already recorded for this folder (newest first), start a new one, or close the tab
+         (✕ / Esc too) when its work is done. When the tab
          remembers the conversation it last ran, that one is offered first, by name - the
          folder's list is shared by every agent tab in the workspace. -->
     <DockPanel Margin="16">
@@ -34,6 +35,8 @@
 
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="CloseTerminalButton" Content="Close terminal"
+                        ToolTip.Tip="Don't start this tab — close it (the work it was kept for is done). The window's ✕ and Esc do the same." />
                 <Button x:Name="NewButton" Content="New session" />
                 <Button x:Name="ResumeButton" Classes="accent" Content="Resume selected" IsDefault="True" />
             </StackPanel>

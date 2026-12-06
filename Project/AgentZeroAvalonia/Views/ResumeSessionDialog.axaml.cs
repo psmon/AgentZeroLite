@@ -52,8 +52,15 @@ public sealed class ResumeSessionItem
         : $"{bytes} B";
 }
 
-/// <summary>What the person chose: a session to reopen (null = start a new one), and whether to stop asking.</summary>
-public sealed record ResumeChoice(string? SessionId, bool DontAskAgain);
+/// <summary>
+/// What the person chose: a session to reopen (null = start a new one), whether to stop asking,
+/// or — <see cref="CloseTerminal"/> — not to start the tab at all and close it (the work it was
+/// restored for is finished).
+/// </summary>
+public sealed record ResumeChoice(string? SessionId, bool DontAskAgain, bool CloseTerminal = false)
+{
+    public static ResumeChoice Close { get; } = new(null, false, CloseTerminal: true);
+}
 
 /// <summary>
 /// Asked before a Claude / Codex tab's process starts: the sessions the agent already
@@ -61,6 +68,12 @@ public sealed record ResumeChoice(string? SessionId, bool DontAskAgain);
 /// "Don't ask again" belongs to the new-session answer — it turns the question off for
 /// that agent (Settings → Terminal turns it back on), so ticking it disables Resume rather
 /// than meaning "always resume something".
+///
+/// <para>The third answer is <b>Close terminal</b>: a tab restored at startup whose work is done
+/// should just go, and asking it to start first (new or resumed) only to close it afterwards cost
+/// a process launch and a second click. The close box and Esc mean the same — a dialog dismissed
+/// is "not this tab". Only a close the person made counts: the owner closing or the app shutting
+/// down leaves the tab where it is.</para>
 ///
 /// <para>When the tab remembers the conversation it last ran and that one is still in the list,
 /// it is offered above the list with its own default button, and marked in the list: with several
@@ -123,6 +136,7 @@ public partial class ResumeSessionDialog : Window
 
         ResumeButton.Click += (_, _) => Resume();
         NewButton.Click += (_, _) => Finish(new ResumeChoice(null, DontAskBox.IsChecked == true));
+        CloseTerminalButton.Click += (_, _) => Finish(ResumeChoice.Close);
         DontAskBox.IsCheckedChanged += (_, _) =>
         {
             var enabled = DontAskBox.IsChecked != true;
@@ -136,14 +150,15 @@ public partial class ResumeSessionDialog : Window
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
-            Finish(new ResumeChoice(null, false));
+            Finish(ResumeChoice.Close);
         };
-        // The close box is "not now": a new session, the question stays on.
-        Closing += (_, _) =>
+        // The close box closes the terminal too. Closed by anything else (owner window, app or OS
+        // shutdown), nothing was chosen: the tab stays, as a new session if it is started at all.
+        Closing += (_, e) =>
         {
             if (_answered) return;
             _answered = true;
-            Result = new ResumeChoice(null, false);
+            Result = e.CloseReason == WindowCloseReason.WindowClosing ? ResumeChoice.Close : new ResumeChoice(null, false);
         };
         Opened += (_, _) => SessionList.Focus();
     }
