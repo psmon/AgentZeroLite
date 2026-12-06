@@ -205,6 +205,10 @@ maximized on the secondary monitor, away from the operator's working screen
 `--desktop 테스트` and drive it only through `-cli` (`window list | press | capture`) — never input or
 UI Automation, which take the operator's screen. Same knowledge file, "모니터가 하나일 때".
 
+**Every GUI E2E run — headless or real-mouse — runs with the `agent-desk-test` panel** (`show` … `say` /
+`hands-off` / `free` … `result pass|fail` … `done|fail`), so the operator sees that a test is running,
+whether they may touch the mouse, and the summary. Same knowledge file, "모든 E2E는 agent-desk-test와 함께".
+
 ## What the Runner does NOT do
 
 - Does **not** run after `git commit`, `git push`, code refactors of

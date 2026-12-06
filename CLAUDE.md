@@ -1388,7 +1388,9 @@ protocol is one state file (`%TEMP%\agent-desk-test\state.json`) written under a
 panel. Three measured traps the code encodes: it is a **console** exe so a script's calls apply in order (as a
 WinExe 150 calls ran at once); the panel reads with `FILE_SHARE_DELETE` and treats an unreadable instant as
 "wait", not "no test"; and the panel is started with `CreateProcessW` (no handle inheritance, DETACHED_PROCESS).
-Guide: `Project/AgentDeskTest/README.md` (`-KR.md`); tests: `Project/AgentDeskTest.Tests`.
+Guide: `Project/AgentDeskTest/README.md` (`-KR.md`); tests: `Project/AgentDeskTest.Tests`. **AgentZero's own GUI E2E
+runs always use it** — headless CLI runs too (`say` steps, `result` per check, `done`), not only real-mouse ones:
+procedure in `harness/knowledge/test-runner/gui-e2e-display.md`.
 
 ## Documentation pairs — update both languages together
 
