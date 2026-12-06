@@ -24,7 +24,15 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.27.5.0 — submission 25)
+## What's new in this version (1.28.0.0 — submission 26)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- Smart split: right-click a terminal tab and choose Smart split to see layouts that fit the number of terminals — side by side or stacked for two; one main pane beside the rest, columns or a grid for more — each drawn as a small preview with the tabs' names. Pick one and the panes take that shape; the tab you right-clicked gets the main pane.
+- Gather all tabs into one pane, from the same menu, puts every terminal back into a single pane as tabs.
+- Drag a tab to move it: along its tab strip to change the order, or onto another pane's strip. A bar shows where it will land, and the new order is kept the next time the app opens.
+- When a restored Claude or Codex tab asks which session to resume, it can now be closed without starting anything (Close terminal, or the window's close button) — for a tab whose work is already done.
+
+## What's new in version 1.27.5.0 (submission 25)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - A terminal follows Claude Code into a worktree however it got there. Entering an existing worktree by its path, or moving into one with a plain cd, used to leave the terminal marked as working in the main tree; the sidebar now reads the folder Claude is actually working in, and moves the terminal to that worktree.

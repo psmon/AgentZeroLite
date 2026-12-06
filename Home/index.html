@@ -310,10 +310,10 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
     </div>
     <div class="card accent-cyan">
       <span class="tag">SPLIT</span>
-      <h4 class="ko">분할 화면 · 창 분리</h4>
-      <h4 class="en">Split panes · detach</h4>
-      <p class="ko">오른쪽·아래로 나누고, 탭을 다른 칸으로 옮기고, 터미널을 별도 창으로 떼어 냈다가 다시 붙입니다 — 떼어 내도 계속 실행되고 화면도 그대로입니다.</p>
-      <p class="en">Split right or down, move tabs between panes, or detach a terminal into its own window and dock it back — it keeps running and keeps its screen.</p>
+      <h4 class="ko">분할 화면 · 스마트 분할 · 창 분리</h4>
+      <h4 class="en">Split panes · smart split · detach</h4>
+      <p class="ko">오른쪽·아래로 나누고, 탭을 <strong>마우스로 끌어</strong> 순서를 바꾸거나 다른 칸으로 옮깁니다. 탭을 우클릭하면 <strong>스마트 분할</strong>이 터미널 수에 맞는 배치(좌우·상하, 메인 하나 + 나머지, 바둑판)를 미리보기로 보여 주고, 한 번에 다시 한 칸으로 모을 수도 있습니다. 터미널을 별도 창으로 떼어 냈다가 다시 붙여도 계속 실행되고 화면도 그대로입니다.</p>
+      <p class="en">Split right or down, and <strong>drag a tab</strong> to reorder it or move it to another pane. Right-click a tab for <strong>smart split</strong>: layouts that fit the number of terminals (side by side, stacked, one main pane beside the rest, a grid), shown as previews — and gather them back into one pane in one click. Detach a terminal into its own window and dock it back; it keeps running and keeps its screen.</p>
     </div>
     <div class="card accent-magenta">
       <span class="tag">WORKSPACES</span>
@@ -330,6 +330,12 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
       <p class="en"><kbd>Ctrl+Shift+F</kbd> searches the whole scrollback — match count, previous/next, match case and regular expressions.</p>
     </div>
   </div>
+  <figure class="shot"><img src="readme/smart-split.png" alt="Right-click a tab → Smart split: Grid 3×2, Main left + 4 in a grid and 5 columns drawn as previews with the tabs' names" loading="lazy"></figure>
+  <p class="caption ko">탭 우클릭 → <strong>Smart split</strong>: 지금 터미널 수(5개)에 맞는 배치가 탭 이름이 들어간 미리보기로 나오고, 고르면 바로 그 모양으로 나뉩니다 — 우클릭한 탭이 메인 칸(파란색)으로 갑니다</p>
+  <p class="caption en">Right-click a tab → <strong>Smart split</strong>: layouts for the number of terminals (five here), each a preview with the tabs' names; pick one and the panes take that shape — the tab you right-clicked gets the main pane (blue)</p>
+  <figure class="shot"><img src="readme/tab-drag.png" alt="Dragging tab T3 along its strip: the tab is dimmed and a bar after T4 marks where it will land" loading="lazy"></figure>
+  <p class="caption ko">탭을 끌어 옮기기: 끌고 있는 탭(T3)은 흐려지고, 놓일 자리(T4 오른쪽)에 막대가 표시됩니다 — 같은 줄 안에서도, 옆 칸의 탭 줄로도 옮겨집니다</p>
+  <p class="caption en">Dragging a tab: the dragged tab (T3) dims and a bar marks where it will land (after T4) — along its own strip or onto another pane's</p>
 </section>
 
 <!-- ═════════════════════ Agent state ═════════════════════ -->
