@@ -55,6 +55,11 @@ agent-desk-test done                             # ✕를 누를 때까지 요�
 넘겨주므로, `focus-back`은 `SetForegroundWindow`가 거절되면 Alt를 한 번 눌렀다 떼고 다시 시도한 뒤 결과를
 확인합니다.
 
+스크립트가 배운 세 가지 (Windows PowerShell 5.1): UTF-8 **BOM**이 없는 스크립트는 시스템 코드페이지로 읽혀
+한국어 문자열이 깨지고 조용히 실패하므로, 스크립트는 BOM을 붙여 저장합니다. Avalonia의 컨텍스트 메뉴와 하위 메뉴는
+UI Automation에서 별도 창이 아니라 **주인 창 아래**에 나타납니다. 같은 이름이 두 번 나올 수 있으므로(탭과 사이드
+목록의 칩) 가장 위에 있는 것을 씁니다.
+
 ## 빌드와 테스트
 
 ```bash
@@ -64,5 +69,10 @@ dotnet test  Project/AgentDeskTest.Tests/AgentDeskTest.Tests.csproj     # 헤드
 
 `scripts/ui-drag.ps1`은 위 그림을 만든 Windows 예제입니다. 두 요소를 UI Automation 이름으로 찾고(읽기만),
 패널을 hands-off로 바꾸고, 실제 마우스로 한쪽에서 다른 쪽으로 끌어 놓은 뒤 마우스를 돌려줍니다(`-Desk`, `-Step`,
-`-ScreenShot`). `scripts/panel-check.ps1`은 패널 자체를 확인합니다. 확장 스타일, 포그라운드 창, 그리고 패널 중앙
+`-ScreenShot`). `scripts/ui-menu.ps1`은 요소를 우클릭한 뒤 메뉴 경로를 따라 클릭합니다
+(`-Path "Smart split>Main left + 4 in a grid"`). AgentZero의 스마트 분할을 이렇게 검증했습니다.
+
+![Smart split 하위 메뉴가 열려 레이아웃이 미리보기로 그려진 AgentZero 탭 메뉴와, "사용 금지" 패널](docs/agentzero-smart-split-e2e.png)
+
+`scripts/panel-check.ps1`은 패널 자체를 확인합니다. 확장 스타일, 포그라운드 창, 그리고 패널 중앙
 아래의 창이 패널이 아니라 그 밑의 창인지(클릭 통과)를 봅니다.

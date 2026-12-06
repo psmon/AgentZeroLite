@@ -59,6 +59,11 @@ $desk = "Project/AgentDeskTest/bin/Debug/net10.0/agent-desk-test.exe"
   `show` → (단계마다) `hands-off` / `free` → `result pass|fail` → `done`. `done`이 요약을 남기고 포커스를 테스트를
   돌린 터미널로 돌려준다. 예제: `Project/AgentDeskTest/scripts/ui-drag.ps1`(UIA로 좌표만 읽고 실제 마우스로 드래그).
   실측(2026-12-06): AgentZero 탭 드래그 3회(같은 패널 2, 다른 패널 1) 모두 화면·CLI가 일치, 끝난 뒤 포커스 복귀 확인.
+  메뉴는 `scripts/ui-menu.ps1 -Target <이름> -Path "항목>하위 항목"`(실제 우클릭·클릭). 스마트 분할 2/2 통과(2026-12-06).
+  판정은 **시작 상태와 함께**: "패널 1개가 됐다"는 이미 1개였다면 아무것도 증명하지 않는다(한 번 그렇게 거짓 PASS가 났다).
+  함정 셋: PowerShell 5 스크립트는 UTF-8 **BOM** 필수(없으면 cp949로 읽혀 조용히 실패), Avalonia 팝업 메뉴는 UIA에서
+  **주인 창 아래**, 같은 이름(탭과 SESSIONS 칩)은 **가장 위의 것**. 소개용 캡처는 테스트 창 영역만 잘라 쓴다 — 전체 화면에는
+  운영자의 다른 창(세션 이름, 코드)이 비친다.
 
 ## 모니터가 하나일 때 — 숨은 가상 데스크톱 (2026-12-06)
 

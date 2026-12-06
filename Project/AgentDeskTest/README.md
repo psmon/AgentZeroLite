@@ -55,6 +55,11 @@ replace fail with *access denied* (and the panel took an unreadable instant for 
 Windows gives the foreground back only to a process allowed to take it, so `focus-back` taps Alt once when
 the plain `SetForegroundWindow` is refused, and checks the result.
 
+Three things the scripts learned (Windows PowerShell 5.1): a script without a UTF-8 **BOM** is read in the
+system code page, so its Korean strings break and it fails silently — the scripts are saved with one; an
+Avalonia context menu and its submenus appear in UI Automation **under the owner window**, not as windows of
+their own; and the same name can appear twice (a tab and its chip in a side list) — the top-most one is taken.
+
 ## Build and test
 
 ```bash
@@ -64,6 +69,11 @@ dotnet test  Project/AgentDeskTest.Tests/AgentDeskTest.Tests.csproj     # headle
 
 `scripts/ui-drag.ps1` is the Windows sample that produced the pictures above: it finds two elements by
 their UI Automation names (read only), raises the panel's hands-off, drags from one to the other with the
-real mouse, and hands the mouse back (`-Desk`, `-Step`, `-ScreenShot`). `scripts/panel-check.ps1` checks
+real mouse, and hands the mouse back (`-Desk`, `-Step`, `-ScreenShot`). `scripts/ui-menu.ps1` right-clicks an element and clicks through a menu path
+(`-Path "Smart split>Main left + 4 in a grid"`) — this is how AgentZero's smart split was checked:
+
+![AgentZero's tab menu open on Smart split, the layouts drawn as previews, the panel saying "don't touch"](docs/agentzero-smart-split-e2e.png)
+
+`scripts/panel-check.ps1` checks
 the panel itself: its extended style, the foreground window, and that the window under its centre is the
 one below it (click-through).

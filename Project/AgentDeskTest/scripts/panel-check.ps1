@@ -1,4 +1,4 @@
-param([string]$Out)
+﻿param([string]$Out)
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
 using System; using System.Text; using System.Runtime.InteropServices;
