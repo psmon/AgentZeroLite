@@ -11,7 +11,7 @@ panel in the screen's lower-right corner that says exactly that, while the test 
 *AgentZero's tab drag, checked with the real mouse: the dragged tab is dimmed, a bar marks where it will
 land, and the panel says "mouse and keyboard in use — don't move them" with the step and the elapsed time.*
 
-When the test ends it shows the summary and stays until its ✕ is clicked, and the focus goes back to
+When the test ends it shows the summary for five seconds (its ✕ closes it sooner) and the panel process exits, and the focus goes back to
 the window that was in front when the test began (the terminal running the test, usually):
 
 ![The finished summary: 2/2 passed](docs/panel-summary.png)
@@ -27,7 +27,7 @@ agent-desk-test hands-off "dragging T3" --step 1/2   # red: the test is using th
 #   … drive the app …
 agent-desk-test free --step 1/2                  # green: the person may use them again
 agent-desk-test result pass "drag 1: [T1,T4,T3]" # one check for the summary (pass | fail)
-agent-desk-test done                             # summary until ✕; focus back to the window from "show"
+agent-desk-test done                             # summary for 5 s, then the panel exits; focus back to the window from "show"
 ```
 
 `say "…"` shows progress (blue), `fail` ends in red, `hide` closes it, `focus-back` returns the focus on
@@ -59,8 +59,10 @@ macOS (measured on 15.6, 2026-12-06), over the Objective-C runtime with no bindi
 (`DeskPlatform.Mac.cs`): the panel is a floating, all-Spaces window that ignores the mouse while the test runs;
 the "front window" is the frontmost **app** (its pid), handed back with an `activate` Apple Event because since
 macOS 14 a process that is not active may not activate another. Three traps: Avalonia activates its app at
-launch even as an accessory (no Dock icon), so the panel watched `NSApp.isActive` for its first seconds and gives
-the activation straight back; NSWorkspace's `frontmostApplication` only changes on a turn of the caller's run
+launch even as an accessory (no Dock icon), so the panel watches `NSApp.isActive` for its first seconds and gives
+the activation straight back, and `show` waits for that (`panel.settled` beside the state file) — otherwise a
+script that brought the app under test forward right after `show` lost it to the hand-back, and its next clicks only
+re-activated the window (deactivating alone, or a prohibited activation policy, did not work); NSWorkspace's `frontmostApplication` only changes on a turn of the caller's run
 loop, which a command-line call never has, so `done` reported a failed focus return while the terminal was in
 front — the read now turns the run loop once; and inside the panel the same value was stale (it read the
 terminal a moment before the panel took over), so the panel asks its own app instead.

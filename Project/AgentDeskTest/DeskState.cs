@@ -70,6 +70,19 @@ public sealed record DeskState
 
     public static string FilePath => Path.Combine(Folder, "state.json");
 
+    /// <summary>
+    /// Written by a newly started panel once it no longer moves the focus (macOS: it handed back the
+    /// activation the UI toolkit took at launch). "show" waits for it, so a script that brings the app
+    /// under test forward right after "show" cannot lose it to the panel's hand-back — it did, measured,
+    /// and the script's next clicks only re-activated the window.
+    /// </summary>
+    public static string SettledPath => Path.Combine(Folder, "panel.settled");
+
+    public static void MarkPanelSettled()
+    {
+        try { Directory.CreateDirectory(Folder); File.WriteAllText(SettledPath, Environment.ProcessId.ToString()); } catch { }
+    }
+
     /// <summary>The current state, or null when there is none (no file).</summary>
     public static DeskState? Load() => TryLoad(out var s) ? s : null;
 

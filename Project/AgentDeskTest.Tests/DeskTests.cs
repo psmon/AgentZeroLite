@@ -97,11 +97,12 @@ public class DeskTests
     }
 
     [Fact]
-    public void A_finished_summary_stays_until_closed_only_hide_closes_by_itself()
+    public void A_finished_summary_closes_after_five_seconds_hide_at_once()
     {
-        Assert.Null(DeskView.CloseAfter(DeskPhase.Done));
-        Assert.Null(DeskView.CloseAfter(DeskPhase.Failed));
+        Assert.Equal(TimeSpan.FromSeconds(5), DeskView.CloseAfter(DeskPhase.Done));
+        Assert.Equal(TimeSpan.FromSeconds(5), DeskView.CloseAfter(DeskPhase.Failed));
         Assert.Equal(TimeSpan.Zero, DeskView.CloseAfter(DeskPhase.Closed));
+        Assert.Null(DeskView.CloseAfter(DeskPhase.HandsOff));
     }
 
     [Fact]

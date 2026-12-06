@@ -34,11 +34,20 @@ public static class DeskView
             ? $"⚠ {(int)(nowUtc - s.UpdatedUtc).TotalMinutes}분째 소식이 없습니다 — 테스트가 멈췄을 수 있습니다"
             : null;
 
+    /// <summary>How long a finished test's summary stays before the panel closes by itself (its ✕ closes it sooner).</summary>
+    public static readonly TimeSpan SummaryStays = TimeSpan.FromSeconds(5);
+
     /// <summary>
-    /// When the panel closes by itself: only on "hide". A finished test's summary stays until the
-    /// person clicks its ✕ — they may come back to the screen long after the run.
+    /// When the panel closes by itself: at once on "hide", and <see cref="SummaryStays"/> after a test
+    /// finished. The summary used to stay until its ✕ was clicked; operator feedback (2026-12-06): a
+    /// panel left up keeps its process alive between runs and has to be dismissed by hand every time.
     /// </summary>
-    public static TimeSpan? CloseAfter(DeskPhase phase) => phase == DeskPhase.Closed ? TimeSpan.Zero : null;
+    public static TimeSpan? CloseAfter(DeskPhase phase) => phase switch
+    {
+        DeskPhase.Closed => TimeSpan.Zero,
+        DeskPhase.Done or DeskPhase.Failed => SummaryStays,
+        _ => null,
+    };
 
     public static bool Finished(DeskPhase phase) => phase is DeskPhase.Done or DeskPhase.Failed;
 
@@ -152,6 +161,7 @@ internal sealed class DeskPanel : Window
                 _handBackUntil = DateTime.UtcNow.AddSeconds(3);
                 if (_platform.PanelStarted(_returnWindow)) _handBackUntil = null;
             }
+            if (_handBackUntil is null) DeskState.MarkPanelSettled();
             Tick();
             _timer.Start();
         };
@@ -161,8 +171,11 @@ internal sealed class DeskPanel : Window
     private void Tick()
     {
         var now = DateTime.UtcNow;
-        if (_handBackUntil is { } until)
-            if (now > until || _platform.PanelStarted(_returnWindow)) _handBackUntil = null;
+        if (_handBackUntil is { } until && (now > until || _platform.PanelStarted(_returnWindow)))
+        {
+            _handBackUntil = null;
+            DeskState.MarkPanelSettled();
+        }
         if (!DeskState.TryLoad(out var state)) return;   // being replaced this instant
         if (state is null) { Close(); return; }          // no file: no test
         if (state.Seq != _seq)

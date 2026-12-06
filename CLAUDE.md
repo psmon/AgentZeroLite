@@ -1385,7 +1385,7 @@ order of the work right and invented its facts — script options (`dv-fetch.cjs
 
 A small always-on-top panel (lower-right) for desktop E2E tests that drive the **real** mouse and keyboard:
 red "don't touch" while the test holds them (`hands-off`), green when it lets go (`free`), and at the end a
-summary of the reported checks (`result pass|fail "…"`) that stays until its ✕ is clicked, with the focus
+summary of the reported checks (`result pass|fail "…"`) that stays five seconds (✕ sooner) before the panel process exits, with the focus
 handed back to the window that was in front at `show`. **It is not part of AgentZero**: it references nothing
 here and nothing references it (agent-one's rule), so any desktop app's tests can use it; AgentZero's tests are
 one user. Avalonia on plain `net10.0`, the per-OS pieces behind `IDeskPlatform` (Windows and macOS implemented; macOS over the Objective-C runtime, real-mouse helpers `scripts/mac-ui.swift` + `ui-drag-mac.sh` over the accessibility tree). The

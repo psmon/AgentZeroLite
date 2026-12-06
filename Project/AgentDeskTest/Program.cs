@@ -102,6 +102,7 @@ internal static class Program
     private static void StartPanel()
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("no process path");
+        try { File.Delete(DeskState.SettledPath); } catch { }
         if (OperatingSystem.IsWindows()) StartDetachedWindows(exe, "--panel");
         else
         {
@@ -118,6 +119,9 @@ internal static class Program
         }
         // Give it a moment to take the mutex, so the next command does not start a second one.
         for (var i = 0; i < 40 && !PanelRunning(); i++) Thread.Sleep(50);
+        // …and, where the panel's start moves the focus (macOS), until it has given it back (≤ 5 s).
+        if (OperatingSystem.IsMacOS())
+            for (var i = 0; i < 100 && !File.Exists(DeskState.SettledPath); i++) Thread.Sleep(50);
     }
 
     private static void StartDetachedWindows(string exe, string args)

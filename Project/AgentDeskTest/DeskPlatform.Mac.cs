@@ -48,16 +48,17 @@ internal sealed class MacDeskPlatform : IDeskPlatform
     public bool PanelStarted(long returnWindow)
     {
         // Ask the app itself: NSWorkspace's frontmost application is updated by notifications on this
-        // process's run loop and read 3087 (the terminal) here a moment before the panel became active.
+        // process's run loop and read the terminal here a moment before the panel became active.
+        // (Measured dead ends: deactivating alone left the panel frontmost; a prohibited activation policy
+        // set before the run loop made the system report the Dock as frontmost.)
         var nsApp = Msg(Class("NSApplication"), "sharedApplication");
         if (nsApp == 0 || !MsgBool(nsApp, "isActive")) return false;   // keep watching until the deadline
         var app = MsgPtrInt(Class("NSRunningApplication"), "runningApplicationWithProcessIdentifier:", (int)returnWindow);
         if (app == 0) return true;
         if (RespondsTo(nsApp, "yieldActivationToApplication:")) MsgVoidPtr(nsApp, "yieldActivationToApplication:", app);
         var ok = MsgBoolUInt(app, "activateWithOptions:", 2); // NSApplicationActivateIgnoringOtherApps
-        Msg(nsApp, "deactivate");
         Log($"handed back to {returnWindow}: activate={ok}");
-        return false;
+        return true;   // done: the launch activation happens once
     }
 
     public long FrontWindow()
@@ -143,6 +144,7 @@ internal sealed class MacDeskPlatform : IDeskPlatform
         if (Environment.GetEnvironmentVariable("AGENT_DESK_TEST_DEBUG") is not { Length: > 0 }) return;
         try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "agent-desk-test-mac.log"), $"{DateTime.Now:HH:mm:ss.fff} {line}\n"); } catch { }
     }
+    private static bool MsgBoolInt(nint target, string sel, nint arg) => objc_msgSend_bool_nint(target, sel_registerName(sel), arg);
     private static bool MsgBoolUInt(nint target, string sel, nuint arg) => objc_msgSend_bool_uint(target, sel_registerName(sel), arg);
     private static void Msg(nint target, string sel, nint arg) => objc_msgSend_void_ptr(target, sel_registerName(sel), arg);
     private static void Msg(nint target, string sel, bool arg) => objc_msgSend_void_bool(target, sel_registerName(sel), arg);
@@ -156,6 +158,7 @@ internal sealed class MacDeskPlatform : IDeskPlatform
     [DllImport(ObjC)] private static extern nint objc_msgSend(nint target, nint sel);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern int objc_msgSend_int(nint target, nint sel);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint objc_msgSend_ptr_int(nint target, nint sel, int arg);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool objc_msgSend_bool_nint(nint target, nint sel, nint arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool objc_msgSend_bool(nint target, nint sel);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool objc_msgSend_bool_ptr(nint target, nint sel, nint arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool objc_msgSend_bool_uint(nint target, nint sel, nuint arg);
