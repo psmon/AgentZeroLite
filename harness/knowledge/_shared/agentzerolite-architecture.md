@@ -3,14 +3,19 @@
 > Quick-reference map of the load-bearing pieces. Agents use this to anchor file:line
 > findings and to know where invariants live.
 
-## Two C# projects, strict dependency rule
+> **Default host: Avalonia** (`Project/AgentZeroAvalonia`, since 2026-12-06). WPF below is the reference
+> build, changed only when asked — see `default-host.md` beside this file.
+
+## Host projects, strict dependency rule
 
 | Project | TFM | May depend on | May contain WPF/Win32? |
 |---------|-----|----------------|------------------------|
 | `Project/ZeroCommon/` | `net10.0` | (none) | **No** — must stay headless |
-| `Project/AgentZeroWpf/` | `net10.0-windows` | `ZeroCommon` | Yes |
+| `Project/AgentZeroAvalonia/` | `net10.0` | `ZeroCommon` | No Win32 outside `OperatingSystem.IsWindows()` fences — **default host** |
+| `Project/AgentZeroWpf/` | `net10.0-windows` | `ZeroCommon` | Yes — reference build |
 | `Project/ZeroCommon.Tests/` | `net10.0` | `ZeroCommon` | **No** — runs in CI without desktop |
 | `Project/AgentTest/` | `net10.0-windows` | both | Yes — needs desktop session |
+| `Project/AgentZeroAvalonia.Tests/` | `net10.0` | `AgentZeroAvalonia` (`ZeroCommon` through it) | No — headless |
 
 Rule: **never reverse the arrow.** `ZeroCommon → AgentZeroWpf` is forbidden. The seam
 that lets the actor layer reach the UI is `ITerminalSession`

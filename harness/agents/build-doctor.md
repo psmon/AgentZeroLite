@@ -60,7 +60,10 @@ because:
 > unit tests run only on explicit user triggers owned by `test-runner`. Build-doctor
 > verifies the build pipeline only — `dotnet test` is no longer part of this procedure.
 
-1. `dotnet build Project/AgentZeroWpf/AgentZeroWpf.csproj -c Debug` — must succeed cleanly.
+1. `dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Debug` — must succeed
+   cleanly. Avalonia is the default host (`harness/knowledge/_shared/default-host.md`); also
+   build `Project/AgentZeroWpf/AgentZeroWpf.csproj -c Debug` when the change touches
+   `Project/AgentZeroWpf` or a WPF reference release is asked for.
 2. Inspect csproj for native DLL `<Content Include>` paths; `ls` each path on disk.
 3. Inspect `version.txt`, last commit's effect on it, and Release post-build target.
 4. Inspect EF migrations location (`Project/ZeroCommon/Data/Migrations/` only) and

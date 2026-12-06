@@ -190,7 +190,7 @@ dotnet test  Project/ZeroCommon.Tests/ZeroCommon.Tests.csproj
 | 문서 | 내용 |
 |---|---|
 | [README-Avalonia-KR.md](README-Avalonia-KR.md) | 공식 호스트: 스택, Windows / macOS / Linux 빌드, Store 패키징, 설계 |
-| [README-EX.md](README-EX.md) | 기능을 먼저 시험하는 WPF 참조 빌드의 확장 매뉴얼 |
+| [README-EX.md](README-EX.md) | WPF 참조 빌드의 확장 매뉴얼 (Avalonia 호스트로 아직 옮기지 않은 기능은 여기에 설명) |
 | [Project/AgentOne/README.md](Project/AgentOne/README.md) | 이 저장소의 실험적 독립 CLI 에이전트 `agent-one` |
 | [Docs/avalonia-v2/microsoft-store.md](Docs/avalonia-v2/microsoft-store.md) | Microsoft Store 제출 기록 |
 

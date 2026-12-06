@@ -62,6 +62,8 @@ without paying the full LLM-smoke-test cost.
 2. From changed paths, infer test scope:
    - `Project/ZeroCommon/Foo/Bar.cs` → look for tests under
      `Project/ZeroCommon.Tests/**/*Bar*` or namespace-matching classes.
+   - `Project/AgentZeroAvalonia/**` → `Project/AgentZeroAvalonia.Tests` (headless) — the
+     default host (`harness/knowledge/_shared/default-host.md`).
    - `Project/AgentZeroWpf/**` → AgentTest project (desktop session needed).
    - If the change is doc-only (`*.md`, `Docs/**`) → report "no tests in
      scope" and exit without invoking dotnet.
@@ -87,7 +89,9 @@ with explicit user OK.
 1. Headless suite — single foreground call (canon R1):
    ```bash
    dotnet test Project/ZeroCommon.Tests/ZeroCommon.Tests.csproj
+   dotnet test Project/AgentZeroAvalonia.Tests/AgentZeroAvalonia.Tests.csproj
    ```
+   (one foreground call each — the Avalonia suite is the default host's, also headless)
 2. **Optional, only when desktop session is available** —
    `Project/AgentTest/AgentTest.csproj`. Refuse in headless / CI per canon R5.
    Ask the user before invoking AgentTest if it isn't obvious from context.

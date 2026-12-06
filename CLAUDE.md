@@ -7,6 +7,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 사용자에게 하는 모든 응답(설명, 진행 보고, 질문, 선택지)은 **한국어**로 작성한다. 코드, 커밋 메시지,
 코드 주석, 영문 문서(README.md 등 영문 쪽 짝)는 기존 관례대로 영어를 유지하고, 한국어 문서는 한국어로 쓴다.
 
+## Default host — Avalonia (WPF only when asked)
+
+**The WPF → Avalonia conversion is done (2026-12-06).** `Project/AgentZeroAvalonia` is the standard host: every
+feature, fix and usability change goes there unless the user explicitly says to change WPF ("WPF 고쳐", "WPF에도",
+…). "AgentZero", "the app", "the GUI", "the bot", "settings" with no host named all mean the Avalonia host. Build,
+run and verify against `Project/AgentZeroAvalonia` (`bin/Debug/net10.0/AgentZeroLite.exe`, `-cli` over the pipe)
+and its headless suite `Project/AgentZeroAvalonia.Tests`; the WPF commands below are for the reference build.
+
+- **Do not mirror a change into WPF** and do not keep the two hosts in step by default — `git diff --stat main --
+  Project/AgentZeroWpf` stays empty unless WPF was asked for. Shared logic still goes down into `ZeroCommon`.
+- **What WPF still has and Avalonia does not is brought over on demand, one at a time** — the ⏳ rows of
+  `README-Avalonia.md`'s conversion table (Browser page, OS-control / Vision / Music / Note / Document / Scrap
+  pages, AgentBot skills + slash autocomplete, answer TTS / barge-in, the OUTPUT / LOG / NOTE bottom tabs, …).
+  When a request needs one of them, say it is a WPF-only feature, port it (logic down to `ZeroCommon` first),
+  and flip its row to ✅.
+- WPF stays buildable and is still released on demand (`release-wpf.yml`) as the reference build; it is no longer
+  where features are tried first.
+
 ## Build & test
 
 Target framework is **.NET 10** (preview). The WPF host is `net10.0-windows`; shared logic (`ZeroCommon`) is `net10.0` and must remain WPF/Win32-free so its headless xUnit suite can run. The wearable host (`ZeroWearable`) is the one exception: `net10.0-windows10.0.19041.0`, because the BLE central is WinRT.
@@ -424,7 +442,14 @@ Two things that are easy to get wrong here:
 
 A second GUI host, Avalonia 12 on plain `net10.0`, that runs on Windows **and macOS** beside the WPF one. It shares ZeroCommon (actors, agent loop, stores, database). Guide + conversion playbook: `README-Avalonia.md` / `README-Avalonia-KR.md`; design and per-milestone findings: `Docs/avalonia-v2/DESIGN.md`.
 
-**Strategy: WPF first, then converge.** WPF is not being replaced — it is the Windows-first lab where features are built and tried quickly; what earns its keep is *converted* into the Avalonia host so it reaches macOS. Keep the conversion cheap: logic without a UI dependency goes to `ZeroCommon` (if a feature cannot be converted without copying logic, move the logic down first); both hosts read and write the same DB/settings/layout rows; the CLI JSON contract is one for both; Windows-only pieces stay fenced by `OperatingSystem.IsWindows()`. **Conversion work never edits the WPF project** — the gate is `git diff --stat main -- Project/AgentZeroWpf` empty for conversion commits; shared fixes go into ZeroCommon. When a WPF feature changes, list its conversion in `README-Avalonia.md`'s table (✅ / ⏳) and keep the playbook there current.
+**Strategy: Avalonia is the product; WPF is the reference build.** The conversion that ran M0033 → 2026-12 is
+complete — see *Default host* at the top of this file. New work starts and ends in the Avalonia host; a WPF-only
+feature is converted when a request needs it. The rules that made the conversion cheap still hold: logic without a
+UI dependency goes to `ZeroCommon` (move it down before porting a WPF feature rather than copy it); both hosts read
+and write the same DB/settings/layout rows; the CLI JSON contract is one for both; Windows-only pieces stay fenced
+by `OperatingSystem.IsWindows()`. **Avalonia work never edits the WPF project** unless WPF was asked for — the gate
+is `git diff --stat main -- Project/AgentZeroWpf` empty; shared fixes go into ZeroCommon. When a WPF-only feature
+is ported, flip its row in `README-Avalonia.md`'s table (⏳ → ✅) and keep the playbook there current.
 
 ```bash
 dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Debug         # Windows dev build

@@ -196,7 +196,7 @@ builds, packaging and the architecture are in [README-Avalonia.md](README-Avalon
 | Document | What it covers |
 |---|---|
 | [README-Avalonia.md](README-Avalonia.md) | The official host: stack, builds for Windows / macOS / Linux, Store packaging, design |
-| [README-EX.en.md](README-EX.en.md) | Extended manual of the WPF reference build, where features are tried first |
+| [README-EX.en.md](README-EX.en.md) | Extended manual of the WPF reference build (features not yet ported to the Avalonia host are described here) |
 | [Project/AgentOne/README.md](Project/AgentOne/README.md) | `agent-one`, an experimental standalone CLI agent from this repository |
 | [Docs/avalonia-v2/microsoft-store.md](Docs/avalonia-v2/microsoft-store.md) | Microsoft Store submission history (Korean) |
 

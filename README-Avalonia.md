@@ -9,21 +9,23 @@ AgentZero Lite ships **two GUI hosts over one shared core**:
 | | WPF host (`Project/AgentZeroWpf`) | Avalonia host (`Project/AgentZeroAvalonia`) |
 |---|---|---|
 | Runs on | Windows | Windows **and macOS** (arm64 `.app`) |
-| Role | **Windows-first lab / reference build** — every feature is built and tried here first | **The official edition** (since v0.25.4) — Releases installer, Microsoft Store; macOS once checked on a Mac; takes in what proved its worth |
+| Role | **Reference build** — kept buildable and released on demand; changed only when asked | **The standard host** — the official edition since v0.25.4 (Releases installer, Microsoft Store; macOS once checked on a Mac) and, since the conversion finished (2026-12), where all new work goes |
 | Terminal | xterm.js in WebView2 + ConPTY | xterm.js in `NativeWebView` + ConPTY (Windows) / Porta.Pty (macOS) |
 | Shared | `Project/ZeroCommon`: actors, agent loop, tool catalog, stores, SQLite, CLI JSON contract | same |
 
-## The strategy: WPF first, then converge
+## The strategy: Avalonia is the product, WPF is the reference build
 
-WPF is not being replaced. It is the fastest place to try things on Windows — the UI stack is mature, the
-tooling is quick, and most of the team's day is spent there. Ideas land in WPF, get used, and the ones that
-earn their keep are **converted** into the Avalonia host so they reach macOS too. The conversion itself is a
-skill worth keeping sharp: every feature that goes through it comes out with its logic in `ZeroCommon` and its
-UI thin, which makes the next conversion cheaper.
+**The WPF → Avalonia conversion is done.** Through M0033 – 2026-12, ideas were tried in WPF and the ones that
+earned their keep were converted here; that is finished, and the direction is now reversed. New features, fixes
+and usability work are built in the Avalonia host only, and WPF is changed only when someone asks for it.
+
+What WPF still has and this host does not — the ⏳ rows of the [conversion table](#converted-so-far) — is
+**brought over on demand, one at a time**, when a request needs it. Porting one follows the rules below and
+flips its row to ✅.
 
 Rules that keep the two hosts honest:
 
-1. **Anything without a UI dependency lives in `ZeroCommon`.** If a WPF feature cannot be converted without
+1. **Anything without a UI dependency lives in `ZeroCommon`.** If a WPF feature cannot be ported without
    copying logic, the logic was in the wrong place; move it down first.
 2. **Both hosts read and write the same data** — the SQLite file, the settings JSON files, the alias registry,
    the terminal split layout. A workspace arranged in one host opens identically in the other.
