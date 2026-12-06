@@ -575,6 +575,28 @@ linux·macos 잡은 성공, windows 잡은 진행 중). 패키지 151.7 MB(159,1
   눌렀고, 상태는 Publishing("will be available in the Store shortly")으로 넘어갔다. 자동화 Edge를 다시 띄웠을 때 처음에는
   login.live.com의 "Continue" 화면이 떴지만, 잠시 뒤 스스로 개요 화면으로 넘어갔다.
 
+### 26차 제출 (1.28.0.0, 2026-12-06)
+
+내용: **스마트 분할** — 탭 우클릭 → Smart split에 터미널 수에 맞는 배치(좌우·상하, 메인 하나 + 나머지, 열, 바둑판)가 탭 이름이
+든 미리보기로 나오고, 고르면 그 모양으로 나뉜다(우클릭한 탭이 메인 칸). 같은 메뉴의 Gather all tabs into one pane. **탭 드래그
+이동**(같은 줄, 다른 칸), 복원된 에이전트 탭의 재개 질문에서 시작하지 않고 닫기(Close terminal). Partner Center는 Submission 23.
+개인정보 처리방침은 그대로 — 새로 읽거나 보내는 데이터가 없다(레이아웃은 이미 저장하던 워크스페이스 행에 같은 형식으로 저장).
+숨은 가상 데스크톱 테스트(`--desktop`, `-cli window`)가 읽는 가상 데스크톱 목록은 이 PC의 레지스트리이고 기기 밖으로 나가지
+않는다. 새 권한·네트워크 흐름 없음. GitHub 릴리스 `v0.28.0`(이번부터 마이너 단위)과 같은 커밋에서 빌드했고, 릴리스 워크플로는
+제출 전에 끝났다(windows·macos·linux 모두 성공). 패키지 151.8 MB(159,151,041바이트).
+
+이번에 확인한 것:
+
+- 9333 Edge는 떠 있었고 개요 탭도 열려 있었지만 로그인이 풀려 공개 홈(`partner.microsoft.com/en-US/`)으로 넘어가 있었다.
+  운영자가 로그인했다. 25차(Submission 22)는 게시돼 있어 Start update가 바로 Submission 23 초안을 만들었다.
+- **개요에서 "Packages"를 눌러도 Packages 페이지로 가지 않는다**(섹션 제목일 뿐). 그 상태로 첫 `input[type=file]`에 넣었더니
+  **Import listings의 CSV 입력**(`listing-import-filename`)이었다. 가져오기는 시작되지 않았고(새로고침 뒤 모든 항목 Unchanged,
+  입력 비어 있음) 피해는 없었다. 이후 업로드 스크립트는 **`/packages` 주소에서만**, **`input[name=fileuploader]`만** 쓰도록 바꿨다.
+  Packages 주소는 개요의 링크 `…/submissions/<id>/packages`.
+- 업로드: 파일명이 목록에 뜨는 것은 전송 시작일 뿐이다. 약 50초 뒤 `v1.28.0.0, X64` 줄이 생겼다. Save 뒤 개요는 1.28.0.0 Validated,
+  Updated. What's new는 English listing(`…/listings?languageid=4`)에 `listing.md`에서 채웠고(836자, 기존 칸에는 1.27.5.0 문구),
+  다시 열어 일치. 첫 Submit for certification 클릭에 "Update in certification".
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>

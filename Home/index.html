@@ -465,6 +465,37 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
   </div>
 </section>
 
+<!-- ═════════════════════ Remote (download edition) ═════════════════════ -->
+<section class="section" id="remote">
+  <h2 class="ko">📡 휴대폰에서 터미널 쓰기 — 리모트 (다운로드판)</h2>
+  <h2 class="en">📡 Use the terminals from your phone — Remote (download edition)</h2>
+  <p class="lead ko"><strong>📡 Remote</strong> 페이지에서 서버를 켜면, 같은 네트워크의 휴대폰이나 다른 PC 브라우저로 이 PC의 터미널을 보고 입력할 수 있습니다. 자리를 비운 사이 에이전트가 질문하면 휴대폰에서 답하면 됩니다.</p>
+  <p class="lead en">Start the server on the <strong>📡 Remote</strong> page and a phone or another computer on the same network can watch and type into this PC's terminals from a browser — answer an agent's question while you are away from the desk.</p>
+  <div class="grid">
+    <div class="card accent-cyan">
+      <span class="tag">PAIR</span>
+      <h4 class="ko">한 번 짝지으면 끝</h4>
+      <h4 class="en">Pair once</h4>
+      <p class="ko">앱이 발급하는 일회용 코드(8자리, 5분)로 브라우저를 한 번 등록하면, 그 브라우저가 키를 간직합니다. 앱에는 키의 해시만 남고, 페이지에서 언제든 해제할 수 있습니다.</p>
+      <p class="en">A browser pairs once with a one-time code issued in the app (8 digits, five minutes) and keeps a key afterwards. The app stores only its hash, and you can revoke it from the page at any time.</p>
+    </div>
+    <div class="card accent-magenta">
+      <span class="tag">TERMINAL</span>
+      <h4 class="ko">PC 화면 그대로</h4>
+      <h4 class="en">The PC's own screen</h4>
+      <p class="ko">터미널을 골라 PC와 같은 열·행으로 그립니다. 휴대폰에 없는 키(Esc, Tab, Ctrl+C, 방향키) 버튼과 한 줄 보내기 칸이 있어 한글 입력기로도 편하게 답할 수 있습니다.</p>
+      <p class="en">Pick a terminal and it is drawn at the PC's own columns and rows, with buttons for the keys a phone lacks — Esc, Tab, Ctrl+C, arrows — and a field for sending a line, handy with any input method.</p>
+    </div>
+    <div class="card accent-yellow">
+      <span class="tag">EDITION</span>
+      <h4 class="ko">다운로드판에만</h4>
+      <h4 class="en">Download builds only</h4>
+      <p class="ko">켜기 전에는 아무것도 열려 있지 않습니다. 설치판·ZIP·macOS·Ubuntu 다운로드판에 들어 있고, Microsoft Store판과 Mac App Store판에는 빠져 있습니다. <code>-cli remote status|start|stop|pin</code>으로도 다룹니다.</p>
+      <p class="en">Nothing listens until you start it. It is in the downloaded builds (installer, ZIP, macOS, Ubuntu); the Microsoft Store and Mac App Store editions leave it out. Also scriptable: <code>-cli remote status|start|stop|pin</code>.</p>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════════════════ CLI ═════════════════════ -->
 <section class="section" id="cli">
   <h2 class="ko">⌨ 어떤 셸에서든 스크립트로</h2>
@@ -625,6 +656,7 @@ dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release</code
     <thead><tr><th></th><th>Microsoft Store</th><th class="ko">Windows 설치판 / ZIP</th><th class="en">Windows installer / ZIP</th><th class="ko">macOS (테스트)</th><th class="en">macOS (test)</th><th class="ko">Ubuntu (테스트)</th><th class="en">Ubuntu (test)</th></tr></thead>
     <tbody>
       <tr><td class="ko">터미널 · 워크스페이스 · AI 모드 · 플러그인</td><td class="en">Terminals · workspaces · AI mode · plugins</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td class="ko">📡 리모트 (휴대폰·다른 PC에서 터미널)</td><td class="en">📡 Remote (terminals from a phone or another PC)</td><td>—</td><td>✅</td><td>✅</td><td>✅</td></tr>
       <tr><td class="ko">로컬 LLM</td><td class="en">Local LLM</td><td>✅</td><td>✅</td><td class="ko">— (외부 공급자)</td><td class="en">— (external provider)</td><td class="ko">— (외부 공급자)</td><td class="en">— (external provider)</td></tr>
       <tr><td class="ko">업데이트</td><td class="en">Updates</td><td class="ko">자동</td><td class="en">Automatic</td><td class="ko">새 Setup.exe 덮어 설치</td><td class="en">Install the new Setup.exe over it</td><td class="ko">새 .pkg 덮어 설치</td><td class="en">Install the new .pkg over it</td><td class="ko">설치 한 줄 다시 실행</td><td class="en">Run the install line again</td></tr>
       <tr><td class="ko">데이터 위치</td><td class="en">Where data lives</td><td class="ko">패키지 전용 저장소</td><td class="en">The package's private store</td><td><code>%LOCALAPPDATA%\AgentZeroLite</code></td><td><code>~/Library/Application Support/AgentZeroLite</code></td><td><code>~/.local/share/AgentZeroLite</code></td></tr>
