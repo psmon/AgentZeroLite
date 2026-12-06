@@ -140,6 +140,23 @@ footer a:hover{color:var(--mint)}
 .nav-row{margin-top:12px}
 .nav-row .btn{font-weight:500;font-size:12px;padding:7px 12px}
 kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);border:1px solid var(--border-accent);border-radius:3px;font-size:.85em}
+/* Remote — an illustration of the web client drawn in HTML (no screenshot: no personal paths, and the parts can be numbered) */
+.rm-phone{width:300px;max-width:100%;border:2px solid var(--border-accent);border-radius:26px;padding:10px;background:#07070d;box-shadow:0 12px 36px rgba(0,0,0,.45)}
+.rm-screen{border-radius:18px;overflow:hidden;background:#0d0d0d;display:flex;flex-direction:column;height:450px;font-size:12px}
+.rm-top{display:flex;align-items:center;gap:6px;padding:9px 10px;white-space:nowrap;font-size:11.5px;border-bottom:1px solid #222;background:#141414}
+.rm-brand{color:#cfd3da}.rm-brand b{color:var(--mint);font-weight:600}
+.rm-ok{color:var(--mint);font-size:10.5px}
+.rm-select{margin-left:auto;border:1px solid #444;border-radius:6px;padding:2px 7px;color:#e6e6e6;font-size:11px;white-space:nowrap}
+.rm-term{flex:1;padding:9px 10px;font-family:'JetBrains Mono',Consolas,monospace;font-size:11px;line-height:1.55;color:#d4d4d4;white-space:pre-wrap;position:relative}
+.rm-term .dim{color:#7d8590}.rm-term .mint{color:var(--mint)}.rm-term .yel{color:#e5c07b}.rm-term .cur{display:inline-block;width:7px;height:12px;background:#d4d4d4;vertical-align:-2px}
+.rm-keys{display:flex;gap:4px;flex-wrap:wrap;padding:7px 8px;border-top:1px solid #222;background:#141414}
+.rm-keys span:not(.rm-n){border:1px solid #3a3a3a;border-radius:5px;padding:2px 6px;color:#ddd;font-size:10.5px}
+.rm-send{display:flex;gap:6px;padding:7px 8px;background:#141414}
+.rm-send .in{flex:1;border:1px solid #3a3a3a;border-radius:6px;padding:4px 7px;color:#d4d4d4;font-size:11px}
+.rm-send .btn2{background:#0e639c;color:#fff;border-radius:6px;padding:4px 10px;font-size:11px}
+.rm-n{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:var(--mint);color:#0b0b12;font-size:10.5px;font-weight:700;flex:none}
+.rm-legend{list-style:none;padding:0;margin:14px 0 0}
+.rm-legend li{display:flex;gap:10px;align-items:flex-start;margin:0 0 11px;line-height:1.6}
 @media (max-width:900px){ .two,.grid.g2{grid-template-columns:1fr} #remote > div{grid-template-columns:1fr !important} }
 
 /* ─── Responsive ─── */
@@ -469,25 +486,41 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
 <section class="section" id="remote">
   <h2 class="ko">📡 웹 브라우저로 터미널 제어 — 리모트 (다운로드판)</h2>
   <h2 class="en">📡 Drive your terminals from a web browser — Remote (download edition)</h2>
-  <div style="display:grid;grid-template-columns:minmax(0,340px) 1fr;gap:28px;align-items:start">
-    <figure class="shot" style="margin:0"><img src="readme/remote-web.png" alt="AgentZero Remote in a phone browser: the terminal picker, the PC's terminal screen showing a command sent from the phone, and the key bar with a Send field" loading="lazy"></figure>
+  <div style="display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:30px;align-items:start">
+    <div class="rm-phone" role="img" aria-label="Illustration of the Remote web client on a phone: terminal picker, the PC terminal's screen, phone key bar and a send field">
+      <div class="rm-screen">
+        <div class="rm-top"><span class="rm-n">1</span><span class="rm-brand">AgentZero <b>Remote</b></span><span class="rm-ok" title="connected">●</span><span class="rm-select">my-app/Claude ▾</span></div>
+        <div class="rm-term"><span class="rm-n" style="position:absolute;right:8px;top:8px">2</span><span class="dim">~/work/my-app</span>
+<span class="mint">⏺</span> 리팩터링을 끝냈습니다.
+  테스트를 돌려 볼까요?
+  <span class="yel">❯ 1. Yes</span>
+    2. No
+
+<span class="dim">(휴대폰에서 Enter)</span>
+
+<span class="mint">⏺</span> 42 passed, 0 failed
+<span class="mint">›</span> <span class="cur"></span></div>
+        <div class="rm-keys"><span class="rm-n">3</span><span>Esc</span><span>Tab</span><span>Ctrl+C</span><span>↑</span><span>↓</span><span>Enter</span></div>
+        <div class="rm-send"><span class="rm-n">4</span><span class="in">한 줄 입력…</span><span class="btn2">Send</span></div>
+      </div>
+    </div>
     <div>
-      <p class="lead ko" style="margin-top:0">설정의 <strong>📡 리모트</strong>를 켜면, 같은 네트워크의 휴대폰이나 다른 PC의 <strong>웹 브라우저</strong>에서 이 PC의 터미널을 보고 조작할 수 있습니다. 설치할 앱은 없고, 주소를 열기만 하면 됩니다.</p>
-      <p class="lead en" style="margin-top:0">Turn on <strong>📡 Remote</strong> in the app's settings and a phone or another computer on the same network can watch and drive this PC's terminals from a <strong>web browser</strong>. Nothing to install — just open the address.</p>
-      <ul class="ko" style="line-height:1.8">
-        <li>위쪽에서 터미널(워크스페이스 / 탭)을 고르면 PC 화면이 그대로 보입니다.</li>
-        <li>아래 칸에 한 줄을 써서 <em>Send</em> — 왼쪽 그림은 휴대폰에서 보낸 <code>echo</code>를 PC의 터미널이 실행한 모습입니다.</li>
-        <li>휴대폰에 없는 키(Esc, Tab, Ctrl+C, 방향키, Enter)는 버튼으로 누릅니다. 에이전트의 질문에 자리를 비운 채 답할 수 있습니다.</li>
-        <li>처음 한 번 앱이 보여 주는 일회용 코드로 브라우저를 짝짓습니다. 켜기 전에는 아무것도 열려 있지 않습니다.</li>
-        <li>설치판·ZIP·macOS·Ubuntu <strong>다운로드판에만</strong> 있고, Microsoft Store판에는 없습니다.</li>
+      <p class="lead ko" style="margin-top:0">설정의 <strong>📡 리모트</strong>를 켜면, 같은 네트워크의 휴대폰이나 다른 PC의 <strong>웹 브라우저</strong>에서 이 PC의 터미널을 보고 조작할 수 있습니다. 설치할 앱은 없고, 앱이 알려 주는 주소를 열기만 하면 됩니다.</p>
+      <p class="lead en" style="margin-top:0">Turn on <strong>📡 Remote</strong> in the app's settings and a phone or another computer on the same network can watch and drive this PC's terminals from a <strong>web browser</strong>. Nothing to install — open the address the app shows.</p>
+      <ul class="rm-legend ko">
+        <li><span class="rm-n">1</span><span><strong>터미널 고르기</strong> — 워크스페이스 / 탭을 골라 그 터미널에 붙습니다.</span></li>
+        <li><span class="rm-n">2</span><span><strong>PC 화면 그대로</strong> — PC 터미널과 같은 열·행으로 그려집니다. 에이전트가 무엇을 하는지, 무엇을 묻는지 그대로 보입니다.</span></li>
+        <li><span class="rm-n">3</span><span><strong>휴대폰에 없는 키</strong> — Esc, Tab, Ctrl+C, 방향키, Enter를 버튼으로 누릅니다. 에이전트의 질문에 자리를 비운 채 답할 수 있습니다.</span></li>
+        <li><span class="rm-n">4</span><span><strong>한 줄 보내기</strong> — 한글 입력기로 쓴 문장도 그대로 보냅니다.</span></li>
       </ul>
-      <ul class="en" style="line-height:1.8">
-        <li>Pick a terminal (workspace / tab) at the top and you see the PC's own screen.</li>
-        <li>Type a line in the field and <em>Send</em> — the picture shows an <code>echo</code> sent from the phone, run by the PC's terminal.</li>
-        <li>Keys a phone lacks — Esc, Tab, Ctrl+C, arrows, Enter — are buttons, so you can answer an agent's question away from your desk.</li>
-        <li>A browser pairs once with a one-time code shown in the app. Nothing listens until you turn it on.</li>
-        <li>In the <strong>downloaded builds only</strong> (installer, ZIP, macOS, Ubuntu); the Microsoft Store edition leaves it out.</li>
+      <ul class="rm-legend en">
+        <li><span class="rm-n">1</span><span><strong>Pick a terminal</strong> — choose the workspace / tab to attach to.</span></li>
+        <li><span class="rm-n">2</span><span><strong>The PC's own screen</strong> — drawn at the PC terminal's columns and rows, so you see what the agent is doing and asking.</span></li>
+        <li><span class="rm-n">3</span><span><strong>Keys a phone lacks</strong> — Esc, Tab, Ctrl+C, arrows and Enter as buttons; answer an agent's question away from your desk.</span></li>
+        <li><span class="rm-n">4</span><span><strong>Send a line</strong> — whatever your keyboard or input method typed.</span></li>
       </ul>
+      <p class="ko" style="color:var(--text-dim);font-size:13px">처음 한 번 앱이 보여 주는 일회용 코드로 브라우저를 짝짓고, 켜기 전에는 아무것도 열려 있지 않습니다. 설치판·ZIP·macOS·Ubuntu <strong>다운로드판에만</strong> 있고 Microsoft Store판에는 없습니다. (그림은 화면 구성을 설명하기 위해 그린 것입니다.)</p>
+      <p class="en" style="color:var(--text-dim);font-size:13px">A browser pairs once with a one-time code shown in the app, and nothing listens until you turn it on. In the <strong>downloaded builds only</strong> (installer, ZIP, macOS, Ubuntu); the Microsoft Store edition leaves it out. (The picture is drawn to explain the layout.)</p>
     </div>
   </div>
 </section>
