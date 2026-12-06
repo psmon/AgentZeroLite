@@ -13,4 +13,6 @@
   <Project Path="Project/ZeroCommon.Tests/ZeroCommon.Tests.csproj" />
   <Project Path="Project/AgentOne/AgentOne.csproj" />
   <Project Path="Project/AgentOne.Tests/AgentOne.Tests.csproj" />
+  <Project Path="Project/AgentDeskTest/AgentDeskTest.csproj" />
+  <Project Path="Project/AgentDeskTest.Tests/AgentDeskTest.Tests.csproj" />
 </Solution>

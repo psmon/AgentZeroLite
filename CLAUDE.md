@@ -1376,6 +1376,20 @@ order of the work right and invented its facts — script options (`dv-fetch.cjs
   debug. A redo plan does not see what is already on disk. A long unattended run needs the PC kept awake (Modern Standby
   froze a 6-minute render for 1 h 45 min).
 
+### `Project/AgentDeskTest` — the E2E companion panel (`agent-desk-test`), a test tool
+
+A small always-on-top panel (lower-right) for desktop E2E tests that drive the **real** mouse and keyboard:
+red "don't touch" while the test holds them (`hands-off`), green when it lets go (`free`), and at the end a
+summary of the reported checks (`result pass|fail "…"`) that stays until its ✕ is clicked, with the focus
+handed back to the window that was in front at `show`. **It is not part of AgentZero**: it references nothing
+here and nothing references it (agent-one's rule), so any desktop app's tests can use it; AgentZero's tests are
+one user. Avalonia on plain `net10.0`, the per-OS pieces behind `IDeskPlatform` (Windows implemented). The
+protocol is one state file (`%TEMP%\agent-desk-test\state.json`) written under a named mutex and polled by the
+panel. Three measured traps the code encodes: it is a **console** exe so a script's calls apply in order (as a
+WinExe 150 calls ran at once); the panel reads with `FILE_SHARE_DELETE` and treats an unreadable instant as
+"wait", not "no test"; and the panel is started with `CreateProcessW` (no handle inheritance, DETACHED_PROCESS).
+Guide: `Project/AgentDeskTest/README.md` (`-KR.md`); tests: `Project/AgentDeskTest.Tests`.
+
 ## Documentation pairs — update both languages together
 
 Three READMEs exist in two languages, and a change to one is not done until
@@ -1387,7 +1401,7 @@ the other says the same thing (translated, not summarised):
 | `README-EX.en.md` | `README-EX.md` |
 | `README-Avalonia.md` | `README-Avalonia-KR.md` |
 
-`Project/AgentOne/README.md` and `Docs/wearable-device.md` (`.kr.md`) follow
+`Project/AgentOne/README.md`, `Project/AgentDeskTest/README.md` (`README-KR.md`) and `Docs/wearable-device.md` (`.kr.md`) follow
 the same rule where a twin exists. Anchors differ per language — a section
 link in the Korean file points at the Korean heading's slug.
 

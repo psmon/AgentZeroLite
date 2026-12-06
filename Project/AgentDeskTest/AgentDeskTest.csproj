@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- agent-desk-test: the E2E companion for desktop tests that use the real mouse and keyboard.
+         A small always-on-top panel in the screen's lower-right corner says a test is running and
+         whether the person may touch the mouse — "don't move it" / "you may move it now".
+         It is a test tool, not part of AgentZero: it references nothing in this solution and nothing
+         references it (the same rule as agent-one), so any test script, for any app, can drive it.
+         Plain net10.0 + Avalonia so it runs on every desktop OS; what differs per OS (no focus,
+         click-through) sits behind IDeskPlatform. -->
+    <!-- A console program: a script that calls it waits for it (a WinExe returns at once, so
+         "hands-off" then "free" could land in either order — measured: 150 calls in a row all ran at
+         the same time). The panel is the same exe started detached, with no console (Program.StartPanel). -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AgentDeskTest</RootNamespace>
+    <AssemblyName>agent-desk-test</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgentDeskTest.Tests" />
+  </ItemGroup>
+
+</Project>
