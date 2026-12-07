@@ -24,7 +24,15 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.28.0.0 — submission 26)
+## What's new in this version (1.29.1.0 — submission 27)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- Resizable sidebar: drag its right edge to make the workspace list wider or narrower, and drag the line between the workspaces and the sessions to share its height between them. Both sizes are kept the next time the app opens.
+- Slim scroll bars throughout the app and in the terminals. They no longer widen over the content on hover, which used to cover the close button of a workspace row just as the pointer reached it.
+- Larger close buttons on workspace rows and terminal tabs, highlighted on hover, and larger tool icons on the tab strips and the bottom panel.
+- A floating AgentBot window now stays on screen when the main window is minimized.
+
+## What's new in version 1.28.0.0 (submission 26)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - Smart split: right-click a terminal tab and choose Smart split to see layouts that fit the number of terminals — side by side or stacked for two; one main pane beside the rest, columns or a grid for more — each drawn as a small preview with the tabs' names. Pick one and the panes take that shape; the tab you right-clicked gets the main pane.

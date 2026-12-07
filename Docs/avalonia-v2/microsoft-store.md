@@ -597,6 +597,22 @@ linux·macos 잡은 성공, windows 잡은 진행 중). 패키지 151.7 MB(159,1
   Updated. What's new는 English listing(`…/listings?languageid=4`)에 `listing.md`에서 채웠고(836자, 기존 칸에는 1.27.5.0 문구),
   다시 열어 일치. 첫 Submit for certification 클릭에 "Update in certification".
 
+### 27차 제출 (1.29.1.0, 2026-12-07)
+
+내용: 사이드바 너비와 워크스페이스·세션 목록의 비율을 드래그로 조절(다음 실행에도 유지), 앱 전체와 터미널의 얇은
+스크롤바(호버 때 넓어져 워크스페이스 줄의 ✕를 덮던 문제), 워크스페이스 줄과 터미널 탭의 ✕를 크게 하고 호버 강조, 탭 줄·하단
+패널의 도구 아이콘 확대, 그리고 Store가 건너뛴 v0.29.0의 수정 하나(플로팅 AgentBot이 메인 창 최소화에 같이 내려가지 않음).
+v0.29.0의 대화 캡처·AI 모드 데스크톱 도구는 Store판에서 컴파일되지 않으므로(`IncludeDesktopControl=false`) What's new에
+넣지 않았다. Partner Center는 Submission 24. 개인정보 처리방침은 그대로 — 새로 저장하는 것은 데이터 폴더의 `ui-layout.json`
+(사이드바 너비와 비율, 숫자 둘)이고 기기 밖으로 나가지 않는다. GitHub 릴리스 `v0.29.1`과 같은 커밋에서 빌드했고, 릴리스
+워크플로가 도는 동안 제출했다(제출 시점에 linux 잡 성공, windows·macos 잡 진행 중). 패키지 151.8 MB.
+
+진행: 9333 Edge는 떠 있었고, 개요 주소로 가자 로그인 화면을 거쳐 스스로 개요로 돌아왔다(운영자 개입 없음). Submission 23이
+게시돼 있어 Start update가 바로 Submission 24 초안을 만들었다. `/packages` 주소의 `input[name=fileuploader]`에 CDP로
+**한 번만** 넣었고, 약 45초 뒤 `v1.29.1.0, X64` 줄이 생겼다. Save 뒤 1.29.1.0 Validated. What's new(651자)를 English
+listing에 채우고 Save, 다시 열어 일치 확인. 개요의 Submit for certification은 `he-button`이라 `page.locator('he-button',
+{ hasText })`로 눌렀다 — 첫 클릭에 "Update in certification".
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
