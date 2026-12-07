@@ -28,6 +28,16 @@
     }
     html, body { margin: 0; height: 100%; background: #1e1e1e; overflow: hidden; }
     #term { position: absolute; inset: 0; padding: 4px; box-sizing: border-box; }
+    /* The scrollback bar: slim and dark like the host's own, instead of the engine's light
+       15 px default with arrow buttons. Only the -webkit- pseudo-elements: WebView2 and WebKit
+       both read them, and in Chromium a standard scrollbar-width / scrollbar-color would switch
+       them off. The fit addon measures the bar, so the columns follow the new width. */
+    .xterm .xterm-viewport::-webkit-scrollbar { width: 8px; height: 8px; }
+    .xterm .xterm-viewport::-webkit-scrollbar-track { background: transparent; }
+    .xterm .xterm-viewport::-webkit-scrollbar-thumb { background: rgba(133,133,133,.35); border-radius: 4px; border: 1px solid #1e1e1e; }
+    .xterm .xterm-viewport::-webkit-scrollbar-thumb:hover { background: rgba(160,160,160,.6); }
+    .xterm .xterm-viewport::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+    .xterm .xterm-viewport::-webkit-scrollbar-corner { background: transparent; }
     /* Find bar (Ctrl+Shift+F). Drawn by the page, not by Avalonia: the WebView is a native
        child window and nothing the host draws can sit on top of it (macOS above all). */
     #find {

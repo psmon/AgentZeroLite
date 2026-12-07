@@ -224,7 +224,7 @@ public partial class TerminalsView : UserControl
         // Tab strip
         var strip = new Border { Classes = { "panestrip" } };
         var stripDock = new DockPanel();
-        var add = new Button { Classes = { "strip" }, Content = "＋", FontSize = 12, Flyout = BuildDefinitionsFlyout(pane) };
+        var add = new Button { Classes = { "strip" }, Content = "＋", FontSize = 15, Flyout = BuildDefinitionsFlyout(pane) };
         ToolTip.SetTip(add, "New terminal in this pane (choose the CLI)");
         DockPanel.SetDock(add, Dock.Right);
         stripDock.Children.Add(add);
@@ -233,7 +233,7 @@ public partial class TerminalsView : UserControl
         if (pane.ActiveTab is { } shownTab)
         {
             var detached = shownTab.IsFloating;
-            var floatButton = new Button { Classes = { "strip" }, Content = detached ? "⤡" : "⤢", FontSize = 12 };
+            var floatButton = new Button { Classes = { "strip" }, Content = detached ? "⤡" : "⤢", FontSize = 17 };
             ToolTip.SetTip(floatButton, detached ? "Dock this terminal back into the pane (Ctrl+Alt+D)"
                                                  : "Detach this terminal into its own window (Ctrl+Alt+F)");
             floatButton.Click += (_, _) =>
@@ -303,7 +303,7 @@ public partial class TerminalsView : UserControl
         ApplyTabCaption(title, tab);
         title.Click += (_, _) => _vm?.SelectTab(tab);
         title.ContextFlyout = BuildTabMenu(ws, tab);
-        var close = new Button { Classes = { "tabclose" }, Content = "✕" };
+        var close = new Button { Classes = { "xbtn" }, Content = "✕", Margin = new Thickness(0, 0, 4, 0) };
         close.Click += (_, _) => _vm?.CloseTab(ws, tab);
         row.Children.Add(title);
         row.Children.Add(close);

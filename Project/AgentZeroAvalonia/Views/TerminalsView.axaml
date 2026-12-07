@@ -18,8 +18,8 @@
         <Style Selector="Button.tabtitle">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="12,4,6,4" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="12,5,4,5" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
         </Style>
         <!-- A tab being dragged, and the bar showing where it would land. -->
@@ -37,23 +37,19 @@
         <Style Selector="Border.tab.selected Button.tabtitle">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         </Style>
-        <Style Selector="Button.tabclose">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="4,2" />
-            <Setter Property="FontSize" Value="10" />
-            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-        </Style>
-        <Style Selector="Button.tabclose:pointerover">
-            <Setter Property="Foreground" Value="#f14c4c" />
-        </Style>
+        <!-- A tab's ✕ is Button.xbtn (Styles/Theme.axaml), shared with the workspace rows. -->
+        <!-- The workspace bar's and each pane strip's tool icons (split, ＋, ▾, ⤢): the same 24 px
+             target as the tabs' ✕, with glyphs sized so they read beside it. -->
         <Style Selector="Button.strip">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="8,3" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
         </Style>
         <Style Selector="Button.strip:pointerover">

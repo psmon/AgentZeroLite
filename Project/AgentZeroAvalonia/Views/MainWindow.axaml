@@ -90,11 +90,16 @@
             <Setter Property="Foreground" Value="{DynamicResource CyberCyanBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <!-- The header's ＋: a 22 × 22 target. The rows' ✕ is Button.xbtn (Styles/Theme.axaml). -->
         <Style Selector="Button.sidex">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="4,2" />
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="22" />
+            <Setter Property="MinHeight" Value="22" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -118,8 +123,12 @@
         <Style Selector="Button.chrome">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="5,1" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="MinHeight" Value="22" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
         </Style>
         <Style Selector="Button.chrome:pointerover">
@@ -127,6 +136,29 @@
         </Style>
         <Style Selector="GridSplitter">
             <Setter Property="Background" Value="{DynamicResource BorderColor}" />
+        </Style>
+        <!-- The sidebar's movable edges: invisible until the pointer finds them (the sidebar's own
+             border is the line), then the accent. The row splitter draws a hairline in the middle
+             of a 7 px grip, where the divider between the two lists used to be. -->
+        <Style Selector="GridSplitter.sidebaredge">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="GridSplitter.sidebaredge:pointerover">
+            <Setter Property="Background" Value="#803794FF" />
+        </Style>
+        <Style Selector="GridSplitter.sidebarsplit">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}">
+                        <Border Height="1" Margin="10,0" VerticalAlignment="Center"
+                                Background="{DynamicResource BorderColor}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="GridSplitter.sidebarsplit:pointerover">
+            <Setter Property="Background" Value="#803794FF" />
         </Style>
         <!-- Bottom panel tabs (VS Code's panel; the WPF host's BOT / NOTE tabs) -->
         <Style Selector="Button.ptab">
@@ -156,8 +188,11 @@
     <Grid RowDefinitions="*,24">
 
         <Grid Grid.Row="0" x:Name="ShellGrid">
+            <!-- activity bar · sidebar (its width set from code-behind: the person's drag, kept in
+                 ui-layout.json) · the sidebar's splitter · content -->
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="48" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" MinWidth="300" />
             </Grid.ColumnDefinitions>
@@ -207,10 +242,11 @@
                         Margin="0,6,0,0" ToolTip.Tip="Show workspaces" Command="{Binding ToggleSidebarCommand}" />
             </Border>
 
-            <!-- Sidebar: workspaces + the active workspace's sessions. The header stays put and
-                 the rest scrolls — the bottom dock (bot / code) shares this row, so a taller
-                 dock leaves the sidebar less height than its lists need. -->
-            <Border Grid.Column="1" Grid.Row="0" Width="220" Background="{DynamicResource CyberBgPanel}"
+            <!-- Sidebar: workspaces above, sessions below, each scrolling on its own; the line
+                 between them moves (ui-layout.json keeps where), and so does the sidebar's right
+                 edge. The header stays put — the bottom dock (bot / code) shares this row, so a
+                 taller dock leaves the sidebar less height than its lists need. -->
+            <Border Grid.Column="1" Grid.Row="0" Background="{DynamicResource CyberBgPanel}"
                     BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,1,0"
                     IsVisible="{Binding WorkspaceSidebarVisible}">
                 <DockPanel Margin="0,6,0,0">
@@ -218,11 +254,17 @@
                         <Button DockPanel.Dock="Right" Classes="fold" Content="‹"
                                 ToolTip.Tip="Hide workspaces" Command="{Binding ToggleSidebarCommand}" />
                         <Button x:Name="AddWorkspaceButton" DockPanel.Dock="Right" Classes="sidex" Content="＋"
-                                FontSize="14" ToolTip.Tip="Add workspace folder" />
+                                FontSize="16" ToolTip.Tip="Add workspace folder" />
                         <TextBlock Text="WORKSPACES" FontSize="10" FontWeight="Bold"
                                    Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid x:Name="SidebarSplit">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="3*" MinHeight="60" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="2*" MinHeight="60" />
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,0,6">
                     <TextBlock IsVisible="{Binding HasNoWorkspaces}"
                                Text="No workspace yet. Add a folder to open terminals in it."
@@ -247,7 +289,7 @@
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Classes="sidex" Content="✕"
+                                            <Button DockPanel.Dock="Right" Classes="xbtn" Content="✕"
                                                     ToolTip.Tip="Remove workspace" Command="{Binding RemoveCommand}" />
                                             <Button Classes="side" ToolTip.Tip="{Binding DirectoryPath}" Command="{Binding ActivateCommand}"
                                                     HorizontalContentAlignment="Stretch">
@@ -277,7 +319,7 @@
                                                         </ContextMenu>
                                                     </Border.ContextMenu>
                                                     <DockPanel>
-                                                        <Button DockPanel.Dock="Right" Classes="sidex" Content="✕" IsVisible="{Binding IsOpened}"
+                                                        <Button DockPanel.Dock="Right" Classes="xbtn" Content="✕" IsVisible="{Binding IsOpened}"
                                                                 ToolTip.Tip="Close this workspace (the worktree folder stays)" Command="{Binding CloseCommand}" />
                                                         <Button Classes="side" ToolTip.Tip="{Binding Tip}" Command="{Binding GoCommand}">
                                                             <!-- A DockPanel, not a horizontal StackPanel: only a bounded width lets a long branch name end in "…". -->
@@ -298,10 +340,18 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </StackPanel>
+                    </ScrollViewer>
+                    <!-- Drag to share the height between the workspaces and the sessions. -->
+                    <GridSplitter Grid.Row="1" x:Name="SidebarRowSplitter" Classes="sidebarsplit"
+                                  Height="7" ResizeDirection="Rows"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                  ToolTip.Tip="Drag to resize the workspaces and sessions lists" />
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,2,0,6">
                     <!-- ACTIVE SESSIONS: every running terminal of every workspace, with the agent
                          state detected on its screen (the WPF SESSIONS panel). Click = go there.
                          Placed right under the workspaces: it is the list used most. -->
-                    <Border Height="1" Background="{DynamicResource BorderColor}" Margin="10,8" />
                     <TextBlock Text="{Binding ActiveSessionsHeader}" FontSize="10" FontWeight="Bold"
                                Foreground="{DynamicResource TextDim}" Margin="12,4" />
                     <TextBlock IsVisible="{Binding HasNoActiveSessions}"
@@ -384,12 +434,19 @@
                     </ItemsControl>
                     </StackPanel>
                     </ScrollViewer>
+                    </Grid>
                 </DockPanel>
             </Border>
 
+            <!-- The sidebar's right edge: drag to widen or narrow it. -->
+            <GridSplitter Grid.Column="2" Grid.Row="0" x:Name="SidebarSplitter" Classes="sidebaredge"
+                          Width="5" ResizeDirection="Columns"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          IsVisible="{Binding WorkspaceSidebarVisible}" />
+
             <!-- Content: one page at a time. Only Terminals shows the workspace sidebar (column 1);
                  the app-wide pages hide it, so the Auto column collapses and they get its width. -->
-            <Panel Grid.Column="2" Grid.Row="0">
+            <Panel Grid.Column="3" Grid.Row="0">
                 <views:TerminalsView IsVisible="{Binding IsTerminalsPage}" />
                 <Panel IsVisible="{Binding IsSettingsPage}">
                     <views:SettingsView DataContext="{Binding Settings}" />
@@ -410,11 +467,11 @@
                  WPF host. A sibling, never an overlay — on macOS an Avalonia surface drawn
                  over the terminal's native web view is invisible, so the dock has to take
                  space rather than float above the content. -->
-            <GridSplitter Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" x:Name="BotSplitter"
+            <GridSplitter Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="BotSplitter"
                           Height="6" ResizeDirection="Rows"
                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           IsVisible="{Binding BottomDockVisible}" />
-            <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="BotPane"
+            <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" x:Name="BotPane"
                     Background="{DynamicResource CyberBgPanel}"
                     BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0"
                     IsVisible="{Binding BottomDockVisible}">

@@ -26,6 +26,76 @@
         <SolidColorBrush x:Key="CyberSelection" Color="#264F78" />
 
         <FontFamily x:Key="MonoFont">Consolas, Cascadia Mono, Menlo, JetBrains Mono, monospace</FontFamily>
+
+        <!-- Slim scroll bars, app-wide. Fluent's bar lies over the content and widens to ~16 px with
+             arrow buttons on hover, which covered the sidebar rows' ✕ just as the pointer reached
+             it. This one is 6 px, has no arrows and never widens: it fits inside the 6 px right
+             margin the sidebar rows already keep, so nothing under it stops being clickable. -->
+        <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+            <Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="Background" Value="Transparent" />
+            <Style Selector="^:vertical">
+                <Setter Property="Width" Value="6" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}">
+                            <Track Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}"
+                                   Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_PageUpButton" Classes="slimpage" Focusable="False" />
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_PageDownButton" Classes="slimpage" Focusable="False" />
+                                </Track.IncreaseButton>
+                                <Thumb Name="thumb" Classes="slim" MinHeight="24" />
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="^:horizontal">
+                <Setter Property="Height" Value="6" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}">
+                            <Track Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}"
+                                   Orientation="{TemplateBinding Orientation}">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_PageUpButton" Classes="slimpage" Focusable="False" />
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_PageDownButton" Classes="slimpage" Focusable="False" />
+                                </Track.IncreaseButton>
+                                <Thumb Name="thumb" Classes="slim" MinWidth="24" />
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="^ /template/ RepeatButton.slimpage">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="^ /template/ Thumb.slim">
+                <Setter Property="Background" Value="#55858585" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="3" />
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="^:pointerover /template/ Thumb.slim">
+                <Setter Property="Background" Value="#99A0A0A0" />
+            </Style>
+            <Style Selector="^ /template/ Thumb.slim:pressed">
+                <Setter Property="Background" Value="#CCBBBBBB" />
+            </Style>
+        </ControlTheme>
     </Styles.Resources>
 
     <Style Selector="Window">
@@ -49,6 +119,42 @@
         <Setter Property="Background" Value="#333337" />
         <Setter Property="BorderBrush" Value="{DynamicResource CyberCyanBrush}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource CyberCyanBrush}" />
+    </Style>
+
+    <!-- Close buttons (workspace rows, terminal tabs): an own template, not Fluent's. The ✕ is
+         two drawn strokes, not a text glyph — "✕" comes from a fallback font and was reported
+         to shrink on hover and stay small. Hover is a tinted rounded square behind a red mark
+         (the "this is the target" cue); Fluent's press-to-shrink transform is switched off. The
+         Content stays "✕" so UI Automation still names the button. -->
+    <Style Selector="Button.xbtn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="MinWidth" Value="22" />
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="RenderTransform" Value="none" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="3">
+                    <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{TemplateBinding Foreground}"
+                          StrokeThickness="1.4" StrokeLineCap="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.xbtn:pointerover">
+        <Setter Property="Background" Value="#40F14C4C" />
+        <Setter Property="Foreground" Value="#FF6B6B" />
+    </Style>
+    <Style Selector="Button.xbtn:pressed">
+        <Setter Property="Background" Value="#70F14C4C" />
+        <Setter Property="RenderTransform" Value="none" />
     </Style>
 
     <Style Selector="Button.accent">

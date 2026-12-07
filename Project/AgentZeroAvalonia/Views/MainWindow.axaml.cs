@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Agent.Common;
 using Agent.Common.Platform;
 using AgentZeroAvalonia.Layout;
+using AgentZeroAvalonia.Services;
 using AgentZeroAvalonia.ViewModels;
 
 namespace AgentZeroAvalonia.Views;
@@ -40,6 +41,9 @@ public partial class MainWindow : Window
 #endif
         };
         BotSplitter.DragCompleted += (_, _) => RememberBotPaneHeight();
+        SidebarSplitter.DragCompleted += (_, _) => RememberSidebarWidth();
+        SidebarRowSplitter.DragCompleted += (_, _) => RememberWorkspaceShare();
+        ApplyWorkspaceShare();
 
         // ShutdownMode.OnMainWindowClose closes the floating bot for us on exit. Its own
         // Closing handler would read that as the user re-docking, cancel the close and
@@ -86,6 +90,7 @@ public partial class MainWindow : Window
         _botVm.CodeFloatRequested += OnCodeFloatRequested;
         _botVm.PropertyChanged += OnBotVmPropertyChanged;
         ApplyBotDockRows();
+        ApplySidebarColumn();
         // The stored dock state may already say "floating".
         OnBotFloatRequested(_botVm.BotVisible && !_botVm.BotDocked);
     }
@@ -126,6 +131,65 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(MainWindowViewModel.BotMaximized)
                           or nameof(MainWindowViewModel.BottomDockVisible))
             ApplyBotDockRows();
+        else if (e.PropertyName is nameof(MainWindowViewModel.WorkspaceSidebarVisible))
+            ApplySidebarColumn();
+    }
+
+    // ── The workspace sidebar's width and its list / sessions split ──────────
+
+    private UiLayout _layout = UiLayoutStore.Load();
+
+    private ColumnDefinition SidebarColumn => ShellGrid.ColumnDefinitions[1];
+
+    /// <summary>
+    /// The sidebar column is the person's width while the sidebar shows, and Auto otherwise — the
+    /// collapsed strip and the pages without a sidebar must not keep a width they do not use.
+    /// The bounds go with it: a MinWidth left on an empty column would hold space open.
+    /// </summary>
+    private void ApplySidebarColumn()
+    {
+        if (_botVm?.WorkspaceSidebarVisible == true)
+        {
+            SidebarColumn.MinWidth = UiLayout.MinSidebarWidth;
+            SidebarColumn.MaxWidth = UiLayout.MaxSidebarWidth;
+            SidebarColumn.Width = new GridLength(_layout.SidebarWidth);
+        }
+        else
+        {
+            SidebarColumn.MinWidth = 0;
+            SidebarColumn.MaxWidth = double.PositiveInfinity;
+            SidebarColumn.Width = GridLength.Auto;
+        }
+    }
+
+    /// <summary>Written on release only, like the bot pane: the drag itself re-places every terminal renderer.</summary>
+    private void RememberSidebarWidth()
+    {
+        var width = SidebarColumn.Width.IsAbsolute ? SidebarColumn.Width.Value : SidebarColumn.ActualWidth;
+        if (width <= 0) return;
+        _layout.SidebarWidth = width;
+        _layout = _layout.Clamped();
+        UiLayoutStore.Save(_layout);
+    }
+
+    private void ApplyWorkspaceShare()
+    {
+        var rows = SidebarSplit.RowDefinitions;
+        rows[0].Height = new GridLength(_layout.WorkspaceShare, GridUnitType.Star);
+        rows[2].Height = new GridLength(1 - _layout.WorkspaceShare, GridUnitType.Star);
+    }
+
+    /// <summary>Kept as a share of the height, not pixels, so the split holds when the window or the bottom dock changes size.</summary>
+    private void RememberWorkspaceShare()
+    {
+        var rows = SidebarSplit.RowDefinitions;
+        var top = rows[0].ActualHeight;
+        var total = top + rows[2].ActualHeight;
+        if (total <= 0) return;
+        _layout.WorkspaceShare = top / total;
+        _layout = _layout.Clamped();
+        UiLayoutStore.Save(_layout);
+        ApplyWorkspaceShare();
     }
 
     /// <summary>
