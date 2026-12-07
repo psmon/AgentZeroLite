@@ -66,11 +66,13 @@ public class TerminalEnvironmentTests
             ("CLAUDE_CODE_MESSAGING_TOKEN", "secret"),
             ("CLAUDECODE", "1"),
             ("CLAUDE_PID", "123"),
+            ("AI_AGENT", "claude-code_2-1-323_agent"),
             ("CLAUDE_CONFIG_DIR", "keep-me")));
 
         Assert.DoesNotContain(env.Keys, k => k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase));
         Assert.False(env.ContainsKey("CLAUDECODE"));
         Assert.False(env.ContainsKey("CLAUDE_PID"));
+        Assert.False(env.ContainsKey("AI_AGENT"));
         Assert.True(env.ContainsKey("CLAUDE_CONFIG_DIR"));   // not a session marker
     }
 
@@ -193,6 +195,20 @@ public class TerminalEnvironmentTests
     {
         Assert.Equal("1", TerminalEnvironment.BuildPosix(Source())["BASH_SILENCE_DEPRECATION_WARNING"]);
         Assert.Equal("0", TerminalEnvironment.BuildPosix(Source(("BASH_SILENCE_DEPRECATION_WARNING", "0")))["BASH_SILENCE_DEPRECATION_WARNING"]);
+    }
+
+    /// <summary>
+    /// Porta.Pty merges the given environment over the GUI's own, so a dropped marker came back in every macOS
+    /// tab. The launch goes through env -i with exactly the built variables.
+    /// </summary>
+    [Fact]
+    public void ExactEnvironmentLaunch_ClearsTheInheritedEnvironment()
+    {
+        var env = new Dictionary<string, string> { ["TERM"] = "xterm-256color", ["HOME"] = "/Users/me", ["A=B"] = "x" };
+        var (app, args) = TerminalEnvironment.ExactEnvironmentLaunch("/bin/zsh", new[] { "-l" }, env);
+
+        Assert.Equal("/usr/bin/env", app);
+        Assert.Equal(new[] { "-i", "HOME=/Users/me", "TERM=xterm-256color", "/bin/zsh", "-l" }, args);
     }
 
     [Theory]

@@ -167,6 +167,7 @@ GitHub Secrets: `MACOS_DEVID_APP_P12`·`MACOS_DEVID_INSTALLER_P12`(base64), `MAC
 | ↳ tty 제어 원인·해결 (2026-11-24) | `application.sb`는 `/dev/ptmx`에는 file-ioctl을, `/dev/ttys*`에는 읽기·쓰기만 준다 → 탭 쪽 `tcsetattr`·`tcsetpgrp`·`TIOCSCTTY`가 전부 EPERM: 제어 터미널 없음(`/dev/tty` ENXIO), Ctrl+C가 SIGINT가 안 됨, claude는 Enter 전까지 키를 못 받음, codex는 raw 모드 실패로 `os error 1` 종료. `temporary-exception.sbpl` `(allow file-ioctl (regex #"^/dev/ttys[0-9]+$"))` 하나로 샌드박스 테스트 번들에서 셋 다 ✅(codex 로그인 화면 ↓키·Ctrl+C, claude 테마 ↓키, zsh 경고 사라짐). **심사에서 sbpl 예외가 받아들여질지는 미확인** |
 | ↳ hermes (2026-11-24) | `~/.local/bin`(uv 도구)·`~/.local/share/uv` Python이 막혀 `Operation not permitted` → `home-relative-path.read-only ["/.local/"]` + 탭 PATH에 `~/.local/bin`. 테스트 번들에서 `hermes --version`·TUI ✅. 설정(`~/.hermes`)은 컨테이너 HOME에 새로 생긴다 |
 | ↳ bash (2026-11-25) | 작업 제어·Ctrl+C는 sbpl 예외로 이미 ✅. 남은 것은 `/etc` 셸 시작 파일: `application.sb`가 `/private/etc/profile`·`bashrc`·`zshrc`·`zprofile`·`paths`를 막아 bash 탭이 `bash: /etc/profile: Operation not permitted`로 열리고 `bash-3.2$` 프롬프트만 남음(zsh는 같은 파일을 말없이 건너뜀) → 그 파일들과 `paths.d/`만 `absolute-path.read-only`. "default interactive shell is now zsh" 배너는 탭 환경 `BASH_SILENCE_DEPRECATION_WARNING=1`(사용자 값 우선). 테스트 번들에서 오류 없이 `호스트:폴더 사용자$` 프롬프트 ✅ |
+| ↳ 탭 환경 누수 (2026-12-08, 0.29.1 실측) | Porta.Pty는 넘긴 환경을 **앱 자신의 환경 위에 덮어쓴다** → `TerminalEnvironment`가 뺀 변수가 되살아남. Claude Code 터미널에서 앱을 띄우면 탭에 `CLAUDE_CODE_CHILD_SESSION=1`·`AI_AGENT`가 남아 탭의 claude가 "Transcript saving is off". → `PortaPtyHost`가 `/usr/bin/env -i K=V … <app> <args>`로 시작(`TerminalEnvironment.ExactEnvironmentLaunch`, env가 같은 pid로 exec), `AI_AGENT`도 제거 목록에. Dock 실행 사용자에겐 원래 영향 없음. 샌드박스 번들에서 zsh·bash·claude·codex·hermes·agent-one 탭 ✅ |
 
 ### 4.4 등록·제출 기록
 
@@ -195,6 +196,7 @@ GitHub Secrets: `MACOS_DEVID_APP_P12`·`MACOS_DEVID_INSTALLER_P12`(base64), `MAC
   token-monitor·token-remaining·voice-note)을 `plugin sync`로 설치·열기·`version` ✅. 제약: `plugin capture`는 macOS 미지원
   (`capture-unavailable`), 토큰 집계는 컨테이너 HOME의 `~/.claude`만 본다. 실제 마우스 탭 드래그 E2E(agent-desk-test macOS) 3회 ✅.
   Public Beta 추가 + 베타 심사 제출(`WAITING_FOR_BETA_REVIEW`). 공유 링크·운영: 런북 §0-1.
+- **2026-12-08 내부 테스트 0.29.1** (main: 채팅 캡처·UI 레이아웃 등, 엔타이틀먼트 변화 없음) — 샌드박스 테스트 번들에서 헤드리스 189 ✅, 실제 클릭으로 연 zsh·bash·claude(`SANDBOX_OK` 응답)·codex(로그인 화면)·hermes(Ctrl+C 종료)·agent-one 탭 ✅, 플러그인 8종·agent-stage `sessions.list` ✅. 위 탭 환경 누수를 고침. 남은 제약: codex의 시작 시 업데이트 안내(`brew upgrade`)는 탭에서 고르면 격리될 수 있다 — 끄는 길은 `check_for_update_on_startup` 설정뿐(환경변수 없음, 0.155.1 바이너리 확인)이라 Skip 안내; 샌드박스에서 `ps`는 `operation not permitted`(setuid).
 - **2026-11-27 정식 심사 4차 — 0.27.3 (빌드 7)**: 11-14부터 대기하던 0.27.1 (빌드 5, `fe965f27`)은 위 탭 문제를 가진 빌드라 운영자가 철회(`submissions-update --canceled`). 같은 버전 레코드를 0.27.3으로 바꾸고 빌드 7을 붙여 재제출(`470c4654`, `WAITING_FOR_REVIEW`). 심사 메모 맨 앞에 철회·재제출 사유와 TestFlight 베타 심사 통과·내부 테스트 사실, 새 임시 예외 3종을 적었다(원문 `macos/appstore/listing.md` Notes). 절차·이력: `harness/knowledge/_shared/mac-app-store-review.md` §0·§4.
 
 ### 4.5 1차 반려와 대응 (2026-10-28 반려 → 2026-10-30 재제출)

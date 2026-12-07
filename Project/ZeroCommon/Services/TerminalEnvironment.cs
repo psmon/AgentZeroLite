@@ -52,6 +52,10 @@ public static class TerminalEnvironment
         "TERMINAL_EMULATOR",
         "FIG_TERM",
 
+        // "Running under an agent" (Claude Code sets AI_AGENT=claude-code_<ver>_agent for its commands). It names
+        // whoever launched the GUI; a tab the person opens is not run by that agent (measured on macOS 0.29.1).
+        "AI_AGENT",
+
         // A Debug GUI's data profile (AppPaths.UseProfile). It reaches the children the app
         // starts on purpose; a tab is the user's shell, where a release exe must open the
         // release's data.
@@ -148,6 +152,30 @@ public static class TerminalEnvironment
             env.TryAdd("DISABLE_AUTOUPDATER", "1");
         }
         return env;
+    }
+
+    /// <summary>
+    /// The POSIX launch that hands the child exactly <paramref name="env"/>: <c>/usr/bin/env -i K=V … app args</c>.
+    /// Porta.Pty lays the environment it is given over the GUI's own, so every variable <see cref="Build"/>
+    /// dropped came back — measured on macOS, a tab of an app opened from a Claude Code terminal had
+    /// <c>CLAUDE_CODE_CHILD_SESSION=1</c> beside the <c>CLAUDE_CODE_TMPDIR</c> set here, and Claude in it said
+    /// transcript saving was off. <c>env</c> execs the program in place, so the pid the host reports is still
+    /// the program's.
+    /// </summary>
+    public static (string App, string[] Args) ExactEnvironmentLaunch(
+        string app, IEnumerable<string> args, IEnumerable<KeyValuePair<string, string>> env, string envTool = "/usr/bin/env")
+    {
+        var list = new List<string> { "-i" };
+        foreach (var (key, value) in env.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            // A name with '=' cannot be expressed (env would split it differently); such a name is not a
+            // valid variable anyway.
+            if (string.IsNullOrEmpty(key) || key.Contains('=')) continue;
+            list.Add(key + "=" + value);
+        }
+        list.Add(app);
+        list.AddRange(args);
+        return (envTool, list.ToArray());
     }
 
     private static bool CanList(string dir)

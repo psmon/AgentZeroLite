@@ -434,7 +434,7 @@ Two things that are easy to get wrong here:
   to a workspace on an offline `\\192.168.0.3\…` share froze the Avalonia host 21–68 s inside
   GetFileAttributesExW before its terminal started (now 2 s, then the terminal starts in the home folder and the
   log says why). Both hosts' terminal start, the bots' work-folder pick and WPF's workspace restore use it.
-- **The child's environment is built, not inherited** (`TerminalEnvironment`). Handing a terminal child whatever launched the GUI is how a `NO_COLOR=1` picked up from an IDE terminal switched colour off in every tab. Same reason `CLAUDE_CODE_*` markers are dropped: a tab the user opened is not a nested agent session.
+- **The child's environment is built, not inherited** (`TerminalEnvironment`). Handing a terminal child whatever launched the GUI is how a `NO_COLOR=1` picked up from an IDE terminal switched colour off in every tab. Same reason `CLAUDE_CODE_*` markers are dropped: a tab the user opened is not a nested agent session. On macOS/Linux the tab starts as `/usr/bin/env -i K=V … <program>` (`TerminalEnvironment.ExactEnvironmentLaunch`): Porta.Pty lays the given environment over the GUI's own, so every dropped variable came back (measured: an app opened from a Claude Code terminal gave its tabs `CLAUDE_CODE_CHILD_SESSION=1`).
 
 ### Mermaid/Pencil rendering
 `Assets/mermaid.min.js` is embedded as a logical resource (`LogicalName="mermaid.min.js"`) for offline Markdown preview; `MarkdownViewer` + `MermaidRenderer` + WebView2 handle the render. Pencil (`.pen`) files go through the `pencil` MCP server — those files are encrypted, never read them with `Read`/`Grep`.

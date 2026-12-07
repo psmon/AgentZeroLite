@@ -43,14 +43,19 @@ internal sealed class PortaPtyHost : IPtyHost
         if (_conn is not null) throw new InvalidOperationException("PTY host already started.");
         if (_disposed) throw new ObjectDisposedException(nameof(PortaPtyHost));
 
+        // Porta.Pty merges the given environment over this process's own, which undid every variable
+        // TerminalEnvironment drops (CLAUDE_CODE_* markers, NO_COLOR…). env -i makes it exact.
+        var (app, args) = File.Exists("/usr/bin/env")
+            ? TerminalEnvironment.ExactEnvironmentLaunch(spec.App, spec.Args, spec.Env)
+            : (spec.App, spec.Args.ToArray());
         var options = new PtyOptions
         {
             Name = spec.DisplayName,
             Cols = Math.Max(1, cols),
             Rows = Math.Max(1, rows),
             Cwd = spec.Cwd,
-            App = spec.App,
-            CommandLine = spec.Args.ToArray(),
+            App = app,
+            CommandLine = args,
             Environment = new Dictionary<string, string>(spec.Env),
         };
 
