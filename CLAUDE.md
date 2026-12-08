@@ -1451,6 +1451,7 @@ topic is not covered — then update the doc so the next session inherits the an
 | orca, ADE, 병렬 에이전틱 IDE | `Docs/agent-orca/` | `E:\git-other\orca` |
 | herdr | `Docs/agent-herdr/` | — |
 | netclaw, Termina, TUI, AOT TUI | `Docs/agent-netclaw/` | `C:\code\psmon\research\netclaw` |
+| hermes, 게이트웨이, Discord/디스코드 연동 | `Docs/agent-hermes/` | `C:\code\psmon\research\hermes-agent` (NousResearch/hermes-agent; source only — never the installed `%LOCALAPPDATA%\hermes`, which holds credentials) |
 | CodeScan (agent-one's skeleton) | — (see `Project/AgentOne/README.md`) | `C:\code\psmon\CodeScan` |
 | Jev, TypeSafe, smart mode, System One | `Project/AgentOne/docs/smart-mode-jev.md` | — (hosted API, docs only) |
 

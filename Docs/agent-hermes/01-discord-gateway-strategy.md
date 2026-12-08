@@ -1,0 +1,183 @@
+# Discord 게이트웨이 — 전략 (조사 단계)
+
+> 2026-12-08 · 상태: **조사 완료, 구현 전** · 호스트: Avalonia (WPF 미러링 없음)
+> 근거: [README.md](README.md) (Hermes 게이트웨이 분석) + AgentZero 코드 조사(아래 경로들)
+
+## 목표 (operator 요구)
+
+1. **채널 = 로비.** 봇이 워크스페이스와 터미널을 나열한다 — "활성 터미널 1, 2".
+2. **고르면 스레드.** 1을 고르면 그 터미널 전용 스레드가 열리고, **스레드 ↔ 고유 터미널 ID** 가 1:1로 묶인다.
+   스레드 안의 입력은 그 터미널로, 화면·승인 요청·완료 알림은 스레드로.
+3. **워크스페이스 목록**에서 설정된 Agent(`CliDefinition`: Claude, Codex, AgentOne, Netclaw, 셸)로 **새 탭**을 연다.
+4. **활성 탭 제어 / 새로 구동 / 이름만 있는(아직 시작 안 한) 탭 깨우기.**
+5. **세션 resume** — 새로 시작하거나 지난 대화를 골라 이어서.
+6. **게이트웨이는 가급적 AgentZero 자신.** 별도 서버 운영은 가능하지만 기본안이 아니다.
+
+## 결론 먼저
+
+- **게이트웨이는 AgentZero(Avalonia) 프로세스 안에 둔다.** 이유 셋:
+  - Discord Gateway 는 봇이 **밖으로** 여는 WebSocket 이다 → 포트 개방·NAT·인증서 불필요. Hermes 도 외부
+    게이트웨이(Relay)는 "실험" 옵션일 뿐, 기본은 에이전트와 같은 프로세스다.
+  - **PTY 는 xterm WebView 컨트롤과 함께 시작된다**(`Views/TerminalsView.axaml.cs:712` `EnsureStarted` →
+    `XtermWebViewTerminalControl.StartPty`). 탭 깨우기·새 탭·resume 은 GUI 프로세스 안에서만 가능하다 —
+    외부 서버로 가면 결국 CLI 파이프를 거쳐 같은 일을 다시 부른다.
+  - 승인 감지(`ApprovalParser`/`AgentEventStream`), 상태(`AgentActivityTracker`), 화면(`TerminalScreenText`)이
+    모두 이 프로세스의 메모리에 있다.
+- 대가: **PC(앱)가 꺼지면 봇도 오프라인.** 오프라인 버퍼링·다중 PC 가 필요해지면 그때 Hermes Relay 형태
+  (AgentZero 가 릴레이로 다이얼아웃)를 붙인다 — 어댑터 인터페이스(R1)를 지키면 갈아끼우기만 하면 된다.
+- 라이브러리: **Discord.Net 3.20.2** (안정, 스레드·버튼·셀렉트 메뉴·슬래시 지원; 호스트가 AOT 아님).
+  대안 NetCord 1.0.0-beta.32(베타), DSharpPlus 5.0.0(막 정식).
+
+## UX
+
+```
+#agentzero (로비 채널)
+  /az ws                → 워크스페이스 카드 목록
+     AgentZeroLite  C:\code\psmon\AgentZeroLite
+       1 ▶ claude  · Blocked (승인 대기)
+       2 ▶ codex   · Working
+       3 ○ hermes  · 이름만 (시작 안 함)
+     [터미널 선택 ▾] [+ 새 Agent ▾]
+  1 선택 → 🧵 "AgentZeroLite/claude" 스레드 생성 (or 기존 스레드로 링크)
+
+🧵 AgentZeroLite/claude   (스레드 ↔ tab uid 7f3c…)
+  (평문)          → 터미널에 입력 + Enter (TerminalSubmit: 에코 뒤 Enter)
+  /az screen      → 현재 화면 (TerminalScreenText.Tidy, ```코드블록```, 길면 .txt 첨부)
+  [Esc] [Ctrl+C] [Enter] [↑] [↓]   ← 키 버튼 (screen 메시지에 붙음)
+  ⚠ 승인 요청 카드: "Bash(rm -rf build)"  [1. Yes] [2. Yes, don't ask] [3. No]
+  ✅ Done — 턴 종료 (화면 꼬리 첨부) · @소유자
+```
+
+- **새 Agent**: 워크스페이스 → 정의 선택(셀렉트 메뉴) → **resume 질문**: `[새로 시작]` + 최근 세션 셀렉트
+  메뉴(제목·시각·`⎇ 브랜치`; 다른 탭이 연 대화는 `OPEN IN …` 로 비활성) → 시작 → 스레드 생성.
+- **이름만 있는 탭**(복원됐지만 `IsTerminalStarted=false`)을 고르면 같은 resume 질문 → 시작 → 스레드.
+- 탭이 닫히면 스레드에 "터미널 종료" 남기고 아카이브. 앱 재시작 시 바인딩 복원(스레드 id ↔ tab uid).
+- 출력은 **스트리밍하지 않는다.** TUI 는 같은 화면을 다시 그리므로 원시 출력은 쓰레기다. 화면 스냅샷은
+  요청 시 + 상태 전이(Blocked/Done/Notify) 시에만. "라이브 화면"(한 메시지를 N초마다 편집, 동일 내용
+  건너뜀)은 나중 옵션.
+
+## 📡 웹 리모트와 비교 (M0021, `ZeroCommon/Remote`, `Services/Remote/RemoteServer.cs`, `Wasm/remote`)
+
+| 항목 | 웹 리모트 | Discord 게이트웨이 |
+|------|----------|-------------------|
+| 화면 전달 | **원시 ANSI 를 그대로 흘림** — 붙을 때 최근 256 KB 스냅샷(`RemoteSessionActor.PreStart`), 이후 `OutputReceived` 프레임마다 `output`. 브라우저의 **xterm.js 가 직접 에뮬레이션**하므로 TUI 다시 그리기가 문제 안 됨. `attached`/`size` 프레임으로 PTY 크기에 맞춰 그림 | Discord 는 에뮬레이터가 없다 → **서버(우리)가 에뮬레이션 결과를 보낸다**: `GetConsoleText()`(렌더러가 돌려준 뷰포트) → `TerminalScreenText.Tidy` → 코드블록. 원시 스트림 불가 |
+| 전달 시점 | 실시간, 연속 | 스냅샷(요청·상태 전이), 선택적으로 편집형 라이브 화면 |
+| 입력 | 키 그대로(`input`) + 제어키(`key`) | 평문 → `WriteAndSubmit`(Enter 는 에코 뒤), 제어키는 버튼 |
+| 승인 | 사람이 화면 보고 직접 키 입력 | **화면을 파싱해 버튼으로**(`ApprovalParser` → `ApprovalAutoResponder`) |
+| 알림 | 없음(열어 둔 동안만) | Blocked/Done/Notify 를 스레드로 — 폰 푸시 |
+| 터미널 목록 | `terminals` 프레임 2.5초마다 | 로비 카드(요청 시) + 스레드 바인딩 |
+| 연결 방향 | **인바운드** `TcpListener` 0.0.0.0:8787 — LAN 전용, 외부에서는 못 닿음 | **아웃바운드** WSS — 어디서든, 포트 개방 없음 |
+| 인증 | 8자리 PIN(5분, 1회) → 256비트 토큰(해시만 저장) | Discord 계정(2FA) + 소유자 ID |
+| 탭 수명 | 이미 시작된 탭에 붙기만 | 새 탭·깨우기·resume 까지 |
+| 액터 | `/user/stage/remote` 허브 + 세션별 액터, 호스트 경계 `IRemoteTerminals` | **같은 패턴** `/user/stage/chat` + 스레드별 액터, `IChatTerminals` |
+| 빌드 플래그 | `IncludeRemote` / `REMOTE_CONTROL` (Store 제외) | `IncludeChatGateway` / `CHAT_GATEWAY` (Store 제외) |
+
+**묶음이 아니라 렌더링**: 원시 출력을 N초씩 모아 보내는 것(batching)으로는 안 된다. 스피너 한 바퀴는
+`⠋ Working␍⠙ Working␍⠹ Working…`, PSReadLine·TUI 는 `ESC[2A` 같은 커서 이동으로 같은 자리를 덮어쓴다 —
+모아도 덮어쓰기 전 글자가 전부 남는다. 그 바이트를 가상 화면에 **적용한 결과**(마지막에 보이는 `⠹ Working`
+한 줄)를 보내야 하고, 그 결과는 이미 xterm.js 렌더러가 `GetConsoleText()` 로 돌려준다. 셸 탭도 같다
+(PowerShell 프롬프트도 커서를 움직인다).
+
+**재사용**: 허브/세션 액터 구조, 호스트 경계 인터페이스, 키 맵, 빌드 플래그 방식, `ITerminalSession`. 다른 점은
+"보이는 화면"을 누가 만드느냐 하나다 — 웹은 브라우저가, Discord 는 우리가.
+
+**역할 분담**: 실시간으로 지켜보는 일은 웹 리모트가 이미 잘한다. Discord 는 **어디서든 닿는 알림·승인·짧은
+지시**에 집중하고, 같은 LAN 이면 스레드에 "🖥 웹 리모트로 열기" 링크를 붙여 넘긴다 — 라이브 화면(옵션 B)을
+Discord 에 억지로 만들 이유가 줄어든다. 단, 웹 리모트는 LAN 밖에서 닿지 않으므로 밖에서는 스냅샷이 유일한 화면.
+
+## 지금 있는 것 / 없는 것 (코드 조사)
+
+| 필요 | 있음 | 없음 → 할 일 |
+|------|------|-------------|
+| 터미널 1개를 원격 세션으로 | `ZeroCommon/Remote/RemoteHubActor` + `RemoteSessionActor`(스냅샷 → `OutputReceived` 구독 → `Write`/`SendControl`), 호스트 어댑터 `IRemoteTerminals` (`Services/Remote/RemoteServer.cs:20`) | 같은 패턴으로 `/user/stage/chat` 브리지 액터 |
+| 입력 | `ITerminalSession.WriteAndSubmit`, `TerminalSubmit.EnterWhenSettledAsync`, 긴 글 `TerminalTextSender` | — |
+| 화면 | `GetConsoleText()` + `TerminalScreenText.Tidy` (CLI `terminal-read`, `CliCommandRouter.cs:360`) | — |
+| 키 | `terminal-key` 키 맵 (`CliCommandRouter.cs:313-345`) | 버튼 ↔ 키 맵 공유 |
+| 승인 | `ApprovalParser.ParseApprovalPrompt` → 옵션 번호/텍스트, `AgentEventStream.ApprovalRequested`, 응답 `ApprovalAutoResponder.SendAsync`(↓×N + Enter) | **`AgentEventStream` 은 지금 활성 세션 하나만**(`AgentBotViewModel.cs:323`) → 바인딩된 탭마다 하나 |
+| 알림 | `AttentionNotifier` + `MainWindowViewModel.AttentionRaised` | 기존 인스턴스는 "앱 활성 시 조용히"에 묶임 → **Discord 전용 인스턴스 + 설정** |
+| 워크스페이스 목록 | `MainWindowViewModel.Workspaces` / `Tabs` / `IsTerminalStarted` / 에이전트 상태 | 외부 진입점 (CLI 동사도 없음) |
+| 새 탭 | `NewTerminal(CliDefinition)`, `CliDefinitions` | 워크스페이스·정의 지정 진입점 |
+| 탭 깨우기 | `TerminalsView.EnsureStarted` (View 안) | **시작 로직을 서비스로** |
+| resume | `AgentResumeTarget.ListSessionsWithWorktrees`, `TabSessionMemory.Pick`, `SessionsOpenElsewhere` | **선택이 모달 다이얼로그뿐**(`ResumeSessionDialog`) → 선택값을 인자로 |
+| **고유 터미널 ID** | DB `CliTab.Id` 만 — Avalonia `TerminalTabViewModel` 은 안 가짐. 라우팅은 group/tab 인덱스(탭 닫으면 밀림)나 제목(바뀜) | **탭 UID 신설 + 영속** |
+| 비밀 저장 | `SecretProtection` (DPAPI / AES-GCM), 패턴 `LlmSettingsStore` | `discord-settings.json` (봇 토큰 봉인) |
+| AI 모드 질의 (범위 밖) | `WearableAgentActor`(대화별 `AgentLoopActor`, 최신 질문 우선) | 나중에 한다면 스레드별 루프 — GUI 채팅 콜백 가로채기 금지(`AgentBotActor` 는 콜백 1쌍) |
+| 외부 연동 | 없음 (Discord/Telegram/Slack/웹훅 코드 0, `ClientWebSocket` 은 테스트에만) | 전부 신규 |
+
+## 구조
+
+```
+AgentZeroAvalonia (GUI 프로세스)
+ ├ Services/ChatGateway/DiscordAdapter      Discord.Net 소켓 — IChatPlatform 구현 (R1)
+ ├ Services/ChatGateway/GuiChatTerminals    IChatTerminals 구현 — VM/View 를 UI 스레드에서 호출
+ └ ZeroCommon
+    ├ Chat/IChatPlatform, ChatEvent, ChatSendResult        Hermes BasePlatformAdapter 축소판
+    ├ Chat/ChatBindingStore                                 스레드 id ↔ tab uid (재시작 복원)
+    ├ Chat/ChatGatewaySettings(+Store)                      토큰(봉인), guild, 로비 채널, 허용 사용자
+    └ Actors /user/stage/chat  ChatBridgeActor              인가·라우팅·승인 대기·알림
+                  /bind-<uid> ChatThreadActor               탭 1개: 화면, 입력, AgentEventStream, 알림
+```
+
+`IChatTerminals`(호스트 경계, `IRemoteTerminals` 확장판):
+`ListWorkspaces()`, `Resolve(uid)`, `NewTab(ws, definitionId)`, `Start(uid, ResumeChoice)`,
+`ListSessions(uid)` — `ResumeChoice = Ask | New | Session(id)`.
+
+## 선행 작업 (Discord 없이도 가치 있음)
+
+- **D0-a 탭 UID.** `TerminalTabViewModel.Uid`(GUID 문자열) + `CliTab.Uid` 컬럼(마이그레이션은 `ZeroCommon/Data/Migrations/`),
+  기존 행은 마이그레이션에서 채운다. 레이아웃 JSON 은 건드리지 않는다(WPF 와 바이트 동일 규칙).
+- **D0-b 시작 서비스.** `EnsureStarted` 의 계획·resume·Launch 를 View 밖 서비스로; View 는 컨트롤 생성만
+  담당하고 자기 호출도 서비스로. 다이얼로그는 `ResumeChoice.Ask` 의 한 구현이 된다.
+  화면 안 뺏기 규칙(`DesktopPin`) 유지 — 원격 시작은 포커스·활성화 없음.
+- **D0-c CLI 동사.** `workspace-list`, `terminal-new <ws> <definition>`, `terminal-start <uid|target>
+  [--resume new|<id>]`, `terminal-sessions <target>`. Discord 전에 `-cli` 로 e2e 검증이 된다
+  (agentzero-cli 스킬·명령 맵 갱신 포함).
+
+## 단계
+
+| 단계 | 내용 | 완료 기준 |
+|------|------|----------|
+| **D0** | 위 선행 작업 | CLI 로 새 탭·깨우기·resume 지정 시작, Avalonia 테스트 |
+| **D1 읽기** | 봇 연결, 로비 `/az ws`, 스레드 바인딩, `/az screen`, Blocked/Done/Notify 를 스레드로 | 폰에서 상태·화면 확인 |
+| **D2 제어** | 평문 입력, 키 버튼, 승인 카드(R3) | 폰에서 승인·답장 |
+| **D3 수명** | 새 Agent, 이름만 있는 탭 깨우기, resume 셀렉트, 탭 종료 → 아카이브, 재시작 복원 | 폰에서 처음부터 Agent 기동 |
+| **D4 견고화** | liveness·재연결(R6), 감사 로그, 분할/첨부(R5), 설정 UI | 하루 무인 운영 |
+
+범위 밖(2026-12-08 결정): **AI 모드**(봇에게 직접 질문, `WearableAgentActor` 형 루프) — 복잡도 대비 이득이 작다.
+
+## 보안 — 이게 핵심 위험
+
+스레드에 친 글이 터미널 입력이 된다 = **제어 권한을 가진 Discord 계정이 이 PC 의 셸을 갖는다.**
+
+**결정 (operator, 2026-12-08): 제어는 소유자 ID 하나만. 나머지는 구경만.**
+근거: 에이전트 대부분(Hermes 포함)이 이미 Discord 를 채팅 채널로 쓰고, 계정 보호는 Discord 자체 인증(2FA
+포함)이 강하다 — AgentZero 가 그 위에 페어링·PIN 을 또 쌓지 않는다. **누가 보느냐는 Discord 운영의 일**이다:
+채널·스레드 권한을 operator 가 조정하면 다른 사람은 볼 수도 없다. AgentZero 는 **누가 조작하느냐**만 결정한다.
+
+- **제어 = 소유자 1명** (`OwnerUserId`, 설정). 평문 입력·키 버튼·승인 버튼·`/az` 명령 전부 소유자만.
+  인가 검사는 `defer()` 전에(R4). Hermes 의 허용 목록·역할·페어링(R8)은 가져오지 않는다.
+- **다른 사람 = 관람자.** 스레드의 화면·알림은 Discord 권한이 허락하는 만큼 보인다. 그들의 메시지는
+  터미널에 가지 않고 무시(조용히), 버튼·슬래시 명령은 ephemeral "소유자만 조작할 수 있습니다".
+- guild 하나·로비 채널 하나에 고정 — 다른 서버에 초대된 봇은 응답하지 않는다.
+- 봇이 스스로 채널 권한을 바꾸지 않는다(가시성은 operator 소관). 스레드는 로비 채널의 권한을 따른다.
+- **셸 탭(CMD/PW/bash)도 제어 대상** (2026-12-08 결정) — 소유자 1인 제어라 에이전트 탭과 구분하지 않는다.
+- **승인 카드**: 타임아웃 = 아무것도 안 누름(터미널은 계속 대기) — 우리는 에이전트 승인을 대신 "거부"
+  하지 않고 화면에 그대로 둔다. 늦은 클릭은 카드가 가리킨 프롬프트 지문(`GetApprovalFingerprint`)이
+  아직 화면에 있을 때만 키를 보낸다 — 아니면 "이미 지나감".
+- **킬 스위치**: 설정 토글 + `/az lock`(로비, 소유자만) → 모든 바인딩 읽기 전용.
+- **감사 로그**: `logs/chat-audit/*.jsonl` (누가, 어느 탭, 무엇을 — 본문은 길이·해시만, Hermes 규칙과 같이
+  INFO 로그에 본문 금지).
+- **화면 텍스트는 비밀을 담을 수 있다**(키, 토큰이 찍힌 출력). 관람자가 그것도 본다 — 가시성은 채널
+  권한으로 조정한다는 점을 설정 화면과 문서에 한 줄로 명시한다.
+- 봇 토큰은 `SecretProtection` 으로 봉인. Message Content intent(privileged)는 개발자 포털에서 켜야 함 —
+  꺼져 있으면 봇이 오프라인이 되므로 연결 실패 메시지에 그 안내.
+- **빌드 플래그** `IncludeChatGateway` → `CHAT_GATEWAY` (Remote 의 `IncludeRemote` 와 같은 방식). Store
+  에디션(MSIX, Mac App Store)은 처음엔 끈다 — 외부 서비스로 셸 제어는 심사 질문이다.
+
+## 열린 질문 (operator 결정)
+
+1. ~~사용자: 1인 전용인가, 팀원도 쓰나?~~ → **결정: 제어는 소유자 ID 만, 다른 사람은 관람만, 가시성은 Discord 채널 권한** (보안 절 참고)
+2. ~~셸 탭 제어 허용?~~ → **결정: 허용** (에이전트 탭과 동일)
+3. ~~로비 채널 하나? 워크스페이스마다?~~ → **결정: 채널 하나에서 전부 제어** (워크스페이스는 로비 카드로 구분, 터미널은 스레드)
+4. ~~AI 모드도 넣을까?~~ → **결정: 이번 범위에서 제외** (복잡도). 터미널 제어만. D4 의 "스레드별 AI 모드"도 삭제
+5. 라이브 화면(편집 메시지)이 필요한가, 요청/전이 시 스냅샷으로 충분한가? — 설명 후 결정 대기
