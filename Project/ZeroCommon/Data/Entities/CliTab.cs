@@ -17,4 +17,10 @@ public class CliTab
     /// tabs in one workspace share.
     /// </summary>
     public string? AgentSessions { get; set; }
+
+    /// <summary>
+    /// The tab's own id (<see cref="Module.ITerminalTabIdentity"/>), kept across saves — <see cref="Id"/>
+    /// is not, because every save writes the rows anew. Null only in rows written before the column.
+    /// </summary>
+    public string? Uid { get; set; }
 }

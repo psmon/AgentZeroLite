@@ -74,6 +74,10 @@ internal static class CliMain
             "terminal-alias" => MoreVerbs.TerminalAlias(client, rest),
             "terminal-rename" => MoreVerbs.TerminalRename(client, rest),
             "terminal-move" => MoreVerbs.TerminalMove(client, rest),
+            "workspace-list" => TabVerbs.WorkspaceList(client),
+            "terminal-new" => TabVerbs.TerminalNew(client, rest),
+            "terminal-start" => TabVerbs.TerminalStart(client, rest),
+            "terminal-sessions" => TabVerbs.TerminalSessions(client, rest),
             "web" => MoreVerbs.Web(client, rest),
             "mcp" => MoreVerbs.Mcp(client, rest),
             "plugin" => PluginVerbs.Run(client, rest),
@@ -474,6 +478,11 @@ internal static class CliMain
         Console.WriteLine("  terminal-alias list | set <g> <t> <name> | rm <name>   Name a terminal; then use --alias <name> as the target");
         Console.WriteLine("  terminal-rename <g> <t> <name>    Rename a tab — its title is the peer name AgentBot and --from use");
         Console.WriteLine("  terminal-move <g> <t> <position>  Move a tab along its pane's tab strip (0 = first) — the drag, scripted");
+        Console.WriteLine("  workspace-list                    Workspaces, their tabs (uid, started, agent state) and the CLI definitions");
+        Console.WriteLine("  terminal-new <ws> <definition> [--resume new|ask|<id>]   Open a tab in a workspace and start it");
+        Console.WriteLine("  terminal-start <g> <t> [--resume new|ask|last|<id>]      Start a tab that has not started (no dialog unless ask)");
+        Console.WriteLine("  terminal-sessions <g> <t>         The conversations that tab's agent can resume (* = the tab's last)");
+        Console.WriteLine("  (every <g> <t> target also takes --alias <name> or --uid <id>)");
         Console.WriteLine("  web open|search|read|tabs ...        Web surface (headless in this host); 'web help' for options");
         Console.WriteLine("  mcp list|import|refresh|allow|deny|call ...   MCP servers for AI mode; 'mcp help' for options");
         Console.WriteLine("  plugin list|open|call|capture ...    The Plugins page (WebDev plugins); 'plugin help' for options");

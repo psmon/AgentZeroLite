@@ -43,6 +43,11 @@ options are the same.
 | `terminal-read <G> <T> [--last N]` | Console output text; `--last N` = last N chars (default all). Accepts `--alias <name>`. |
 | `terminal-wait <G> <T> [flags]` | Block until settled/state. See below. |
 | `terminal-alias <list\|set <G> <T> <name>\|rm <name>>` | Stable name → terminal. `set` names the tab; then any send/key/read can target it with `--alias <name>` instead of volatile indices. Aliases persist to `terminal-aliases.json`. |
+| `workspace-list` | **Avalonia only.** Every workspace with its tabs — `tab_index`, `uid`, `title`, `definition`, `started`, agent `state` (`not-started` for a restored tab never shown), `resumable` — and the CLI `definitions` a new tab can use (`id`, `name`, `agent`). |
+| `terminal-new <ws> <definition> [--resume new\|ask\|<id>]` | **Avalonia only.** Open a tab for a definition (id or name) in a workspace (index or name) and start it; the person's current workspace does not change. Default `--resume new` shows no dialog; `ask` shows the resume dialog on screen; a session id reopens it. Replies with the tab's `uid`. |
+| `terminal-start <G> <T> [--resume new\|ask\|last\|<id>]` | **Avalonia only.** Start a tab that has not started (restored tabs wait until shown) without showing it. `last` = the tab's previous conversation (else new). A session another running tab has open is refused. Already running → `ok` with `already_started`. |
+| `terminal-sessions <G> <T>` | **Avalonia only.** The conversations that agent tab can resume, newest first: `id`, `headline`, `last_activity_utc`, `folder`/`tree` (a worktree's session), `tab_last`, `open_in` (another tab has it). |
+| `--uid <id>` | **Avalonia only.** Any `<G> <T>` target can be `--uid <id>` — the tab's own id from `workspace-list`/`terminal-list`. Unlike indexes it does not move when an earlier tab closes; unlike titles it is not renamed. |
 | `terminal-rename <G> <T> <name>` | **Avalonia only.** Rename a tab. The title is the peer name AgentBot greets the terminal with and the `--from` identity its replies are routed by — rename a tab still called "CMD"/"PW5" before two agents in it talk through the bot. Refuses a name another tab of the workspace has. |
 
 `terminal-wait` flags:

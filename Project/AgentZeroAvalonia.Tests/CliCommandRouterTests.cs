@@ -169,6 +169,64 @@ public class CliCommandRouterTests : IDisposable
         Assert.Equal("abc123", r.GetProperty("req").GetString());
     }
 
+    [Fact]
+    public void A_uid_targets_the_same_terminal_as_its_indexes()
+    {
+        _session.Screen = "C:\\infra>";
+        var read = Send("{\"command\":\"terminal-read\",\"uid\":\"UID-CMD\"}");
+        Assert.True(read.GetProperty("ok").GetBoolean());
+        Assert.Contains("infra", read.GetProperty("text").GetString());
+
+        var missing = Send("{\"command\":\"terminal-read\",\"uid\":\"nope\"}");
+        Assert.False(missing.GetProperty("ok").GetBoolean());
+        Assert.Contains("uid 'nope'", missing.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public void Lifecycle_verbs_reach_their_hooks_with_the_resolved_target()
+    {
+        (int G, int T, string Resume)? started = null;
+        (string Ws, string Def, string Resume)? opened = null;
+        _router.TerminalStart = (g, t, resume) => { started = (g, t, resume); return Task.FromResult("{\"ok\":true}"); };
+        _router.TerminalNew = (ws, def, resume) => { opened = (ws, def, resume); return Task.FromResult("{\"ok\":true}"); };
+        _router.TerminalSessions = (g, t) => Task.FromResult($"{{\"ok\":true,\"g\":{g},\"t\":{t}}}");
+        _router.WorkspaceList = () => "{\"ok\":true,\"workspaces\":[]}";
+
+        Assert.True(Send("{\"command\":\"terminal-start\",\"uid\":\"uid-zsh\",\"resume\":\"last\"}").GetProperty("ok").GetBoolean());
+        Assert.Equal((1, 0, "last"), started);
+
+        Assert.True(Send("{\"command\":\"terminal-new\",\"workspace\":\"docs\",\"definition\":\"Claude\",\"resume\":\"\"}").GetProperty("ok").GetBoolean());
+        Assert.Equal(("docs", "Claude", ""), opened);
+
+        var sessions = Send("{\"command\":\"terminal-sessions\",\"group_index\":0,\"tab_index\":1}");
+        Assert.Equal(1, sessions.GetProperty("t").GetInt32());
+        Assert.True(Send("{\"command\":\"workspace-list\"}").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Lifecycle_verbs_fail_cleanly_without_a_host()
+    {
+        foreach (var json in new[]
+                 {
+                     "{\"command\":\"workspace-list\"}",
+                     "{\"command\":\"terminal-new\",\"workspace\":\"0\",\"definition\":\"1\"}",
+                     "{\"command\":\"terminal-start\",\"group_index\":0,\"tab_index\":0}",
+                     "{\"command\":\"terminal-sessions\",\"group_index\":0,\"tab_index\":0}",
+                 })
+            Assert.False(Send(json).GetProperty("ok").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData(null, "new", null)]
+    [InlineData("", "new", null)]
+    [InlineData("NEW", "new", null)]
+    [InlineData("ask", "ask", null)]
+    [InlineData("last", "last", null)]
+    [InlineData(" 3f2a-77 ", "session", "3f2a-77")]
+    public void Resume_argument_defaults_to_a_new_session(string? arg, string mode, string? id)
+        // A caller that is not at the screen must not leave a dialog waiting on it: no --resume = new.
+        => Assert.Equal((mode, id), AgentZeroAvalonia.ViewModels.MainWindowViewModel.ParseResume(arg));
+
     // ── fakes ──
 
     private sealed class FakeGroup : ICliGroupInfo
@@ -182,9 +240,10 @@ public class CliCommandRouterTests : IDisposable
         public string? DockLayoutJson => null;
     }
 
-    private sealed class FakeTab : IConsoleTabInfo
+    private sealed class FakeTab : IConsoleTabInfo, ITerminalTabIdentity
     {
         public FakeTab(string title, ITerminalSession? session) { Title = title; Session = session; }
+        public string Uid => "uid-" + Title;
         public string Title { get; }
         public int CliDefinitionId => 1;
         public ITerminalSession? Session { get; }

@@ -13,6 +13,25 @@ public interface IConsoleTabInfo
     bool IsTerminalStarted { get; }
 }
 
+/// <summary>
+/// A tab's own id — the one name for a terminal that survives what the others do not. Its
+/// position moves when a tab before it closes, its title is renamed, and the database row is
+/// written anew on every save (<see cref="CliWorkspacePersistence.SaveCliGroups"/> replaces
+/// all rows), so none of those can stand for "this terminal" in something kept outside the
+/// app — a Discord thread bound to a tab, for one. Hosts that do not implement it keep the id
+/// the stored row already had.
+/// </summary>
+public interface ITerminalTabIdentity
+{
+    string Uid { get; }
+}
+
+public static class TerminalTabUid
+{
+    /// <summary>A new id: 32 lower-case hex digits.</summary>
+    public static string New() => Guid.NewGuid().ToString("N");
+}
+
 public interface ICliGroupInfo
 {
     string DirectoryPath { get; }

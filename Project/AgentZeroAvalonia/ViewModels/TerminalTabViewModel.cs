@@ -12,7 +12,7 @@ namespace AgentZeroAvalonia.ViewModels;
 /// <see cref="IConsoleTabInfo"/> the CLI catalog and the actor binding read, and it
 /// carries no view type — the view keeps the control keyed by this object.
 /// </summary>
-public partial class TerminalTabViewModel : ObservableObject, IConsoleTabInfo, IAgentSessionMemory
+public partial class TerminalTabViewModel : ObservableObject, IConsoleTabInfo, IAgentSessionMemory, ITerminalTabIdentity
 {
     [ObservableProperty] private string _title;
     [ObservableProperty] private bool _isActive;
@@ -146,12 +146,23 @@ public partial class TerminalTabViewModel : ObservableObject, IConsoleTabInfo, I
     public Action<TerminalTabViewModel>? ActivateRequested { get; set; }
     public Action<TerminalTabViewModel>? CloseRequested { get; set; }
 
-    public TerminalTabViewModel(string title, int cliDefinitionId, CliDefinition? definition)
+    /// <param name="uid">The stored id; null (a new tab, or a row written before ids) makes a new one.</param>
+    public TerminalTabViewModel(string title, int cliDefinitionId, CliDefinition? definition, string? uid = null)
     {
         _title = title;
         CliDefinitionId = cliDefinitionId;
         Definition = definition;
+        Uid = string.IsNullOrWhiteSpace(uid) ? TerminalTabUid.New() : uid;
     }
+
+    /// <summary>This tab's own id (<see cref="ITerminalTabIdentity"/>) — stable across renames, moves and restarts.</summary>
+    public string Uid { get; }
+
+    /// <summary>
+    /// How the next start of this tab answers the resume question, set by a caller that is not at the
+    /// screen (<c>-cli terminal-start --resume</c>); taken once by the start, null = ask as usual.
+    /// </summary>
+    public ResumeChoice? PresetResume { get; set; }
 
     ITerminalSession? IConsoleTabInfo.Session => Session;
 

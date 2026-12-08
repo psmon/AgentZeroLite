@@ -132,6 +132,17 @@ public partial class App : Application
                     if (ws.DockLayoutJson is { } json) reply["layout"] = System.Text.Json.Nodes.JsonNode.Parse(json);
                     return reply.ToJsonString();
                 },
+                WorkspaceList = vm.WorkspaceListJson,
+                TerminalNew = (workspace, definition, resume) => Dispatcher.UIThread.InvokeAsync(
+                    () => vm.NewTerminalFromCliAsync(workspace, definition, resume)),
+                TerminalStart = (g, t, resume) => Dispatcher.UIThread.InvokeAsync(() =>
+                    g >= 0 && g < vm.Workspaces.Count && t >= 0 && t < vm.Workspaces[g].Tabs.Count
+                        ? vm.StartTerminalFromCliAsync(vm.Workspaces[g].Tabs[t], resume)
+                        : Task.FromResult(CliIpcProtocol.ErrorJson($"no terminal [{g}:{t}] — see workspace-list"))),
+                TerminalSessions = (g, t) => Dispatcher.UIThread.InvokeAsync(() =>
+                    g >= 0 && g < vm.Workspaces.Count && t >= 0 && t < vm.Workspaces[g].Tabs.Count
+                        ? vm.TerminalSessionsJsonAsync(vm.Workspaces[g].Tabs[t])
+                        : Task.FromResult(CliIpcProtocol.ErrorJson($"no terminal [{g}:{t}] — see workspace-list"))),
                 RenameTab = (g, t, name) => Dispatcher.UIThread.InvokeAsync<(string?, string?)>(() =>
                 {
                     if (g < 0 || g >= vm.Workspaces.Count) return (null, $"Invalid group_index {g}.");

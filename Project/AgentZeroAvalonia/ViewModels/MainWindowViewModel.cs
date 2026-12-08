@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Reflection;
 using Agent.Common;
+using Agent.Common.Agents;
 using Agent.Common.Data;
 using Agent.Common.Data.Entities;
 using Agent.Common.Module;
@@ -425,7 +426,7 @@ public partial class MainWindowViewModel : ObservableObject
                 var ws = CreateWorkspace(snap.DirectoryPath, snap.DisplayName);
                 foreach (var t in snap.Tabs)
                 {
-                    var tab = CreateTab(ws, t.Title, t.CliDefinitionId, FindDefinition(t.CliDefinitionId));
+                    var tab = CreateTab(ws, t.Title, t.CliDefinitionId, FindDefinition(t.CliDefinitionId), t.Uid);
                     tab.AgentSessions = t.AgentSessions;
                     ws.Tabs.Add(tab);
                 }
@@ -547,10 +548,16 @@ public partial class MainWindowViewModel : ObservableObject
 
     // ── tabs ─────────────────────────────────────────────────────────────────
 
-    /// <summary>Open a terminal for <paramref name="def"/> in the active workspace, in <paramref name="pane"/> or the active pane.</summary>
-    public TerminalTabViewModel? NewTerminal(CliDefinition? def, PaneNode<TerminalTabViewModel>? pane = null)
+    /// <summary>
+    /// Open a terminal for <paramref name="def"/> in <paramref name="workspace"/> (default: the active one),
+    /// in <paramref name="pane"/> or that workspace's active pane. <paramref name="resume"/> answers the
+    /// resume question in advance — set before the tab reaches the layout, because a tab added to the
+    /// workspace on screen starts at once.
+    /// </summary>
+    public TerminalTabViewModel? NewTerminal(CliDefinition? def, PaneNode<TerminalTabViewModel>? pane = null,
+        WorkspaceViewModel? workspace = null, ResumeChoice? resume = null)
     {
-        var ws = ActiveWorkspace;
+        var ws = workspace ?? ActiveWorkspace;
         if (ws is null)
         {
             StatusText = "Add a workspace folder first.";
@@ -565,6 +572,7 @@ public partial class MainWindowViewModel : ObservableObject
         for (var n = 2; ws.Tabs.Any(t => t.Title == title); n++) title = $"{def.Name}-{n}";
 
         var tab = CreateTab(ws, title, def.Id, def);
+        tab.PresetResume = resume;
         ws.Tabs.Add(tab);
         ws.Layout.AddTab(tab, pane ?? ws.ActivePane);
         ws.ActiveTab = tab;
@@ -572,8 +580,41 @@ public partial class MainWindowViewModel : ObservableObject
         return tab;
     }
 
-    private TerminalTabViewModel CreateTab(WorkspaceViewModel ws, string title, int definitionId, CliDefinition? def)
-        => new(title, definitionId, def)
+    /// <summary>
+    /// Asks the view to start <paramref name="tab"/>'s process now — also a tab of a workspace that is
+    /// not on screen, which otherwise starts only when it is first shown. The control is created
+    /// hidden, nothing is focused or brought forward. Raised on the UI thread.
+    /// </summary>
+    public event Action<WorkspaceViewModel, TerminalTabViewModel>? StartTabRequested;
+
+    /// <summary>
+    /// Start a tab that has not started (restored tabs wait until they are shown), answering the resume
+    /// question with <paramref name="resume"/> (null = ask on screen as usual). Returns an error, or null.
+    /// A tab already running is not an error: nothing happens.
+    /// </summary>
+    public string? StartTab(TerminalTabViewModel tab, ResumeChoice? resume)
+    {
+        var ws = Workspaces.FirstOrDefault(w => w.Tabs.Contains(tab));
+        if (ws is null) return "the tab is not in any workspace";
+        if (tab.IsTerminalStarted) return null;
+        if (StartTabRequested is null) return "no terminal view to start it in";
+        if (resume is not null) tab.PresetResume = resume;
+        StartTabRequested(ws, tab);
+        return null;
+    }
+
+    /// <summary>The tab whose <see cref="TerminalTabViewModel.Uid"/> is <paramref name="uid"/>, with its workspace.</summary>
+    public (WorkspaceViewModel Workspace, TerminalTabViewModel Tab)? FindTab(string uid)
+    {
+        foreach (var ws in Workspaces)
+            foreach (var tab in ws.Tabs)
+                if (string.Equals(tab.Uid, uid, StringComparison.OrdinalIgnoreCase)) return (ws, tab);
+        return null;
+    }
+
+    private TerminalTabViewModel CreateTab(WorkspaceViewModel ws, string title, int definitionId, CliDefinition? def,
+        string? uid = null)
+        => new(title, definitionId, def, uid)
         {
             ActivateRequested = SelectTab,
             CloseRequested = t => CloseTab(ws, t),

@@ -133,6 +133,30 @@ AgentZeroAvalonia (GUI 프로세스)
   [--resume new|<id>]`, `terminal-sessions <target>`. Discord 전에 `-cli` 로 e2e 검증이 된다
   (agentzero-cli 스킬·명령 맵 갱신 포함).
 
+### D0 구현 결과 (2026-12-08)
+
+- **탭 UID**: `ITerminalTabIdentity` + `TerminalTabUid`(ZeroCommon `Module/ICliGroupInfo.cs`), `CliTab.Uid`
+  (마이그레이션 `AddCliTabUid`), 저장 규칙 `CliWorkspacePersistence.UidFor` — 탭 자신의 id → 저장된 행의 id
+  (WPF 처럼 id 를 모르는 호스트가 저장해도 유지) → 새 id. `terminal-list` 에 `uid`, 모든 대상 지정에 `--uid`.
+- **시작 서비스**: View 의 `EnsureStarted` 는 그대로 두고(컨트롤을 만드는 곳이라서) 바깥에서 부를 입구와
+  미리 정한 답을 붙였다 — `MainWindowViewModel.StartTab(tab, ResumeChoice?)` → `StartTabRequested` →
+  `EnsureStarted`; `TerminalTabViewModel.PresetResume` 가 있으면 다이얼로그를 건너뛴다. `ResumeChoice` 는
+  ZeroCommon(`Agents/ResumeChoice.cs`)으로 내렸고, 세션 목록은 `Services/TabResumeSessions` 하나로 다이얼로그와
+  CLI 가 같이 쓴다. 다른 탭이 연 대화는 원격 resume 도 거부(한 대화 = 한 탭).
+- **CLI**: `workspace-list`, `terminal-new <ws> <def> [--resume new|ask|<id>]`,
+  `terminal-start <target> [--resume new|ask|last|<id>]`, `terminal-sessions <target>`. **`--resume` 기본값은
+  `new`** — 화면 앞에 없는 호출자가 다이얼로그를 기다리게 두지 않는다.
+- **D1 이 알아야 할 것 — 실측됨**: PTY 는 WebView 와 무관하게 바로 시작된다(`PtyHostFactory.Start`). "보이는 화면"
+  (`GetConsoleText`)은 xterm.js 렌더러가 돌려주는 값이라 숨은 탭은 비어 있을 거라 걱정했지만, **한 번도 화면에
+  보인 적 없는 탭(화면에 없는 워크스페이스에서 시작)도 화면 텍스트에 방금 친 `echo` 결과가 있었다**(2026-12-08,
+  Debug GUI, 보조 모니터). 숨은 WebView 도 렌더링한다 — 원시 출력 대체 경로는 지금은 필요 없다.
+- **E2E (2026-12-08, `zero-test` 워크스페이스, agent-desk-test 패널, 13/13 통과)**: workspace-list 의 32자리 uid ·
+  화면에 없는 워크스페이스에 `terminal-new` → 바로 시작, 사람이 보던 워크스페이스 유지 · `--uid` 로 입력/출력 왕복 ·
+  재시작 뒤 같은 uid, 그 탭은 `not-started` · `terminal-start --uid` 로 깨움, 두 번째는 `already_started` ·
+  `terminal-new zero-test Claude --resume new` 가 resume 다이얼로그 없이 시작 · `terminal-sessions` (Claude, 2개) ·
+  셸 탭 sessions 거부 · 만든 탭 정리. **미검증**: 세션 id 로 resume 시작(사람의 실제 대화를 다시 여는 일이라 건너뜀 —
+  다이얼로그가 고른 경우와 같은 경로를 탄다).
+
 ## 단계
 
 | 단계 | 내용 | 완료 기준 |

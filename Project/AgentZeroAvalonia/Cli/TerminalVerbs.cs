@@ -186,6 +186,12 @@ internal static class TerminalVerbs
             consumed = 2;
             return true;
         }
+        if (args.Length >= 2 && args[0].Equals("--uid", StringComparison.OrdinalIgnoreCase))
+        {
+            targetJson = ",\"uid\":\"" + CliIpcProtocol.Escape(args[1]) + "\"";
+            consumed = 2;
+            return true;
+        }
         if (args.Length >= 2 && int.TryParse(args[0], out var g) && int.TryParse(args[1], out var t))
         {
             targetJson = $",\"group_index\":{g},\"tab_index\":{t}";
@@ -193,7 +199,7 @@ internal static class TerminalVerbs
             return true;
         }
         Console.Error.WriteLine("Usage: " + usage);
-        Console.Error.WriteLine("  Target is '<group_index> <tab_index>' or '--alias <name>'. Use 'terminal-list' / 'terminal-alias list'.");
+        Console.Error.WriteLine("  Target is '<group_index> <tab_index>', '--alias <name>' or '--uid <id>'. Use 'workspace-list' / 'terminal-alias list'.");
         return false;
     }
 

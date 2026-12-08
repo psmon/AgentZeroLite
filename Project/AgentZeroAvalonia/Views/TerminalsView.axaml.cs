@@ -66,11 +66,13 @@ public partial class TerminalsView : UserControl
             _vm.HotkeysChanged -= OnHotkeysChanged;
             _vm.FloatRequested -= OnFloatRequested;
             _vm.TabTreeChanged -= OnTabTreeChanged;
+            _vm.StartTabRequested -= EnsureStarted;
         }
         _vm = vm;
         if (_vm is null) return;
         _vm.FloatRequested += OnFloatRequested;
         _vm.TabTreeChanged += OnTabTreeChanged;
+        _vm.StartTabRequested += EnsureStarted;
         _vm.ActiveTerminalChanged += OnActiveTerminalChanged;
         _vm.TabClosed += OnTabClosed;
         _vm.WorkspaceRemoved += OnWorkspaceRemoved;
@@ -742,10 +744,15 @@ public partial class TerminalsView : UserControl
         // process starts — also behind a profile wrapper such as claude-sam, whose sessions
         // live in its own folder. The control is already registered, so a second EnsureStarted
         // for this tab while the question is open is a no-op.
+        // A start asked for from outside (-cli terminal-start --resume, a chat gateway) brings its
+        // answer along: a new session starts at once, a chosen one goes through the same resume
+        // path as the dialog's answer — and the dialog is not shown either way.
+        var preset = tab.PresetResume;
+        tab.PresetResume = null;
         if (!def.IsRemote && AgentResumeTarget.Of(def) is { } target
-            && AgentResumeSettingsStore.Load().Asks(target.Tool))
+            && (preset?.SessionId is not null || (preset is null && AgentResumeSettingsStore.Load().Asks(target.Tool))))
         {
-            _ = LaunchAfterResumeChoiceAsync(ws, tab, control, def, spec, target);
+            _ = LaunchAfterResumeChoiceAsync(ws, tab, control, def, spec, target, preset);
             return;
         }
         Launch(ws, tab, control, def, spec);
@@ -755,7 +762,8 @@ public partial class TerminalsView : UserControl
     private static readonly SemaphoreSlim ResumeQuestion = new(1, 1);
 
     private async Task LaunchAfterResumeChoiceAsync(WorkspaceViewModel ws, TerminalTabViewModel tab,
-        XtermWebViewTerminalControl control, CliDefinition def, TerminalLaunchSpec spec, AgentResumeTarget target)
+        XtermWebViewTerminalControl control, CliDefinition def, TerminalLaunchSpec spec, AgentResumeTarget target,
+        ResumeChoice? preset = null)
     {
         bool StillOurs() => _controls.TryGetValue(tab, out var c) && ReferenceEquals(c, control);
 
@@ -763,15 +771,16 @@ public partial class TerminalsView : UserControl
         var launch = spec;
         try
         {
-            var (sessions, tabLast) = await Task.Run(() => ListWithTabLast(target, tab, ws.DirectoryPath, spec.Env));
+            var (sessions, tabLast) = await Task.Run(() => ListWithTabLast(target, tab, ws.DirectoryPath, spec.Env,
+                preset?.SessionId));
             if (sessions.Count > 0 && StillOurs())
             {
-                ResumeChoice? choice = null;
-                tab.HealthText = "choose a session";
-                await ResumeQuestion.WaitAsync();
+                ResumeChoice? choice = preset;
+                if (preset is null) tab.HealthText = "choose a session";
+                if (preset is null) await ResumeQuestion.WaitAsync();
                 try
                 {
-                    if (StillOurs() && await DialogOwnerAsync() is { } owner)
+                    if (preset is null && StillOurs() && await DialogOwnerAsync() is { } owner)
                     {
                         var dialog = new ResumeSessionDialog(target.DisplayName, $"{ws.DisplayName}/{tab.Title} · {ws.DirectoryPath}", sessions, tool.Name, tabLast,
                             // Asked now, with the question on screen: the tabs queued before this one have chosen.
@@ -781,8 +790,11 @@ public partial class TerminalsView : UserControl
                 }
                 finally
                 {
-                    ResumeQuestion.Release();
-                    tab.HealthText = "";
+                    if (preset is null)
+                    {
+                        ResumeQuestion.Release();
+                        tab.HealthText = "";
+                    }
                 }
 
                 if (choice?.CloseTerminal == true)
@@ -833,25 +845,10 @@ public partial class TerminalsView : UserControl
         if (StillOurs()) Launch(ws, tab, control, def, launch);
     }
 
-    /// <summary>
-    /// The folder's sessions and, among them, the one this tab last ran. With several tabs in one
-    /// folder the tab's conversation can be older than the newest 30, so a remembered id missing
-    /// from the first page is looked for in a longer one before it is given up.
-    /// </summary>
     private static (IReadOnlyList<AgentSessionInfo> Sessions, AgentSessionInfo? TabLast) ListWithTabLast(
-        AgentResumeTarget target, TerminalTabViewModel tab, string cwd, IReadOnlyDictionary<string, string>? env)
-    {
-        const int page = 30;
-        // The workspace's worktrees too: a session whose agent moved into one is recorded there.
-        var trees = Agent.Common.Platform.PathAvailability.DirectoryExistsFast(cwd)
-            ? Agent.Common.Workspace.GitWorktreeScanner.Scan(cwd) : null;
-        var sessions = target.ListSessionsWithWorktrees(cwd, trees, env, page);
-        var last = TabSessionMemory.Pick(tab.AgentSessions, target.Tool, sessions);
-        if (last is null && sessions.Count >= page && TabSessionMemory.Has(tab.AgentSessions, target.Tool)
-            && TabSessionMemory.Pick(tab.AgentSessions, target.Tool, target.ListSessionsWithWorktrees(cwd, trees, env, 300)) is { } older)
-            return (sessions.Append(older).ToList(), older);
-        return (sessions, last);
-    }
+        AgentResumeTarget target, TerminalTabViewModel tab, string cwd, IReadOnlyDictionary<string, string>? env,
+        string? wanted = null)
+        => Services.TabResumeSessions.List(target, tab.AgentSessions, cwd, env, wanted);
 
     /// <summary>The window a dialog can be modal to — the main window, once it is on screen.</summary>
     private async Task<Window?> DialogOwnerAsync()

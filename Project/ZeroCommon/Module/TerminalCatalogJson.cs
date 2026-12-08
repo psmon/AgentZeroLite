@@ -50,6 +50,8 @@ public static class TerminalCatalogJson
                 sb.Append($",\"running\":{(tab.IsTerminalStarted ? "true" : "false")}");
                 sb.Append($",\"hwnd\":\"{CliIpcProtocol.Escape(hwnd)}\"");
                 sb.Append($",\"session_id\":\"{CliIpcProtocol.Escape(tab.Session?.SessionId ?? "")}\"");
+                if (tab is ITerminalTabIdentity identity)
+                    sb.Append($",\"uid\":\"{CliIpcProtocol.Escape(identity.Uid)}\"");
                 sb.Append('}');
             }
 

@@ -85,6 +85,18 @@ internal sealed class CliCommandRouter
     /// <summary><c>window status | desktop &lt;name&gt; | list | press &lt;button&gt; | capture [file]</c> (verb, arg, title) — virtual desktop, buttons, pictures.</summary>
     public Func<string, string, string, Task<string>>? WindowCommand { get; set; }
 
+    /// <summary><c>workspace-list</c>: every workspace with its tabs (uid, started, state) and the definitions a new tab can use.</summary>
+    public Func<string>? WorkspaceList { get; set; }
+
+    /// <summary><c>terminal-new</c>: (workspace name|index, definition id|name, resume) → reply. Opens and starts a tab.</summary>
+    public Func<string, string, string, Task<string>>? TerminalNew { get; set; }
+
+    /// <summary><c>terminal-start</c>: (group, tab, resume) → reply. Starts a tab that has not started, without showing it.</summary>
+    public Func<int, int, string, Task<string>>? TerminalStart { get; set; }
+
+    /// <summary><c>terminal-sessions</c>: (group, tab) → the conversations that tab's agent can reopen.</summary>
+    public Func<int, int, Task<string>>? TerminalSessions { get; set; }
+
     /// <summary>The Remote page: <c>remote status|start|stop|pin</c> (verb) → reply; null where it is compiled out (Store builds) and in tests.</summary>
     public Func<string, Task<string>>? RemoteCommand { get; set; }
 
@@ -141,6 +153,30 @@ internal sealed class CliCommandRouter
 
                     case "layout":
                         return Task.FromResult(Layout(root));
+
+                    case "workspace-list":
+                        return Task.FromResult(WorkspaceList is null
+                            ? CliIpcProtocol.ErrorJson("workspace-list is not available in this host")
+                            : WorkspaceList());
+
+                    case "terminal-new":
+                        return TerminalNew is null
+                            ? Task.FromResult(CliIpcProtocol.ErrorJson("terminal-new is not available in this host"))
+                            : TerminalNew(Str(root, "workspace"), Str(root, "definition"), Str(root, "resume"));
+
+                    case "terminal-start":
+                    {
+                        if (TerminalStart is null) return Task.FromResult(CliIpcProtocol.ErrorJson("terminal-start is not available in this host"));
+                        if (!TryTarget(root, out var sg, out var st, out var err)) return Task.FromResult(CliIpcProtocol.ErrorJson(err!));
+                        return TerminalStart(sg, st, Str(root, "resume"));
+                    }
+
+                    case "terminal-sessions":
+                    {
+                        if (TerminalSessions is null) return Task.FromResult(CliIpcProtocol.ErrorJson("terminal-sessions is not available in this host"));
+                        if (!TryTarget(root, out var sg, out var st, out var err)) return Task.FromResult(CliIpcProtocol.ErrorJson(err!));
+                        return TerminalSessions(sg, st);
+                    }
 
                     case "bot-ask":
                     {
@@ -245,12 +281,31 @@ internal sealed class CliCommandRouter
                $",\"groups\":{groups.Count},\"terminals\":{terminals}}}";
     }
 
-    // ── target resolution: {group_index, tab_index} or {alias} (WPF TryResolveCliTarget) ──
+    // ── target resolution: {group_index, tab_index}, {alias} (WPF TryResolveCliTarget) or {uid} ──
 
     private bool TryTarget(JsonElement root, out int g, out int t, out string? error)
     {
         g = t = -1;
         error = null;
+        if (root.TryGetProperty("uid", out var up) && up.ValueKind == JsonValueKind.String)
+        {
+            // The tab's own id (ITerminalTabIdentity): unlike an index it does not move when a tab
+            // before it closes, unlike a title it is not renamed — what something kept outside the
+            // app (a chat thread) points at.
+            var uid = up.GetString() ?? "";
+            var groups = CurrentGroups();
+            for (var gi = 0; gi < groups.Count; gi++)
+                for (var ti = 0; ti < groups[gi].TabsView.Count; ti++)
+                    if (groups[gi].TabsView[ti] is ITerminalTabIdentity id
+                        && string.Equals(id.Uid, uid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        g = gi;
+                        t = ti;
+                        return true;
+                    }
+            error = $"No terminal has uid '{uid}'. Use workspace-list to see them.";
+            return false;
+        }
         if (root.TryGetProperty("alias", out var ap) && ap.ValueKind == JsonValueKind.String)
         {
             var alias = ap.GetString() ?? "";
@@ -275,7 +330,7 @@ internal sealed class CliCommandRouter
         if (root.TryGetProperty("group_index", out var gp) && gp.TryGetInt32(out g)
             && root.TryGetProperty("tab_index", out var tp) && tp.TryGetInt32(out t))
             return true;
-        error = "Expected group_index and tab_index (or alias). Use terminal-list to see available terminals.";
+        error = "Expected group_index and tab_index (or alias, or uid). Use terminal-list to see available terminals.";
         return false;
     }
 

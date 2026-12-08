@@ -41,7 +41,8 @@ public sealed record CliTabSnapshot(
     string? SshKeyPath = null,
     string? EncryptedPassword = null,
     bool ReducedMotion = false,
-    string? AgentSessions = null);
+    string? AgentSessions = null,
+    string? Uid = null);
 
 public sealed record CliGroupSnapshot(
     string DirectoryPath,
@@ -143,12 +144,12 @@ public static class CliWorkspacePersistence
         using var db = new AppDbContext();
         using var transaction = db.Database.BeginTransaction();
 
-        // A host whose tabs keep no session memory (IAgentSessionMemory) must not erase the one
-        // another host recorded: its tab keeps the stored value while it is still the same tab
-        // (same workspace, position, title and definition).
+        // A host whose tabs keep no session memory (IAgentSessionMemory) or own id
+        // (ITerminalTabIdentity) must not erase the one another host recorded: its tab keeps the
+        // stored value while it is still the same tab (same workspace, position, title and definition).
         var previous = db.CliTabs
-            .Where(tab => tab.AgentSessions != null)
-            .Select(tab => new { tab.Group.DirectoryPath, tab.SortOrder, tab.Title, tab.CliDefinitionId, tab.AgentSessions })
+            .Where(tab => tab.AgentSessions != null || tab.Uid != null)
+            .Select(tab => new { tab.Group.DirectoryPath, tab.SortOrder, tab.Title, tab.CliDefinitionId, tab.AgentSessions, tab.Uid })
             .ToList();
 
         db.CliTabs.RemoveRange(db.CliTabs);
@@ -174,11 +175,11 @@ public static class CliWorkspacePersistence
             {
                 var tab = group.TabsView[tabIndex];
                 var definitionId = tab.CliDefinitionId > 0 ? tab.CliDefinitionId : 1;
-                var sessions = tab is IAgentSessionMemory memory
-                    ? memory.AgentSessions
-                    : previous.FirstOrDefault(p => p.SortOrder == tabIndex && p.Title == tab.Title
-                        && p.CliDefinitionId == definitionId
-                        && string.Equals(p.DirectoryPath, group.DirectoryPath, StringComparison.OrdinalIgnoreCase))?.AgentSessions;
+                var stored = previous.FirstOrDefault(p => p.SortOrder == tabIndex && p.Title == tab.Title
+                    && p.CliDefinitionId == definitionId
+                    && string.Equals(p.DirectoryPath, group.DirectoryPath, StringComparison.OrdinalIgnoreCase));
+                var sessions = tab is IAgentSessionMemory memory ? memory.AgentSessions : stored?.AgentSessions;
+                var uid = UidFor(tab, stored?.Uid);
                 db.CliTabs.Add(new CliTab
                 {
                     GroupId = dbGroup.Id,
@@ -186,6 +187,7 @@ public static class CliWorkspacePersistence
                     CliDefinitionId = definitionId,
                     SortOrder = tabIndex,
                     AgentSessions = sessions,
+                    Uid = uid,
                 });
             }
         }
@@ -193,6 +195,16 @@ public static class CliWorkspacePersistence
         db.SaveChanges();
         transaction.Commit();
     }
+
+    /// <summary>
+    /// The id a tab is saved with: its own (<see cref="ITerminalTabIdentity"/>), else the one its stored row
+    /// had — a host that does not know ids must not hand every tab a new one on each save, or a thread
+    /// bound to it would lose it the first time that host saved — else a new one.
+    /// </summary>
+    public static string UidFor(IConsoleTabInfo tab, string? stored)
+        => tab is ITerminalTabIdentity identity && !string.IsNullOrWhiteSpace(identity.Uid) ? identity.Uid
+            : !string.IsNullOrWhiteSpace(stored) ? stored
+            : TerminalTabUid.New();
 
     public static IReadOnlyList<CliGroupSnapshot> LoadCliGroups()
     {
@@ -218,7 +230,8 @@ public static class CliWorkspacePersistence
                         tab.CliDefinition.SshKeyPath,
                         tab.CliDefinition.EncryptedPassword,
                         tab.CliDefinition.ReducedMotion,
-                        tab.AgentSessions))
+                        tab.AgentSessions,
+                        tab.Uid))
                     .ToList(),
                 group.ActiveTabIndex,
                 group.LayoutJson))

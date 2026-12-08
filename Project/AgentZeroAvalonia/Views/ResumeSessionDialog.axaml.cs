@@ -52,15 +52,6 @@ public sealed class ResumeSessionItem
         : $"{bytes} B";
 }
 
-/// <summary>
-/// What the person chose: a session to reopen (null = start a new one), whether to stop asking,
-/// or — <see cref="CloseTerminal"/> — not to start the tab at all and close it (the work it was
-/// restored for is finished).
-/// </summary>
-public sealed record ResumeChoice(string? SessionId, bool DontAskAgain, bool CloseTerminal = false)
-{
-    public static ResumeChoice Close { get; } = new(null, false, CloseTerminal: true);
-}
 
 /// <summary>
 /// Asked before a Claude / Codex tab's process starts: the sessions the agent already
