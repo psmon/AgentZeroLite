@@ -1,6 +1,6 @@
 # AgentZero Lite — Privacy Policy
 
-_Last updated: 2026-11-03._
+_Last updated: 2026-12-09._
 
 Published page: <https://psmon.github.io/AgentZeroLite/Home/privacy-policy.html>
 (this Markdown file is its source — keep the two in step).
@@ -35,7 +35,8 @@ a workspace's `.git` folder. To estimate what the agents have cost (Settings →
 reads the token counts Claude Code and Codex record in those session files. To show a
 workspace's history and changes (the code view's GIT LOG and DIFF tabs), it runs the git
 installed on your computer in that folder, which reads the folder's files. Nothing from them
-leaves your computer.
+leaves your computer — except, when you turn on the Discord remote, the answer an agent wrote
+at the end of a turn you sent from Discord, which goes to your Discord channel (below).
 
 ## When the app connects to the internet
 
@@ -52,11 +53,13 @@ Only for features you use, and only to the service involved:
 | MCP servers (Settings → MCP) | The servers **you** add | The tool calls the assistant makes and their arguments |
 | Plugins page — official list and install | api.github.com, raw.githubusercontent.com, github.com (or the address you paste) | A standard download request |
 | Plugins that play or describe YouTube videos | youtube.com | The video address (to embed the player and read its title) |
+| Discord remote (🛰 Discord page — off until you turn it on and enter your own bot token) | Discord (discord.com, its gateway and API), as **your** bot | The terminal list (workspace and tab names), the screen text of terminals you open in a thread, the answers agents write in those terminals, alerts ("waiting for you", "finished"). It receives the messages the owner you set writes in those threads and types them into the terminal. Your bot token is encrypted at rest; Discord's own privacy policy applies to what is in your server |
 | Code view — a Markdown file shown rendered | The web addresses of pictures written in that file (for example a badge in a README) | A standard image request; the file's text itself stays on your computer |
 
 Programs you run inside the app's terminal tabs (for example Claude Code, Codex,
 agent-one, netclaw or Hermes) are separate software with their own privacy policies; the app
-does not see or forward their traffic.
+does not see or forward their traffic — except what the Discord remote, when you turn it on, sends
+to your channel: the screens and answers of the terminals you open there.
 
 ## Microphone and system audio
 

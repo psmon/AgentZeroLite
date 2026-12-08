@@ -323,7 +323,10 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
     <span class="ko">🍎 Mac에서 보고 계시네요. Apple 베타 심사를 통과한 <strong>TestFlight 베타</strong>가 macOS용 공식 설치 경로입니다 — <a href="#install-mac">설치 방법 보기</a></span>
     <span class="en">🍎 You are on a Mac. The <strong>TestFlight beta</strong>, which passed Apple's beta review, is the official way to install on macOS — <a href="#install-mac">see how</a></span>
   </div>
+  <p class="ko" style="margin:14px auto 0;max-width:760px;font-size:14.5px">🆕 <strong>v0.30 — Discord에서 터미널을 씁니다.</strong> 채널 하나에 터미널 목록, 터미널마다 스레드. 스레드에 쓰면 에이전트에게 가고, 답변은 채팅처럼 돌아옵니다. Microsoft Store판에도 들어 있습니다. — <a href="#discord">자세히</a></p>
+  <p class="en" style="margin:14px auto 0;max-width:760px;font-size:14.5px">🆕 <strong>v0.30 — use your terminals from Discord.</strong> One channel lists them, each gets a thread; write in it and the agent gets it, the answer comes back like a chat. In the Microsoft Store edition too. — <a href="#discord">more</a></p>
   <div class="cta-row nav-row">
+    <a class="btn" href="#discord"><span class="ko">🛰 Discord</span><span class="en">🛰 Discord</span></a>
     <a class="btn" href="#terminals"><span class="ko">🖥 터미널</span><span class="en">🖥 Terminals</span></a>
     <a class="btn" href="#sessions"><span class="ko">🟡 에이전트 상태</span><span class="en">🟡 Agent state</span></a>
     <a class="btn" href="#agents"><span class="ko">🧰 에이전트 설치</span><span class="en">🧰 Agent install</span></a>
@@ -558,6 +561,50 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
       </ul>
       <p class="ko" style="color:var(--text-dim);font-size:13px">처음 한 번 앱이 보여 주는 일회용 코드로 브라우저를 짝짓고, 켜기 전에는 아무것도 열려 있지 않습니다. 설치판·ZIP·macOS .pkg·Ubuntu <strong>다운로드판에만</strong> 있고 Microsoft Store판과 macOS TestFlight판에는 없습니다. (그림은 화면 구성을 설명하기 위해 그린 것입니다.)</p>
       <p class="en" style="color:var(--text-dim);font-size:13px">A browser pairs once with a one-time code shown in the app, and nothing listens until you turn it on. In the <strong>downloaded builds only</strong> (installer, ZIP, macOS .pkg, Ubuntu); the Microsoft Store and macOS TestFlight editions leave it out. (The picture is drawn to explain the layout.)</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════ Discord remote (v0.30, every edition but the Mac App Store's) ═════════════════════ -->
+<section class="section" id="discord">
+  <h2 class="ko">🛰 Discord에서 터미널 쓰기 — 채팅하듯이 (v0.30 새 기능)</h2>
+  <h2 class="en">🛰 Use your terminals from Discord — like a chat (new in v0.30)</h2>
+  <div style="display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:30px;align-items:start">
+    <div class="rm-phone" role="img" aria-label="Illustration of a Discord thread bound to a terminal: the owner's message with an eyes reaction, the agent's answer as a chat message, and buttons">
+      <div class="rm-screen">
+        <div class="rm-top"><span class="rm-n">1</span><span class="rm-brand"># agentzero › <b>my-app/Claude</b></span><span class="rm-ok" title="connected">●</span></div>
+        <div class="rm-term"><span class="rm-n" style="position:absolute;right:8px;top:8px">2</span><span class="dim">나</span>
+로그인 버그 고쳐 줘  <span class="yel">✅</span>
+
+<span class="mint">AgentZero</span>
+💬 <b>my-app/Claude</b>
+login.cs 두 곳을 고쳤습니다.
+테스트 42개 모두 통과했습니다.
+<span class="dim">[📺 Screen]</span>
+
+<span class="dim">⚠ Waiting for you · Bash(git push)</span>
+<span class="yel">[1. Yes]</span> [2. No]</div>
+        <div class="rm-keys"><span class="rm-n">3</span><span>Esc</span><span>Ctrl+C</span><span>Enter</span><span>↑</span><span>↓</span><span>🔄</span></div>
+        <div class="rm-send"><span class="rm-n">4</span><span class="in">스레드에 메시지 보내기…</span><span class="btn2">Send</span></div>
+      </div>
+    </div>
+    <div>
+      <p class="lead ko" style="margin-top:0">앱의 <strong>🛰 Discord</strong> 페이지에 내 봇을 연결하면, 내 Discord 서버의 채널 하나가 <strong>이 PC 터미널의 로비</strong>가 됩니다. <code>/az ws</code>로 워크스페이스와 터미널을 보고, 하나를 고르면 그 터미널의 <strong>스레드</strong>가 열립니다. 휴대폰 Discord 앱이면 어디서든 됩니다.</p>
+      <p class="lead en" style="margin-top:0">Connect your own bot on the app's <strong>🛰 Discord</strong> page and one channel of your Discord server becomes <strong>this PC's terminal lobby</strong>. <code>/az ws</code> lists the workspaces and terminals; pick one and it gets a <strong>thread</strong>. From the Discord app on your phone, anywhere.</p>
+      <ul class="rm-legend ko">
+        <li><span class="rm-n">1</span><span><strong>터미널마다 스레드</strong> — 탭의 고유 ID에 묶여서 이름을 바꾸거나 앱을 다시 켜도 같은 스레드입니다.</span></li>
+        <li><span class="rm-n">2</span><span><strong>채팅처럼</strong> — 스레드에 쓰면 그 터미널에 입력됩니다. 👀 → "입력 중…" → 에이전트의 <strong>답변 본문</strong>이 메시지로 → ✅. 승인을 기다리면 선택지가 버튼으로 옵니다.</span></li>
+        <li><span class="rm-n">3</span><span><strong>키와 화면</strong> — Esc, Ctrl+C, 방향키를 버튼으로, 🔄·📺로 지금 화면을 봅니다.</span></li>
+        <li><span class="rm-n">4</span><span><strong>시작도 Discord에서</strong> — ➕ New terminal로 워크스페이스·에이전트를 고르고 새 대화 또는 지난 대화를 이어서 시작합니다.</span></li>
+      </ul>
+      <ul class="rm-legend en">
+        <li><span class="rm-n">1</span><span><strong>A thread per terminal</strong> — bound to the tab's own id, so a rename or a restart keeps the same thread.</span></li>
+        <li><span class="rm-n">2</span><span><strong>Like a chat</strong> — write in the thread and it is typed into the terminal: 👀 → "typing…" → the agent's <strong>own answer</strong> as a message → ✅. An approval waiting arrives with its options as buttons.</span></li>
+        <li><span class="rm-n">3</span><span><strong>Keys and the screen</strong> — Esc, Ctrl+C and arrows as buttons; 🔄 and 📺 show the screen now.</span></li>
+        <li><span class="rm-n">4</span><span><strong>Start from Discord too</strong> — ➕ New terminal: pick a workspace and an agent, then a new conversation or a past one.</span></li>
+      </ul>
+      <p class="ko" style="color:var(--text-dim);font-size:13px"><strong>조작은 내가 정한 소유자 계정 하나만</strong> 합니다. 채널을 볼 수 있는 다른 사람은 구경만 하고, 누가 볼 수 있는지는 Discord 채널 권한으로 정합니다. 앱은 Discord로 나가는 연결 하나만 쓰고 <strong>아무 포트도 열지 않습니다</strong>. 봇 토큰은 이 PC에 암호화해 저장하고, 켜기 전에는 아무 데도 연결하지 않습니다. 설치판·ZIP·<strong>Microsoft Store판</strong>·Ubuntu에 들어 있고 macOS 다운로드판은 곧 지원합니다. (그림은 화면 구성을 설명하기 위해 그린 것입니다.)</p>
+      <p class="en" style="color:var(--text-dim);font-size:13px"><strong>Only the owner account you set can operate</strong>; anyone else who can see the channel only watches — who can see it is up to the channel's permissions. The app makes one outgoing connection to Discord and <strong>opens no port</strong>. The bot token is stored encrypted on this PC, and nothing connects until you turn it on. In the installer, ZIP, <strong>Microsoft Store edition</strong> and Ubuntu builds; macOS downloads are coming. (The picture is drawn to explain the layout.)</p>
     </div>
   </div>
 </section>

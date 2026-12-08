@@ -24,8 +24,15 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.29.1.0 — submission 27)
+## What's new in this version (1.30.0.0 — submission 28)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- Discord remote (satellite icon in the left bar): connect your own Discord bot and one channel of your server becomes this PC's terminal lobby. /az ws lists the workspaces and terminals; pick one and it gets its own thread with the screen and the alerts (an approval waiting, a turn finished).
+- Write in a terminal's thread and it is typed into that terminal. The agent's own answer comes back as a chat message (eyes reaction, "typing…", the answer, a check mark), and approval options arrive as buttons. Esc, Ctrl+C and the arrows are buttons too.
+- Start terminals from Discord: New terminal picks a workspace and an agent, then a new conversation or a past one; a restored tab can be started, or reopen its last conversation, from its thread.
+- Only the owner account you set can operate; others in the channel only watch. The app makes one outgoing connection to Discord, opens no port, stores the bot token encrypted, and connects nothing until you turn it on.
+
+## What's new in version 1.29.1.0 (submission 27)
 
 - Resizable sidebar: drag its right edge to make the workspace list wider or narrower, and drag the line between the workspaces and the sessions to share its height between them. Both sizes are kept the next time the app opens.
 - Slim scroll bars throughout the app and in the terminals. They no longer widen over the content on hover, which used to cover the close button of a workspace row just as the pointer reached it.
@@ -255,6 +262,15 @@ Voice Note or Agent Band plugin (microphone source) and stops with Stop; the aud
 into text or labels on the device and no recording is kept. To try it: Plugins (puzzle icon
 in the left bar) → Install official plugin → Voice Note → open it → Start. The same plugins
 can listen to system audio instead (WASAPI loopback), which needs no capability.
+
+About the Discord remote (new in 1.30.0.0): the satellite icon in the left bar opens a page
+where the user connects their own Discord bot (bot token, server id, channel id, owner user
+id). It is off by default and makes no connection until the user turns it on and fills
+everything in, so nothing needs to be configured to test the rest of the app. When on, the
+app opens one outgoing WebSocket to Discord's gateway (discord.com) and listens on no port.
+Only the owner account the user entered may operate terminals from Discord; other members
+of that channel only see what is posted. The bot token is encrypted at rest (DPAPI). What
+is sent is described in the privacy policy.
 
 About write virtualization: this package does not declare unvirtualizedResources. The
 app's own new files under AppData stay in the package's private store. Terminal tabs and

@@ -30,7 +30,7 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
 <body>
 <main>
   <h1>AgentZero Lite — Privacy Policy</h1>
-  <p class="updated">Last updated: 2026-11-19</p>
+  <p class="updated">Last updated: 2026-12-09</p>
 
   <p>AgentZero Lite (“the app”) is a desktop shell for command-line AI tools. It is open source:
     <a href="https://github.com/psmon/AgentZeroLite">github.com/psmon/AgentZeroLite</a>.</p>
@@ -60,7 +60,8 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
     the DIFF tab runs it the same way (<code>git diff</code>, <code>git ls-files</code>) to show the folder’s changes
     and new files. To estimate what the agents have cost (Settings → Budget), the app reads the token counts
     Claude Code and Codex record in their session files.
-    Nothing from them leaves your computer.</p>
+    Nothing from them leaves your computer — except, when you turn on the Discord remote, the answer an agent wrote at
+    the end of a turn you sent from Discord, which goes to your Discord channel (below).</p>
   <p><strong>What plugins can see:</strong> a plugin you open on the Plugins page can ask the app for the list of your
     workspaces (name and folder) and their running terminals (tab name, which agent it runs, and whether it is
     working, waiting or done) — the Agent Stage plugin uses this to draw them. For a Claude Code terminal the list
@@ -92,12 +93,14 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
       <tr><td>MCP servers (Settings → MCP)</td><td>The servers <strong>you</strong> add</td><td>The tool calls the assistant makes and their arguments</td></tr>
       <tr><td>Plugins page — official list and install</td><td>api.github.com, raw.githubusercontent.com, github.com (or the address you paste)</td><td>A standard download request</td></tr>
       <tr><td>Plugins that play or describe YouTube videos</td><td>youtube.com</td><td>The video address (to embed the player and read its title)</td></tr>
+<tr><td>Discord remote (🛰 Discord page — off until you turn it on and enter your own bot token)</td><td>Discord (discord.com, its gateway and API), as <strong>your</strong> bot</td><td>The terminal list (workspace and tab names), the screen text of terminals you open in a thread, the answers agents write in those terminals, alerts (“waiting for you”, “finished”). It receives the messages the owner you set writes in those threads and types them into the terminal. Your bot token is encrypted at rest; Discord’s own privacy policy applies to what is in your server</td></tr>
 <tr><td>Code view — a Markdown file shown rendered</td><td>The web addresses of pictures written in that file (for example a badge in a README)</td><td>A standard image request; the file’s text itself stays on your computer</td></tr>
     </tbody>
   </table>
   </div>
   <p>Programs you run inside the app’s terminal tabs (for example Claude Code, Codex, agent-one, netclaw or Hermes) are
-    separate software with their own privacy policies; the app does not see or forward their traffic.</p>
+    separate software with their own privacy policies; the app does not see or forward their traffic — except what the
+    Discord remote, when you turn it on, sends to your channel: the screens and answers of the terminals you open there.</p>
 
   <h2>Microphone and system audio</h2>
   <p>Only when you start it: in a plugin (for example Voice Note or Agent Band), with the microphone button of the
