@@ -323,8 +323,10 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
     <span class="ko">🍎 Mac에서 보고 계시네요. Apple 베타 심사를 통과한 <strong>TestFlight 베타</strong>가 macOS용 공식 설치 경로입니다 — <a href="#install-mac">설치 방법 보기</a></span>
     <span class="en">🍎 You are on a Mac. The <strong>TestFlight beta</strong>, which passed Apple's beta review, is the official way to install on macOS — <a href="#install-mac">see how</a></span>
   </div>
-  <p class="ko" style="margin:14px auto 0;max-width:760px;font-size:14.5px">🆕 <strong>v0.30 — Discord에서 터미널을 씁니다.</strong> 채널 하나에 터미널 목록, 터미널마다 스레드. 스레드에 쓰면 에이전트에게 가고, 답변은 채팅처럼 돌아옵니다. Microsoft Store판에도 들어 있습니다. — <a href="#discord">자세히</a></p>
-  <p class="en" style="margin:14px auto 0;max-width:760px;font-size:14.5px">🆕 <strong>v0.30 — use your terminals from Discord.</strong> One channel lists them, each gets a thread; write in it and the agent gets it, the answer comes back like a chat. In the Microsoft Store edition too. — <a href="#discord">more</a></p>
+  <p class="ko" style="margin:14px auto 0;max-width:760px;font-size:14.5px">🆕 <strong>v0.31 — Agent Stage에 모니터 페이지.</strong> 오래 걸리는 작업의 진행률과 CPU·GPU·메모리·드라이브를 한 화면에, 스테이지와 번갈아 보여 줍니다. — <a href="#plugins">자세히</a></p>
+  <p class="en" style="margin:6px auto 0;max-width:760px;font-size:14.5px">🆕 <strong>v0.31 — a Monitor page in Agent Stage.</strong> Long jobs' progress and the CPU, GPU, memory and drives on one screen, taking turns with the stage. — <a href="#plugins">more</a></p>
+  <p class="ko" style="margin:6px auto 0;max-width:760px;font-size:14.5px">🛰 <strong>v0.30 — Discord에서 터미널을 씁니다.</strong> 채널 하나에 터미널 목록, 터미널마다 스레드. 스레드에 쓰면 에이전트에게 가고, 답변은 채팅처럼 돌아옵니다. Microsoft Store판에도 들어 있습니다. — <a href="#discord">자세히</a></p>
+  <p class="en" style="margin:6px auto 0;max-width:760px;font-size:14.5px">🛰 <strong>v0.30 — use your terminals from Discord.</strong> One channel lists them, each gets a thread; write in it and the agent gets it, the answer comes back like a chat. In the Microsoft Store edition too. — <a href="#discord">more</a></p>
   <div class="cta-row nav-row">
     <a class="btn" href="#discord"><span class="ko">🛰 Discord</span><span class="en">🛰 Discord</span></a>
     <a class="btn" href="#terminals"><span class="ko">🖥 터미널</span><span class="en">🖥 Terminals</span></a>
@@ -488,8 +490,16 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
     <figcaption class="ko">서브에이전트 여덟 개를 거느린 Claude 세션 — 역할 이름과 색이 각자 붙고, 끝난 크루는 부모에게 혜성을 보내며 사라집니다</figcaption>
     <figcaption class="en">A Claude session with eight sub-agents — each with its role name and colour; a finished one sends a comet back to its parent and fades</figcaption>
   </figure>
-  <p class="lead ko">그 밖의 공식 플러그인 — Voice Note(화자 구분 받아쓰기), Agent Band(실시간 음악 인식), 토큰 대시보드 — 는 같은 페이지의 목록에서, 또는 GitHub 폴더나 <code>.zip</code>으로 설치합니다. 플러그인은 별도 창으로 떼어 낼 수 있습니다.</p>
-  <p class="lead en">Other official plugins — Voice Note (speech-to-text with speaker labels), Agent Band (live music recognition), token dashboards — install from the list on the same page, or from a GitHub folder or a <code>.zip</code>. A plugin can be detached into its own window.</p>
+  <h3 class="ko">📈 2페이지 — Monitor (v0.31)</h3>
+  <h3 class="en">📈 Page 2 — Monitor (v0.31)</h3>
+  <p class="lead ko">Agent Stage의 두 번째 페이지는 <strong>오래 걸리는 작업의 진행률</strong>과 <strong>컴퓨터의 부하</strong>를 보여 줍니다. 렌더, 분석, 백업, 생성 대기 같은 작업이 워크스페이스(또는 그 워크트리)에 <code>.local/progress/&lt;id&gt;.json</code>을 쓰면 카드로 뜹니다. 카드에는 진행 막대, 단계, 남은 예상 시간이 나옵니다. 어느 터미널 세션이 띄운 작업이든 함께 보입니다. 아래쪽에는 CPU·GPU·메모리 게이지와 최근 3분 그래프, 물리 내장 드라이브마다 남은 용량과 사용률이 고정돼 있습니다. 네트워크 드라이브와 USB 드라이브는 빠집니다. 페이지는 탭이나 1·2 키로 바꾸고, 몇 초마다 저절로 넘어가게 할 수도 있습니다. 수집은 Agent Stage가 열려 있는 동안만 합니다.</p>
+  <p class="lead en">Agent Stage's second page shows <strong>long jobs' progress</strong> and <strong>the machine's load</strong>. A render, an analysis, a backup or a wait on a generator shows up as a card when it writes <code>.local/progress/&lt;id&gt;.json</code> in a workspace (or one of its worktrees). The card has a bar, the step and the time left. Jobs from every terminal session show up together. Pinned to the bottom are CPU, GPU and memory gauges with a 3-minute trace, and each physical internal drive's free space and activity. Network and USB drives are left out. Switch pages with the tabs or the 1 and 2 keys, or let them turn on their own every few seconds. Nothing is sampled unless Agent Stage is open.</p>
+  <figure class="shot"><img src="readme/agent-stage-monitor.png" alt="Agent Stage Monitor page — an MV render at 77 % with frames and time left, two finished take analyses, and CPU, GPU, memory and four internal drives at the bottom" loading="lazy">
+    <figcaption class="ko">실제 화면 — 다른 세션이 돌리는 MV 렌더(7,777프레임 중 6,052, 남은 4분 30초)와 방금 끝난 테이크 분석 두 개, 아래는 시스템 부하</figcaption>
+    <figcaption class="en">The real thing — an MV render another session runs (6,052 of 7,777 frames, 4m 30s left), two take analyses just finished, and the system load below</figcaption>
+  </figure>
+  <p class="lead ko">그 밖의 공식 플러그인 — Voice Note(화자 구분 받아쓰기), Agent Band(실시간 음악 인식), 토큰 대시보드 — 는 같은 페이지의 목록에서, 또는 GitHub 폴더나 <code>.zip</code>으로 설치합니다. 페이지에서는 플러그인이 한 번에 하나만 돌고, 다른 것을 열면 앞의 것은 닫힙니다. 별도 창으로 떼어 낸 플러그인은 그 창을 닫을 때까지 계속 돕니다.</p>
+  <p class="lead en">Other official plugins — Voice Note (speech-to-text with speaker labels), Agent Band (live music recognition), token dashboards — install from the list on the same page, or from a GitHub folder or a <code>.zip</code>. One plugin runs on the page at a time; opening another closes it. A plugin detached into its own window keeps running until that window is closed.</p>
 </section>
 
 <!-- ═════════════════════ Palette, budget, shortcuts ═════════════════════ -->
@@ -607,6 +617,10 @@ login.cs 두 곳을 고쳤습니다.
       <p class="en" style="color:var(--text-dim);font-size:13px"><strong>Only the owner account you set can operate</strong>; anyone else who can see the channel only watches — who can see it is up to the channel's permissions. The app makes one outgoing connection to Discord and <strong>opens no port</strong>. The bot token is stored encrypted on this PC, and nothing connects until you turn it on. In the installer, ZIP, <strong>Microsoft Store edition</strong> and Ubuntu builds; macOS downloads are coming. (The picture is drawn to explain the layout.)</p>
     </div>
   </div>
+  <figure class="shot"><img src="readme/discord-remote.png" alt="Discord — the lobby channel with a thread per terminal, a question in the thread answered by Claude as a chat message, and the /az ws and /az screen commands" loading="lazy">
+    <figcaption class="ko">실제 화면 — 로비 채널 아래 터미널마다 스레드(<code>zero-test/Claude-Sam-2</code>, <code>infra/T2</code>…). "오늘의 서울날씨?"에 ✅가 붙고 Claude의 답변이 채팅 메시지로 돌아왔습니다. 입력창에는 <code>/az ws</code>·<code>/az screen</code></figcaption>
+    <figcaption class="en">The real thing — a thread per terminal under the lobby channel (<code>zero-test/Claude-Sam-2</code>, <code>infra/T2</code>…). "Today's Seoul weather?" got ✅ and Claude's answer came back as a chat message; <code>/az ws</code> and <code>/az screen</code> in the box</figcaption>
+  </figure>
 </section>
 
 <!-- ═════════════════════ Chat capture + AI desktop (Windows download edition) ═════════════════════ -->

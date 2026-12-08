@@ -2,66 +2,66 @@
   "_description": "Recent Updates surface — bilingual EN/KO. Default audience: English. `headline`, `narrative`, `highlights[].label/text`, `prompts[].tag/text` use `{ en, ko }` shape. Scalars (updatedAt, tone) stay language-neutral.",
   "updatedAt": "2026-12-09",
   "headline": {
-    "en": "v0.30 — the terminals from a Discord channel: a lobby that lists them, a thread per terminal, write in it and the agent gets it, the agent's own answer comes back like a chat (👀 → typing… → 💬 → ✅) — and it ships in the Microsoft Store edition",
-    "ko": "v0.30 — Discord 채널에서 터미널 쓰기: 터미널 목록을 보여 주는 로비, 터미널마다 스레드, 스레드에 쓰면 에이전트에게 가고 에이전트의 답변이 채팅처럼 돌아온다(👀 → 입력 중… → 💬 → ✅) — Microsoft Store판에도 들어간다"
+    "en": "v0.31 — Agent Stage gets pages: page 2, Monitor, shows long jobs' progress (any session's .local/progress/*.json) and the machine's load (CPU, GPU, memory, physical drives), taking turns with the stage on a timer — sampled only while the plugin is open",
+    "ko": "v0.31 — Agent Stage에 페이지: 2페이지 Monitor가 오래 걸리는 작업의 진행률(어느 세션이든 .local/progress/*.json)과 컴퓨터 부하(CPU·GPU·메모리·물리 드라이브)를 보여 주고, 타이머로 스테이지와 번갈아 넘어간다 — 플러그인이 열려 있을 때만 잰다"
   },
   "narrative": {
-    "en": "This cycle started from a question — can I get AgentZero on my phone? — and studied Hermes' messaging gateway (Docs/agent-hermes/) before building. The gateway lives inside the app: Discord is one outgoing WebSocket, so nothing listens, and only the owner id set on the 🛰 page may act (Discord's own sign-in and 2FA guard the account; who can watch is the channel's permissions). That is why, unlike the web Remote, it goes into the Microsoft Store edition — only the Mac App Store build leaves it out. Groundwork first (D0): every tab got its own uid, since the database row is rewritten on every save, and the CLI learned workspace-list / terminal-new / terminal-start / terminal-sessions with --resume. Then D1 (lobby, threads, screen snapshots, alerts), D2 (typing, key and approval buttons, a stale approval press sends nothing) and D3 (➕ New terminal, wake a restored tab, resume a past conversation) — all verified on a real server in the zero-test workspace. The last step made it feel like a chat: instead of a picture of the terminal, the answer is read from the agent's own log (Claude's transcript, Codex's rollout); Claude Code hooks were weighed and set aside for now.",
-    "ko": "이번 사이클은 \"휴대폰에서 AgentZero를 쓸 수 있을까?\"라는 질문에서 시작해, 만들기 전에 Hermes의 메시징 게이트웨이를 조사했다(Docs/agent-hermes/). 게이트웨이는 앱 안에 있다 — Discord는 나가는 WebSocket 하나라서 아무것도 listen하지 않고, 🛰 페이지에 설정한 소유자 ID만 조작할 수 있다(계정은 Discord 자체 인증과 2FA가, 누가 보는지는 채널 권한이 지킨다). 그래서 웹 리모트와 달리 Microsoft Store판에도 들어가고 Mac App Store 빌드만 뺀다. 먼저 바탕(D0): DB 행은 저장할 때마다 다시 써지므로 탭마다 고유 uid를 두고, CLI에 workspace-list / terminal-new / terminal-start / terminal-sessions와 --resume을 더했다. 이어서 D1(로비·스레드·화면 스냅샷·알림), D2(입력, 키·승인 버튼, 지나간 승인 버튼은 아무것도 보내지 않음), D3(➕ 새 터미널, 복원된 탭 깨우기, 지난 대화 이어서) — 모두 zero-test 워크스페이스의 실제 서버에서 확인했다. 마지막으로 채팅처럼: 터미널 사진 대신 에이전트 자신의 로그(Claude transcript, Codex rollout)에서 답변을 읽는다. Claude Code 훅은 검토 후 보류."
+    "en": "music-harness had grown a Claude Code mod (progress-pane) that shows long jobs — backups, renders, take analyses, waits on a generator — from a file each job writes, plus a strip of CPU, GPU, memory and drive meters. This cycle brought that idea into AgentZero as a plugin page rather than a mod: Agent Stage now has pages, the existing stage is page 1 and Monitor is page 2, and another monitor later is one more <section>. The convention is the same file (.local/progress/{id}.json), read from every workspace and worktree, so a job started by any session appears — measured on the first run, when an MV render from another session showed up unasked. The load is measured by the host without packages (PDH through pdh.dll, the disk bus through IOCTL_STORAGE_QUERY_PROPERTY: C·D·E·G in, the USB F out, as music-harness measured). The operator set the resource rules as it was built: sample only while Agent Stage is open, keep sampling across page switches (opening and closing the counters costs more), one docked plugin at a time, and a detached window's close box closes the plugin. A Discord-remote screenshot from the real server joined the home page.",
+    "ko": "music-harness에는 오래 걸리는 작업(백업, 렌더, 테이크 분석, 생성 대기)을 작업이 쓰는 파일로 보여 주는 Claude Code mod(progress-pane)와 CPU·GPU·메모리·드라이브 막대가 있었다. 이번 사이클은 그 생각을 mod가 아니라 AgentZero 플러그인의 페이지로 가져왔다 — Agent Stage에 페이지가 생겨 기존 무대가 1페이지, Monitor가 2페이지이고, 다른 모니터는 나중에 <section> 하나면 된다. 규약은 같은 파일(.local/progress/{id}.json)이고 모든 워크스페이스와 워크트리에서 읽으므로 어느 세션이 띄운 작업이든 나타난다 — 첫 실행에서 다른 세션의 MV 렌더가 저절로 떴다. 부하는 호스트가 패키지 없이 잰다(pdh.dll의 PDH, IOCTL_STORAGE_QUERY_PROPERTY로 디스크 버스: C·D·E·G는 넣고 USB인 F는 뺀다 — music-harness 실측과 같다). 자원 규칙은 만드는 동안 운영자가 정했다: Agent Stage가 열려 있을 때만 재고, 페이지를 바꿔도 계속 잰다(카운터를 열고 닫는 쪽이 더 비싸다), 도킹된 플러그인은 하나만, 떼어 낸 창의 닫기는 플러그인을 닫는다. 실제 서버에서 찍은 Discord 리모트 화면도 홈페이지에 들어갔다."
   },
   "highlights": [
     {
       "label": {
-        "en": "🛰 Lobby and threads",
-        "ko": "🛰 로비와 스레드"
+        "en": "📈 Monitor page",
+        "ko": "📈 Monitor 페이지"
       },
       "text": {
-        "en": "/az ws lists workspaces and terminals (blocked and finished first); picking one opens a thread bound to the tab's uid, with its screen and its alerts",
-        "ko": "/az ws가 워크스페이스와 터미널을 나열(승인 대기·완료 먼저), 고르면 탭 uid에 묶인 스레드가 열리고 화면과 알림이 온다"
+        "en": "A card per long job: gradient bar, step dots, phase, time left, a sweep when there is no total, amber when silent 10 min; ended jobs stay 30 min",
+        "ko": "작업마다 카드: 그라데이션 막대, 단계 점, 단계 이름, 남은 시간, total이 없으면 오가는 막대, 10분 소식 없으면 노랑; 끝난 작업은 30분 남는다"
       },
       "tone": "green"
     },
     {
       "label": {
-        "en": "Like a chat",
-        "ko": "채팅처럼"
+        "en": "System load",
+        "ko": "시스템 부하"
       },
       "text": {
-        "en": "The owner's message is typed into the terminal; 👀, typing…, then the agent's own answer from its log as a message, then ✅ — 🔄 stays as a fallback",
-        "ko": "소유자의 메시지가 터미널에 입력되고 👀, 입력 중…, 에이전트 로그에서 읽은 답변이 메시지로, 그리고 ✅ — 🔄는 대비용으로 유지"
+        "en": "CPU · GPU (Task Manager's figures) · memory with a 3-minute trace, and each physical internal drive's free space, % busy and throughput — no network, no USB",
+        "ko": "CPU·GPU(작업 관리자 값)·메모리와 3분 그래프, 물리 내장 드라이브마다 남은 용량·사용률·전송량 — 네트워크·USB 제외"
       },
       "tone": "green"
     },
     {
       "label": {
-        "en": "Keys and approvals",
-        "ko": "키와 승인"
+        "en": "Pages + auto-turn",
+        "ko": "페이지 + 자동 전환"
       },
       "text": {
-        "en": "Esc, Ctrl+C, arrows, Tab as buttons; an approval menu's options become buttons stamped with the prompt, so a late press sends nothing",
-        "ko": "Esc, Ctrl+C, 방향키, Tab이 버튼; 승인 메뉴의 선택지는 프롬프트 도장이 찍힌 버튼이라 늦게 누르면 아무것도 보내지 않는다"
+        "en": "Header tabs, keys 1–9 and [ ]; auto turns every N s (3–600), held while the pointer is over the page; the stage draws only while shown",
+        "ko": "머리줄 탭, 1–9와 [ ] 키; auto는 N초마다(3–600), 포인터가 위에 있으면 멈춤; 스테이지는 보일 때만 그린다"
       },
       "tone": "green"
     },
     {
       "label": {
-        "en": "Start from Discord",
-        "ko": "Discord에서 시작"
+        "en": "Resources",
+        "ko": "자원"
       },
       "text": {
-        "en": "➕ New terminal: workspace → agent → new or a past conversation (never one another tab has open); a restored tab offers Start new / Last session / Resume…",
-        "ko": "➕ 새 터미널: 워크스페이스 → 에이전트 → 새 대화 또는 지난 대화(다른 탭이 연 대화는 제외); 복원된 탭은 Start new / Last session / Resume…"
+        "en": "Counters open on the plugin's first ask and close with its bridge; one docked plugin at a time; a detached window's ✕ closes the plugin",
+        "ko": "카운터는 플러그인이 처음 물을 때 열리고 브리지와 함께 닫힌다; 도킹된 플러그인은 하나만; 떼어 낸 창의 ✕는 플러그인을 닫는다"
       },
       "tone": "green"
     },
     {
       "label": {
-        "en": "Tab uid + CLI",
-        "ko": "탭 uid + CLI"
+        "en": "CLI",
+        "ko": "CLI"
       },
       "text": {
-        "en": "CliTab.Uid survives renames, moves and restarts; workspace-list, terminal-new, terminal-start, terminal-sessions, discord; --uid targets every terminal verb",
-        "ko": "CliTab.Uid는 이름 변경·이동·재시작에도 유지; workspace-list, terminal-new, terminal-start, terminal-sessions, discord; 모든 터미널 동사에 --uid"
+        "en": "plugin close <id> and plugin eval <id> <js> — the E2E drove both pages, the auto-turn and both close paths headlessly (15/15)",
+        "ko": "plugin close <id>와 plugin eval <id> <js> — E2E가 두 페이지, 자동 전환, 두 닫기 경로를 헤드리스로 확인(15/15)"
       },
       "tone": "green"
     }
@@ -69,35 +69,35 @@
   "prompts": [
     {
       "tag": {
-        "en": "Set up the bot",
-        "ko": "봇 연결"
+        "en": "Report a job",
+        "ko": "작업 진행 쓰기"
       },
       "tone": "green",
       "text": {
-        "en": "🛰 Discord page → paste your bot token (Developer Portal, MESSAGE CONTENT INTENT on), server, lobby channel and your user id → Save and connect → open the invite link",
-        "ko": "🛰 Discord 페이지 → 봇 토큰(Developer Portal, MESSAGE CONTENT INTENT 켜기), 서버·로비 채널·내 사용자 ID 입력 → Save and connect → 초대 링크 열기"
+        "en": "Write .local/progress/<id>.json in the workspace: { \"title\", \"state\": \"running\", \"done\", \"total\", \"unit\", \"phase\" } — through a .tmp and a rename",
+        "ko": "워크스페이스에 .local/progress/<id>.json 쓰기: { \"title\", \"state\": \"running\", \"done\", \"total\", \"unit\", \"phase\" } — .tmp에 쓰고 이름 바꾸기"
       }
     },
     {
       "tag": {
-        "en": "From your phone",
-        "ko": "휴대폰에서"
+        "en": "Open it",
+        "ko": "열기"
       },
       "tone": "green",
       "text": {
-        "en": "In the lobby: /az ws → pick a terminal → write in its thread like a chat",
-        "ko": "로비에서 /az ws → 터미널 고르기 → 스레드에 채팅하듯 쓰기"
+        "en": "Plugins (🧩) → Agent Stage → ② Monitor, or press 2",
+        "ko": "Plugins(🧩) → Agent Stage → ② Monitor, 또는 2 키"
       }
     },
     {
       "tag": {
-        "en": "Script it",
-        "ko": "스크립트로"
+        "en": "Turn the pages",
+        "ko": "번갈아 보기"
       },
       "tone": "green",
       "text": {
-        "en": "AgentZeroLite.exe -cli workspace-list, then terminal-start --uid <id> --resume last",
-        "ko": "AgentZeroLite.exe -cli workspace-list 후 terminal-start --uid <id> --resume last"
+        "en": "Tick auto and set the seconds — detach Agent Stage to keep it beside the terminals",
+        "ko": "auto를 켜고 초를 정하기 — Agent Stage를 떼어 내 터미널 옆에 두기"
       }
     }
   ]
