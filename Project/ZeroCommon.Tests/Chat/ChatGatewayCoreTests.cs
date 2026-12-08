@@ -59,7 +59,8 @@ public class ChatGatewayCoreTests : IDisposable
         Assert.Contains("claude", card.Text);
         var options = card.Selects.Single().Options;
         Assert.Equal("uid-b", options[0].Value); // blocked bubbles up
-        Assert.Equal(3, options.Count);
+        Assert.Equal(4, options.Count);
+        Assert.Contains(card.Buttons, b => b.Id == ChatScreen.Ids.New);
     }
 
     [Fact]
@@ -168,10 +169,91 @@ public class ChatGatewayCoreTests : IDisposable
     public async Task The_owners_message_in_a_thread_is_typed_into_its_terminal()
     {
         var thread = await BindAsync("uid-a");
-        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "dir\n", FromBot: false));
+        var sent = _platform.Sent.Count;
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "dir\n", FromBot: false, MessageId: "m1"));
         Assert.Equal(("uid-a", "dir"), _terminals.Typed.Single());
+        // A chat: 👀 on the message and "typing…", no snapshot yet — the turn is followed instead.
+        Assert.Equal(sent, _platform.Sent.Count);
+        Assert.Contains((thread, "m1", ChatGatewayCore.Ack, true), _platform.Reactions);
+        Assert.Contains(thread, _platform.Typing);
+        Assert.Equal(1, _core.WatchedTurns);
+    }
+
+    // ── a watched turn: the answer comes back as a message ──
+
+    private static readonly DateTime T0 = DateTime.UtcNow;
+
+    [Fact]
+    public async Task An_agent_turn_ends_with_its_own_answer_and_a_check_mark()
+    {
+        var thread = await BindAsync("uid-b");
+        _terminals.Reply = new Agent.Common.Agents.AgentReply("old answer", T0.AddMinutes(-5), "k-old");
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "fix the login", FromBot: false, MessageId: "m1"));
+        var sent = _platform.Sent.Count;
+
+        await _core.OnPassAsync([new ChatTabState("uid-b", "working", HasAgent: true)]);
+        Assert.Equal(sent, _platform.Sent.Count);
+
+        _terminals.Reply = new Agent.Common.Agents.AgentReply("Fixed **login.cs**; tests pass.", DateTime.UtcNow, "k-new");
+        await _core.OnPassAsync([new ChatTabState("uid-b", "done", HasAgent: true)]);
+        var answer = _platform.Sent.Last();
+        Assert.Equal(thread, answer.Channel);
+        Assert.StartsWith("💬 **infra/claude**", answer.Message.Text);
+        Assert.Contains("Fixed **login.cs**; tests pass.", answer.Message.Text);
+        Assert.Equal(ChatScreen.Ids.Show("uid-b"), answer.Message.Buttons.Single().Id);
+        Assert.Contains((thread, "m1", ChatGatewayCore.Ack, false), _platform.Reactions);
+        Assert.Contains((thread, "m1", ChatGatewayCore.Finished, true), _platform.Reactions);
+        Assert.Equal(0, _core.WatchedTurns);
+    }
+
+    [Fact]
+    public async Task The_previous_answer_is_never_posted_as_the_new_one()
+    {
+        var thread = await BindAsync("uid-b");
+        _terminals.Reply = new Agent.Common.Agents.AgentReply("old answer", DateTime.UtcNow, "k-old");
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "hi", FromBot: false));
+        await _core.OnPassAsync([new ChatTabState("uid-b", "done", HasAgent: true)]);
+        Assert.DoesNotContain(_platform.Sent, s => s.Message.Text.Contains("old answer"));
+
+        // …and when no new answer shows up, the screen comes after the grace.
+        await _core.OnPassAsync([new ChatTabState("uid-b", "done", HasAgent: true)], DateTime.UtcNow + ChatGatewayCore.AnswerGrace + TimeSpan.FromSeconds(1));
         Assert.StartsWith("⌨", _platform.Sent.Last().Message.Text);
-        Assert.Equal(thread, _platform.Sent.Last().Channel);
+        Assert.Equal(0, _core.WatchedTurns);
+    }
+
+    [Fact]
+    public async Task A_shell_turn_ends_when_its_screen_settles()
+    {
+        var thread = await BindAsync("uid-a");
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "dir", FromBot: false));
+        var sent = _platform.Sent.Count;
+        await _core.OnPassAsync([new ChatTabState("uid-a", "idle", HasAgent: false)], DateTime.UtcNow + TimeSpan.FromSeconds(1));
+        Assert.Equal(sent, _platform.Sent.Count); // not settled yet
+        await _core.OnPassAsync([new ChatTabState("uid-a", "idle", HasAgent: false)], DateTime.UtcNow + ChatGatewayCore.SettleFor + TimeSpan.FromSeconds(1));
+        Assert.Contains("C:\\infra>dir", _platform.Sent.Last().Message.Text);
+        Assert.Equal(0, _core.WatchedTurns);
+    }
+
+    [Fact]
+    public async Task A_finished_alert_for_a_followed_turn_is_left_to_the_answer()
+    {
+        var thread = await BindAsync("uid-b");
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "go", FromBot: false));
+        var sent = _platform.Sent.Count;
+        await _core.OnAlertAsync(new ChatAlert("uid-b", "infra", "claude", AttentionKind.Done, null));
+        Assert.Equal(sent, _platform.Sent.Count);
+        await _core.OnAlertAsync(new ChatAlert("uid-b", "infra", "claude", AttentionKind.Blocked, null));
+        Assert.Equal(sent + 1, _platform.Sent.Count); // an approval still comes through
+    }
+
+    [Fact]
+    public async Task Show_under_an_answer_posts_a_new_snapshot()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Show("uid-a"), [], Owner, "th1", reply));
+        Assert.Contains("C:\\infra>dir", reply.Responses.Single().Message.Text);
+        Assert.False(reply.Responses.Single().Ephemeral);
+        Assert.Empty(reply.Updates);
     }
 
     [Fact]
@@ -237,6 +319,112 @@ public class ChatGatewayCoreTests : IDisposable
         Assert.Empty(reply.Responses);
     }
 
+    // ── D3: terminals that do not run yet ──
+
+    [Fact]
+    public void A_not_started_agent_tab_offers_new_last_and_resume()
+    {
+        var agent = ChatScreen.Snapshot(_terminals.Find("uid-d")!, null, 40);
+        Assert.Contains(agent.Buttons, b => b.Id == ChatScreen.Ids.Start("new", "uid-d"));
+        Assert.Contains(agent.Buttons, b => b.Id == ChatScreen.Ids.Start("last", "uid-d"));
+        Assert.Contains(agent.Buttons, b => b.Id == ChatScreen.Ids.ResumeList("uid-d"));
+
+        var shell = ChatScreen.Snapshot(_terminals.Find("uid-c")!, null, 40);
+        Assert.Contains(shell.Buttons, b => b.Id == ChatScreen.Ids.Start("new", "uid-c"));
+        Assert.DoesNotContain(shell.Buttons, b => b.Id.StartsWith(ChatScreen.Ids.ResumeListPrefix));
+    }
+
+    [Fact]
+    public async Task New_terminal_shell_flow_opens_starts_and_binds_a_thread()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.New, [], Owner, Lobby, reply));
+        var wsPicker = reply.Responses.Single();
+        Assert.True(wsPicker.Ephemeral);
+        Assert.Contains(wsPicker.Message.Selects.Single().Options, o => o.Value == "docs");
+
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.NewWorkspace, ["docs"], Owner, Lobby, reply));
+        var defSelect = reply.Updates.Last().Selects.Single();
+        Assert.StartsWith(ChatScreen.Ids.NewDefinitionPrefix, defSelect.Id);
+
+        await _core.OnActionAsync(new ChatAction(defSelect.Id, ["1"], Owner, Lobby, reply));
+        var (ws, def, resume) = _terminals.Opened.Single();
+        Assert.Equal(("docs", 1), (ws, def));
+        Assert.Null(resume.SessionId);
+        var thread = _platform.Threads.Single();
+        Assert.Equal("docs/CMD", thread.Name);
+        Assert.Equal(thread.Id, _bindings.ByUid("uid-new1")!.ThreadId);
+        Assert.Contains("🧵", reply.Updates.Last().Text);
+    }
+
+    [Fact]
+    public async Task New_agent_terminal_asks_new_or_a_session_that_no_tab_has_open()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.NewWorkspace, ["docs"], Owner, Lobby, reply));
+        await _core.OnActionAsync(new ChatAction(reply.Updates.Last().Selects.Single().Id, ["4"], Owner, Lobby, reply));
+        var picker = reply.Updates.Last().Selects.Single();
+        Assert.StartsWith(ChatScreen.Ids.NewSessionPrefix, picker.Id);
+        Assert.Equal(["new", "s-last", "s-old"], picker.Options.Select(o => o.Value).ToArray());
+        Assert.StartsWith("★", picker.Options[1].Label);
+
+        await _core.OnActionAsync(new ChatAction(picker.Id, ["s-old"], Owner, Lobby, reply));
+        Assert.Equal("s-old", _terminals.Opened.Single().Resume.SessionId);
+    }
+
+    [Fact]
+    public async Task Last_session_reopens_the_tabs_own_conversation()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Start("last", "uid-d"), [], Owner, "th", reply));
+        Assert.Equal("s-last", _terminals.Started.Single().Resume.SessionId);
+        Assert.StartsWith("⟲ Reopened: fix the login bug", reply.Updates.Single().Text);
+    }
+
+    [Fact]
+    public async Task Last_session_without_one_starts_new_and_says_so()
+    {
+        _terminals.SessionList = [];
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Start("last", "uid-d"), [], Owner, "th", reply));
+        Assert.Null(_terminals.Started.Single().Resume.SessionId);
+        Assert.Contains("no last conversation", reply.Updates.Single().Text);
+    }
+
+    [Fact]
+    public async Task Resume_pick_starts_the_tab_and_posts_its_screen_to_the_thread()
+    {
+        var thread = await BindAsync("uid-d");
+        var list = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.ResumeList("uid-d"), [], Owner, thread, list));
+        var picker = list.Responses.Single();
+        Assert.True(picker.Ephemeral);
+
+        var pick = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(picker.Message.Selects.Single().Id, ["s-last"], Owner, thread, pick));
+        Assert.Equal(("uid-d", "s-last"), (_terminals.Started.Single().Uid, _terminals.Started.Single().Resume.SessionId));
+        Assert.StartsWith("⟲ Reopened", _platform.Sent.Last().Message.Text);
+        Assert.Equal(thread, _platform.Sent.Last().Channel);
+    }
+
+    [Fact]
+    public async Task A_watcher_cannot_start_terminals()
+    {
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Start("new", "uid-d"), [], "999", "th", new FakeReply()));
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.New, [], "999", Lobby, new FakeReply()));
+        Assert.Empty(_terminals.Started);
+        Assert.Empty(_terminals.Opened);
+    }
+
+    [Fact]
+    public async Task An_expired_choice_says_so()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.NewDefinition("nope"), ["1"], Owner, Lobby, reply));
+        Assert.Contains("expired", reply.Updates.Single().Text);
+        Assert.Empty(_terminals.Opened);
+    }
+
     // ── fakes ──
 
     private sealed class FakeTerminals : IChatTerminals
@@ -265,18 +453,54 @@ public class ChatGatewayCoreTests : IDisposable
             return Task.FromResult(true);
         }
 
-        private readonly List<ChatWorkspace> _ws =
+        private readonly List<ChatTab> _tabs =
         [
-            new("infra", @"C:\infra",
-            [
-                new ChatTab("uid-a", "infra", "CMD", "CMD", true, "idle"),
-                new ChatTab("uid-b", "infra", "claude", "Claude", true, "blocked"),
-            ]),
-            new("docs", @"C:\docs", [new ChatTab("uid-c", "docs", "zsh", "PW7", false, "not-started")]),
+            new("uid-a", "infra", "CMD", "CMD", true, "idle"),
+            new("uid-b", "infra", "claude", "Claude", true, "blocked", Resumable: true),
+            new("uid-c", "docs", "zsh", "PW7", false, "not-started"),
+            new("uid-d", "docs", "claude", "Claude", false, "not-started", Resumable: true),
         ];
 
-        public IReadOnlyList<ChatWorkspace> Workspaces() => _ws;
-        public ChatTab? Find(string uid) => _ws.SelectMany(w => w.Tabs).FirstOrDefault(t => t.Uid == uid);
+        public IReadOnlyList<ChatWorkspace> Workspaces() =>
+            _tabs.GroupBy(t => t.Workspace).Select(g => new ChatWorkspace(g.Key, @"C:\" + g.Key, g.ToList())).ToList();
+
+        public ChatTab? Find(string uid) => _tabs.FirstOrDefault(t => t.Uid == uid);
+
+        // ── D3 ──
+        public List<(string Workspace, int Definition, ResumeChoice Resume)> Opened { get; } = [];
+        public List<(string Uid, ResumeChoice Resume)> Started { get; } = [];
+
+        public IReadOnlyList<ChatSession> SessionList { get; set; } =
+        [
+            new("s-open", "already open elsewhere", DateTime.UtcNow, null, false, "infra/claude"),
+            new("s-last", "fix the login bug", DateTime.UtcNow.AddHours(-1), null, true, null),
+            new("s-old", "write the README", DateTime.UtcNow.AddDays(-2), "feature-x", false, null),
+        ];
+
+        public IReadOnlyList<ChatDefinition> Definitions() => [new(1, "CMD", null), new(4, "Claude", "Claude")];
+
+        public Task<(string? Uid, string? Error)> NewTabAsync(string workspace, int definitionId, ResumeChoice resume)
+        {
+            Opened.Add((workspace, definitionId, resume));
+            var uid = "uid-new" + Opened.Count;
+            _tabs.Add(new ChatTab(uid, workspace, definitionId == 4 ? "Claude" : "CMD", definitionId == 4 ? "Claude" : "CMD", true, "running"));
+            return Task.FromResult<(string?, string?)>((uid, null));
+        }
+
+        public Task<string?> StartAsync(string uid, ResumeChoice resume)
+        {
+            var i = _tabs.FindIndex(t => t.Uid == uid);
+            if (i < 0) return Task.FromResult<string?>("that terminal is closed");
+            Started.Add((uid, resume));
+            _tabs[i] = _tabs[i] with { Started = true, State = "running" };
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task<IReadOnlyList<ChatSession>> SessionsAsync(string uid) => Task.FromResult(SessionList);
+        public Task<IReadOnlyList<ChatSession>> SessionsAsync(string workspace, int definitionId) => Task.FromResult(SessionList);
+
+        public Agent.Common.Agents.AgentReply? Reply { get; set; }
+        public Agent.Common.Agents.AgentReply? LastReply(string uid) => Reply;
         public string? Screen(string uid) => uid switch
         {
             "uid-a" => "C:\\infra>dir\n file.txt\nC:\\infra>",
@@ -319,6 +543,21 @@ public class ChatGatewayCoreTests : IDisposable
         public Task DisconnectAsync() => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         public string LinkTo(string channelId) => $"<#{channelId}>";
+
+        public List<(string Channel, string Message, string Emoji, bool Add)> Reactions { get; } = [];
+        public List<string> Typing { get; } = [];
+
+        public Task ReactAsync(string channelId, string messageId, string emoji, bool add)
+        {
+            Reactions.Add((channelId, messageId, emoji, add));
+            return Task.CompletedTask;
+        }
+
+        public Task TypingAsync(string channelId)
+        {
+            Typing.Add(channelId);
+            return Task.CompletedTask;
+        }
 
         public Task<bool> SendAsync(string channelId, ChatOutMessage message)
         {

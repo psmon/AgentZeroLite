@@ -58,7 +58,12 @@ public sealed record ChatCommand(string Name, string UserId, string ChannelId, I
 public sealed record ChatAction(string Id, IReadOnlyList<string> Values, string UserId, string ChannelId, IChatReply Reply);
 
 /// <summary>A plain message posted in a channel or thread the bot reads.</summary>
-public sealed record ChatInbound(string UserId, string ChannelId, string Text, bool FromBot);
+public sealed record ChatInbound(string UserId, string ChannelId, string Text, bool FromBot, string? MessageId = null);
+
+/// <summary>A tab's state in one detection pass — what the gateway watches a turn by.</summary>
+/// <param name="State">The tracker's activity in lower case (<c>working</c>, <c>blocked</c>, <c>done</c>, <c>idle</c>…).</param>
+/// <param name="HasAgent">An agent's own log was found for it, so its answer can be read (<see cref="IChatTerminals.LastReply"/>).</param>
+public sealed record ChatTabState(string Uid, string State, bool HasAgent);
 
 public enum ChatConnection { Disconnected, Connecting, Connected, Failed }
 
@@ -89,10 +94,29 @@ public interface IChatPlatform : IAsyncDisposable
 
     /// <summary>A link to a channel or thread inside a message (Discord: <c>&lt;#id&gt;</c>).</summary>
     string LinkTo(string channelId);
+
+    /// <summary>Put (or take off) a reaction on a message — the gateway's "got it" 👀 and "done" ✅ (Hermes' processing acks).</summary>
+    Task ReactAsync(string channelId, string messageId, string emoji, bool add);
+
+    /// <summary>"… is typing" in a channel for a few seconds; call again to keep it up.</summary>
+    Task TypingAsync(string channelId);
 }
 
-/// <summary>A tab as the gateway sees it — what the lobby lists and a thread is bound to.</summary>
-public sealed record ChatTab(string Uid, string Workspace, string Title, string Definition, bool Started, string State);
+/// <summary>
+/// A tab as the gateway sees it — what the lobby lists and a thread is bound to. <see cref="Resumable"/>: its
+/// agent keeps conversations that can be reopened (Claude, Codex…).
+/// </summary>
+public sealed record ChatTab(string Uid, string Workspace, string Title, string Definition, bool Started, string State,
+    bool Resumable = false);
+
+/// <summary>What a new tab can run (a CLI definition). <see cref="Agent"/> is set when its sessions can be resumed.</summary>
+public sealed record ChatDefinition(int Id, string Name, string? Agent);
+
+/// <summary>
+/// A conversation an agent can reopen. <see cref="TabLast"/>: the one this tab ran last. <see cref="OpenIn"/>: another
+/// running tab has it open — never offered (two agents on one transcript write over each other).
+/// </summary>
+public sealed record ChatSession(string Id, string Headline, DateTime LastActivityUtc, string? Tree, bool TabLast, string? OpenIn);
 
 /// <summary>A workspace and its tabs, in the window's order.</summary>
 public sealed record ChatWorkspace(string Name, string Directory, IReadOnlyList<ChatTab> Tabs);
@@ -119,6 +143,32 @@ public interface IChatTerminals
 
     /// <summary>Answer an approval menu with option <paramref name="optionIndex"/> (0-based: arrows down, Enter).</summary>
     Task<bool> ChooseAsync(string uid, int optionIndex);
+
+    // ── D3: tabs that do not run yet ──
+
+    /// <summary>The CLI definitions a new tab can use on this OS.</summary>
+    IReadOnlyList<ChatDefinition> Definitions();
+
+    /// <summary>
+    /// Open a tab for <paramref name="definitionId"/> in <paramref name="workspace"/> and start it with
+    /// <paramref name="resume"/> (no dialog). Returns the new tab's uid, or an error.
+    /// </summary>
+    Task<(string? Uid, string? Error)> NewTabAsync(string workspace, int definitionId, Agents.ResumeChoice resume);
+
+    /// <summary>Start a tab that has not started, with <paramref name="resume"/>. Returns an error, or null.</summary>
+    Task<string?> StartAsync(string uid, Agents.ResumeChoice resume);
+
+    /// <summary>The conversations that tab's agent can reopen, newest first; empty when it has none.</summary>
+    Task<IReadOnlyList<ChatSession>> SessionsAsync(string uid);
+
+    /// <summary>The same before a tab exists: what <paramref name="definitionId"/> recorded for the workspace's folder.</summary>
+    Task<IReadOnlyList<ChatSession>> SessionsAsync(string workspace, int definitionId);
+
+    /// <summary>
+    /// The last finished answer the tab's agent wrote in its own log (<see cref="Agents.AgentReplyReader"/>), or null — no
+    /// agent log (a shell, Hermes for now) or none yet. Reads a file: call it off the UI thread.
+    /// </summary>
+    Agents.AgentReply? LastReply(string uid);
 }
 
 /// <summary>Why a terminal wants its person, for a bound thread or the lobby.</summary>

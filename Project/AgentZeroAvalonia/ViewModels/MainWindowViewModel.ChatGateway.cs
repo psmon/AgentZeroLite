@@ -57,6 +57,20 @@ public partial class MainWindowViewModel
         foreach (var alert in _chatAttention.Observe(states, rules, appActive: false, DateTime.UtcNow))
             if (ChatAlertFor(alert.Group, alert.Tab, alert.Kind, null) is { } chat)
                 _ = Task.Run(() => host.AlertAsync(chat));
+
+        // Turns typed from Discord end with the agent's answer: hand the pass over (every tab, with its state).
+        if (!host.HasWatchedTurns) return;
+        var pass = new List<ChatTabState>();
+        for (var g = 0; g < Workspaces.Count; g++)
+            for (var t = 0; t < Workspaces[g].Tabs.Count; t++)
+            {
+                var st = states.FirstOrDefault(x => x.Group == g && x.Tab == t);
+                var tab = Workspaces[g].Tabs[t];
+                pass.Add(new ChatTabState(tab.Uid,
+                    st?.Activity.ToString().ToLowerInvariant() ?? (tab.IsTerminalStarted ? "running" : "not-started"),
+                    HasAgent: st?.Session is { Agent: "claude" or "codex" }));
+            }
+        _ = Task.Run(() => host.PassAsync(pass));
     }
 
     /// <summary>A program in a tab asked for a notification (OSC 9 / 777 / 99).</summary>
@@ -129,13 +143,77 @@ public partial class MainWindowViewModel
             return true;
         }
 
+        public AgentReply? LastReply(string uid)
+        {
+            // The session is the tracker's (UI thread); the file is read here, off it.
+            var session = OnUi(() =>
+            {
+                for (var g = 0; g < vm.Workspaces.Count; g++)
+                {
+                    var t = vm.Workspaces[g].Tabs.ToList().FindIndex(x => string.Equals(x.Uid, uid, StringComparison.OrdinalIgnoreCase));
+                    if (t >= 0) return vm._agentTracker.Lookup(g, t)?.Session;
+                }
+                return null;
+            });
+            return AgentReplyReader.Last(session);
+        }
+
+        // ── D3 ──
+
+        public IReadOnlyList<ChatDefinition> Definitions() => OnUi(() =>
+            vm.CliDefinitions.Select(d => new ChatDefinition(d.Id, d.Name,
+                d.IsRemote ? null : AgentResumeTarget.Of(d)?.Tool.Name)).ToList());
+
+        public async Task<(string? Uid, string? Error)> NewTabAsync(string workspace, int definitionId, ResumeChoice resume)
+            => await Dispatcher.UIThread.InvokeAsync<(string?, string?)>(() =>
+            {
+                if (vm.FindWorkspace(workspace) is not { } ws) return (null, $"no workspace '{workspace}'");
+                if (vm.FindDefinition(definitionId) is not { } def) return (null, "that agent or shell is not available on this PC");
+                var (tab, error) = vm.OpenTab(ws, def, resume);
+                return (tab?.Uid, error);
+            });
+
+        public async Task<string?> StartAsync(string uid, ResumeChoice resume)
+            => await Dispatcher.UIThread.InvokeAsync(() =>
+                vm.FindTab(uid) is { } found ? vm.StartTabWith(found.Tab, resume) : "that terminal is closed");
+
+        public async Task<IReadOnlyList<ChatSession>> SessionsAsync(string uid)
+        {
+            var target = OnUi(() => vm.FindTab(uid) is { } f
+                ? (f.Workspace, Def: f.Tab.Definition ?? vm.FindDefinition(f.Tab.CliDefinitionId), f.Tab)
+                : default);
+            if (target.Workspace is null || target.Def is null) return [];
+            return await ListAsync(target.Workspace, target.Def, target.Tab);
+        }
+
+        public async Task<IReadOnlyList<ChatSession>> SessionsAsync(string workspace, int definitionId)
+        {
+            var (ws, def) = OnUi(() => (vm.FindWorkspace(workspace), vm.FindDefinition(definitionId)));
+            if (ws is null || def is null) return [];
+            return await ListAsync(ws, def, tab: null);
+        }
+
+        private async Task<IReadOnlyList<ChatSession>> ListAsync(WorkspaceViewModel ws, Agent.Common.Data.Entities.CliDefinition def,
+            TerminalTabViewModel? tab)
+        {
+            var listed = await Dispatcher.UIThread.InvokeAsync(() => vm.ListSessionsAsync(ws, def, tab?.AgentSessions));
+            if (listed is not { } l) return [];
+            var open = OnUi(() => vm.Workspaces.SelectMany(w => w.Tabs.Select(t => (w, t)))
+                .Where(x => !ReferenceEquals(x.t, tab) && x.t.IsTerminalStarted && x.t.OpenSessionId is not null)
+                .GroupBy(x => x.t.OpenSessionId!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => $"{g.First().w.DisplayName}/{g.First().t.Title}", StringComparer.OrdinalIgnoreCase));
+            return l.Sessions.Select(s => new ChatSession(s.Id, s.Headline, s.LastActivityUtc, s.Tree,
+                l.TabLast?.Id == s.Id, open.TryGetValue(s.Id, out var where) ? where : null)).ToList();
+        }
+
         private ChatTab Describe(WorkspaceViewModel ws, int g, TerminalTabViewModel tab, int t)
         {
             var state = vm._agentTracker.Lookup(g, t);
-            return new ChatTab(tab.Uid, ws.DisplayName, tab.Title,
-                tab.Definition?.Name ?? vm.FindDefinition(tab.CliDefinitionId)?.Name ?? "",
+            var def = tab.Definition ?? vm.FindDefinition(tab.CliDefinitionId);
+            return new ChatTab(tab.Uid, ws.DisplayName, tab.Title, def?.Name ?? "",
                 tab.IsTerminalStarted,
-                state?.Activity.ToString().ToLowerInvariant() ?? (tab.IsTerminalStarted ? "running" : "not-started"));
+                state?.Activity.ToString().ToLowerInvariant() ?? (tab.IsTerminalStarted ? "running" : "not-started"),
+                Resumable: def is { IsRemote: false } && AgentResumeTarget.Of(def) is not null);
         }
 
         private static T OnUi<T>(Func<T> read)

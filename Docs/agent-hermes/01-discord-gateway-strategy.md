@@ -157,7 +157,30 @@ AgentZeroAvalonia (GUI 프로세스)
   셸 탭 sessions 거부 · 만든 탭 정리. **미검증**: 세션 id 로 resume 시작(사람의 실제 대화를 다시 여는 일이라 건너뜀 —
   다이얼로그가 고른 경우와 같은 경로를 탄다).
 
-### D1 구현 (2026-12-09) — 코드 완료, 실제 Discord 연결 검증 대기
+### 실서버 검증 (2026-12-09, 서버 AgentZero, `zero-test`)
+
+- **D1**: 로비 `/az ws`, 스레드 생성, 스냅샷 — 동작. 설정에서 겪은 것: 처음에 Server id 칸에 애플리케이션 ID 를
+  넣음 → 연결 시 봇이 들어간 서버 이름·ID 를 오류란에 보여 주도록 고침. Message Content Intent 꺼짐 → 4014 안내 동작.
+- **D2**: 스레드에 친 글 → 터미널 입력, 키 버튼 — 동작.
+- **D3**: ➕ New terminal(워크스페이스 → 정의 → 새 대화/지난 대화), 이름만 있는 탭 ▶ Start new · ⟲ Last session ·
+  Resume… — 동작.
+- **자연스러운 답변(D2.5)**: 🔄 를 눌러야 하는 불편 → Hermes 가 자연스러운 이유는 에이전트 자신이라 답변 텍스트를
+  가졌기 때문. 우리는 **에이전트의 자기 로그**에서 읽는다 (`Agents/AgentReplyReader`: Claude transcript 의 `end_turn`
+  메시지, Codex rollout 의 `task_complete.last_agent_message`). 메시지에 👀 → "입력 중…" → 턴 종료 시 💬 답변 본문
+  (마크다운, 1900자 분할·펜스 균형, 3개 넘으면 `reply.md`) → ✅. 셸은 화면이 3초 멈추면 스냅샷, 답을 못 읽은 에이전트는
+  8초 뒤 스냅샷. 🔄 는 감지 실패 대비로 유지(operator). 리액션에는 Add Reactions 권한 — 초대 링크에 추가(이미 초대한
+  봇은 링크를 한 번 더 승인). **동작 확인됨 — "자연스러움"**.
+- **훅 검토 (보류)**: Claude Code `Stop` 훅은 `last_assistant_message` 를 주고, 문서가 "턴 종료 시점에 transcript 에
+  최종 메시지가 아직 없을 수 있다"고 경고한다(우리는 다음 패스에 다시 읽어 메움). 훅은 전역 `~/.claude/settings.json`
+  에만 넣을 수 있고(세션별 주입 방법 문서에 없음), Store 판 exe 경로에 버전이 들어 있어 업데이트마다 깨진다 → 1단계(로그
+  읽기)로 충분하면 보류. 정확도·속도가 아쉬우면 env 로 범위를 좁힌 async 훅을 선택 기능으로.
+- **추후 검토: 진행 상황 메시지** — transcript 에는 도구 호출이 일어나는 즉시 `tool_use`(이름·입력·시각)로 남는다
+  (WebSearch `query`, Bash `command`/`description`, Edit/Write/Read 경로). 턴마다 진행 메시지 하나를 3초 이상 간격으로
+  고쳐 쓰고(최근 10단계), 끝나면 "✔ N단계 · 시간" 으로 접는 방식(Hermes stream_consumer 와 같은 편집 스트리밍).
+  플랫폼에 "보낸 메시지 id 받기 + 편집" 이 필요. Codex 는 rollout 의 도구 이벤트 형태를 실제 기록으로 확인한 뒤.
+- 남은 것(D4): Hermes 답변 읽기(`state.db`), 탭 종료 → 스레드 아카이브, 감사 로그, `/az new` 단축 명령.
+
+### D1 구현 (2026-12-09)
 
 - ZeroCommon `Chat/`: `ChatContracts`(R1 어댑터 `IChatPlatform`, 호스트 경계 `IChatTerminals`, 메시지·버튼·셀렉트),
   `ChatGatewaySettings`(+Store, 토큰 봉인) · `ChatBindingStore`(`chat-bindings.json`), `ChatScreen`(스냅샷·로비 카드:
@@ -168,7 +191,7 @@ AgentZeroAvalonia (GUI 프로세스)
   게이트웨이 태스크 밖, 4014 = Message Content Intent 안내, 재연결 전 옛 클라이언트 dispose), `ChatGatewayHost`,
   🛰 페이지(`ChatGatewayView`, 초대 링크 생성), 자체 `AttentionNotifier`(창이 앞에 있어도 보냄), `-cli discord`.
 - 빌드 플래그 `IncludeChatGateway`(기본 true, MSIX 포함), Mac App Store publish 는 false + 스크립트 검사.
-- 미검증: 실제 Discord 연결(봇 토큰·테스트 서버 필요), 스레드 생성 권한, 슬래시 등록 지연.
+- 실제 Discord 연결은 위 "실서버 검증" 에서 확인.
 
 ## 단계
 

@@ -85,6 +85,12 @@ internal sealed class ChatGatewayHost : IAsyncDisposable
     /// <summary>A terminal wants its person — only while connected; nothing is queued for later.</summary>
     public Task AlertAsync(ChatAlert alert) => IsLive && _core is { } core ? core.OnAlertAsync(alert) : Task.CompletedTask;
 
+    /// <summary>One detection pass, for the turns typed from Discord (their answers).</summary>
+    public Task PassAsync(IReadOnlyList<ChatTabState> states) => IsLive && _core is { } core ? core.OnPassAsync(states) : Task.CompletedTask;
+
+    /// <summary>Whether any turn typed from Discord is waiting for its answer — the pass only builds its list then.</summary>
+    public bool HasWatchedTurns => _core is { WatchedTurns: > 0 };
+
     public async ValueTask DisposeAsync() => await StopAsync();
 
     private async Task StopCoreAsync()

@@ -17,10 +17,10 @@ internal sealed class DiscordChatPlatform : IChatPlatform
 {
     /// <summary>
     /// What the bot needs in the lobby: view, send, send in threads, create public threads, embed links,
-    /// attach files, read history, use application commands.
+    /// attach files, read history, add reactions (the 👀 / ✅ on a message), use application commands.
     /// </summary>
     public const ulong InvitePermissions =
-        (1UL << 10) | (1UL << 11) | (1UL << 38) | (1UL << 35) | (1UL << 14) | (1UL << 15) | (1UL << 16) | (1UL << 31);
+        (1UL << 10) | (1UL << 11) | (1UL << 38) | (1UL << 35) | (1UL << 14) | (1UL << 15) | (1UL << 16) | (1UL << 6) | (1UL << 31);
 
     private readonly ChatGatewaySettings _settings;
     private DiscordSocketClient? _client;
@@ -103,6 +103,37 @@ internal sealed class DiscordChatPlatform : IChatPlatform
     public async ValueTask DisposeAsync() => await DisconnectAsync();
 
     public string LinkTo(string channelId) => $"<#{channelId}>";
+
+    public async Task ReactAsync(string channelId, string messageId, string emoji, bool add)
+    {
+        if (_client is null || !ulong.TryParse(channelId, out var cid) || !ulong.TryParse(messageId, out var mid)) return;
+        try
+        {
+            var channel = _client.GetChannel(cid) as IMessageChannel ?? await _client.Rest.GetChannelAsync(cid) as IMessageChannel;
+            if (channel is null || await channel.GetMessageAsync(mid) is not { } message) return;
+            if (add) await message.AddReactionAsync(new Emoji(emoji));
+            else await message.RemoveReactionAsync(new Emoji(emoji), _client.CurrentUser);
+        }
+        catch (Exception ex)
+        {
+            // Most often the bot was invited before it asked for Add Reactions; the answer arrives regardless.
+            AppLogger.Log($"[Discord] reaction failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    public async Task TypingAsync(string channelId)
+    {
+        if (_client is null || !ulong.TryParse(channelId, out var cid)) return;
+        try
+        {
+            if ((_client.GetChannel(cid) as IMessageChannel ?? await _client.Rest.GetChannelAsync(cid) as IMessageChannel) is { } channel)
+                await channel.TriggerTypingAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log($"[Discord] typing failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
 
     public async Task<bool> SendAsync(string channelId, ChatOutMessage message)
     {
@@ -233,7 +264,8 @@ internal sealed class DiscordChatPlatform : IChatPlatform
     {
         if (message.Channel is not SocketGuildChannel { } guildChannel || guildChannel.Guild.Id != Guild) return;
         if (MessageReceived is { } handler)
-            await handler(new ChatInbound(message.Author.Id.ToString(), message.Channel.Id.ToString(), message.Content, message.Author.IsBot));
+            await handler(new ChatInbound(message.Author.Id.ToString(), message.Channel.Id.ToString(), message.Content,
+                message.Author.IsBot, message.Id.ToString()));
     }
 
     private static Task OnLog(LogMessage log)

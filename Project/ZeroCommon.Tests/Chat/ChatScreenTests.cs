@@ -67,6 +67,28 @@ public class ChatScreenTests
     }
 
     [Fact]
+    public void A_long_answer_is_split_at_line_ends_with_fences_kept_balanced()
+    {
+        var text = "Intro\n```cs\n" + string.Join('\n', Enumerable.Range(1, 60).Select(i => $"var x{i} = {i}; // " + new string('c', 20))) + "\n```\nDone.";
+        var messages = ChatScreen.Reply(Tab, text);
+        Assert.InRange(messages.Count, 2, ChatScreen.ReplyMessages);
+        Assert.All(messages, m => Assert.True(m.Text.Length <= ChatScreen.MessageLimit, $"{m.Text.Length}"));
+        Assert.All(messages, m => Assert.Equal(0, (m.Text.Split("```").Length - 1) % 2));
+        Assert.StartsWith("💬 **infra/claude**", messages[0].Text);
+        Assert.Empty(messages[0].Buttons);
+        Assert.Single(messages[^1].Buttons);
+    }
+
+    [Fact]
+    public void A_very_long_answer_goes_as_a_file()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 400).Select(i => $"line {i} " + new string('z', 40)));
+        var message = Assert.Single(ChatScreen.Reply(Tab, text));
+        Assert.Equal("reply.md", message.File!.Name);
+        Assert.Equal(text, message.File.Text);
+    }
+
+    [Fact]
     public void A_tab_that_has_not_started_says_so()
     {
         var msg = ChatScreen.Snapshot(Tab with { Started = false, State = "not-started" }, null, 40);

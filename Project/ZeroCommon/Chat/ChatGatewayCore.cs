@@ -60,14 +60,133 @@ public sealed class ChatGatewayCore : IDisposable
         if (binding is null || !IsOwner(message.UserId)) return;
 
         var text = message.Text.TrimEnd('\r', '\n');
+        var before = _terminals.Screen(binding.Uid);
         if (!_terminals.SendText(binding.Uid, text))
         {
             await _platform.SendAsync(binding.ThreadId, SnapshotOf(binding.Uid, "⌨ Not sent — the terminal is not running"));
             return;
         }
         Note($"input to {Short(binding.Uid)} | {text.Length} chars");
-        await _delay(AfterInput);
-        await _platform.SendAsync(binding.ThreadId, SnapshotOf(binding.Uid, "⌨"));
+        // A chat, not a terminal: 👀 says it arrived, "typing…" while the agent works, and the answer comes back as a
+        // message when the turn ends (OnPassAsync). The 🔄 button stays for when that is not detected.
+        _turns[binding.Uid] = new Turn(binding.ThreadId, message.MessageId, DateTime.UtcNow, before, _terminals.LastReply(binding.Uid)?.Key);
+        if (message.MessageId is { } id) await _platform.ReactAsync(binding.ThreadId, id, Ack, add: true);
+        await _platform.TypingAsync(binding.ThreadId);
+    }
+
+    // ── a watched turn: from the owner's message to the answer ──
+
+    public const string Ack = "👀";
+    public const string Finished = "✅";
+
+    /// <summary>How long a watched turn may run before the gateway gives up following it (the terminal keeps going).</summary>
+    public static readonly TimeSpan TurnLimit = TimeSpan.FromMinutes(30);
+
+    /// <summary>A screen that has not changed for this long counts as settled (a shell's command finished).</summary>
+    public static readonly TimeSpan SettleFor = TimeSpan.FromSeconds(3);
+
+    /// <summary>An agent that went quiet with no answer in its log yet is shown as its screen after this long.</summary>
+    public static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(8);
+
+    private sealed class Turn(string threadId, string? messageId, DateTime sinceUtc, string? screenBefore, string? replyBefore)
+    {
+        public string ThreadId { get; } = threadId;
+        public string? MessageId { get; } = messageId;
+        public DateTime SinceUtc { get; } = sinceUtc;
+        public string? ReplyBefore { get; } = replyBefore;
+        public string? LastScreen { get; set; } = screenBefore;
+        public DateTime ScreenSinceUtc { get; set; } = sinceUtc;
+        public bool SawWorking { get; set; }
+        public DateTime? QuietSinceUtc { get; set; }
+        public DateTime TypingAtUtc { get; set; } = sinceUtc;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Turn> _turns = new(StringComparer.OrdinalIgnoreCase);
+    private int _inPass;
+
+    /// <summary>Turns being followed (for the page and tests).</summary>
+    public int WatchedTurns => _turns.Count;
+
+    /// <summary>
+    /// One detection pass (every ~1.5 s): each watched turn either keeps "typing…" up, or ends — with the agent's own
+    /// answer from its log, or (a shell, or an agent whose answer cannot be read) with the screen once it settles.
+    /// </summary>
+    public async Task OnPassAsync(IReadOnlyList<ChatTabState> states, DateTime? nowUtc = null)
+    {
+        if (_turns.IsEmpty || Interlocked.Exchange(ref _inPass, 1) == 1) return;
+        try
+        {
+            var now = nowUtc ?? DateTime.UtcNow;
+            foreach (var (uid, turn) in _turns.ToList())
+            {
+                var state = states.FirstOrDefault(s => string.Equals(s.Uid, uid, StringComparison.OrdinalIgnoreCase));
+                if (state is null || now - turn.SinceUtc > TurnLimit)
+                {
+                    await EndTurnAsync(uid, turn, state is null ? "this terminal is closed" : "stopped following — 🔄 shows it now", null);
+                    continue;
+                }
+
+                if (state.State == "working") turn.SawWorking = true;
+
+                // The agent's answer, as soon as its log has one newer than the message.
+                if (state.HasAgent && state.State is not ("working" or "blocked")
+                    && _terminals.LastReply(uid) is { } reply && reply.Key != turn.ReplyBefore && reply.AtUtc >= turn.SinceUtc.AddSeconds(-2))
+                {
+                    await EndTurnAsync(uid, turn, null, reply.Text);
+                    continue;
+                }
+
+                if (state.State is "working")
+                {
+                    turn.QuietSinceUtc = null;
+                    if (now - turn.TypingAtUtc >= TimeSpan.FromSeconds(8))
+                    {
+                        turn.TypingAtUtc = now;
+                        await _platform.TypingAsync(turn.ThreadId);
+                    }
+                    continue;
+                }
+                if (state.State is "blocked") continue; // the approval card comes through the alert path
+
+                // Not working: an agent gets a grace for its answer to reach the log; a shell is done once its screen settles.
+                turn.QuietSinceUtc ??= now;
+                var screen = _terminals.Screen(uid);
+                if (screen != turn.LastScreen)
+                {
+                    turn.LastScreen = screen;
+                    turn.ScreenSinceUtc = now;
+                }
+                var settled = now - turn.ScreenSinceUtc >= SettleFor && now - turn.SinceUtc >= SettleFor;
+                var gaveUp = state.HasAgent && now - turn.QuietSinceUtc.Value >= AnswerGrace && (turn.SawWorking || now - turn.SinceUtc >= AnswerGrace);
+                if ((!state.HasAgent && settled) || gaveUp) await EndTurnAsync(uid, turn, null, null);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _inPass, 0);
+        }
+    }
+
+    /// <summary>The answer (or the screen) into the thread, ✅ on the message, and the turn forgotten.</summary>
+    private async Task EndTurnAsync(string uid, Turn turn, string? note, string? answer)
+    {
+        _turns.TryRemove(uid, out _);
+        var tab = _terminals.Find(uid);
+        if (answer is not null && tab is not null)
+        {
+            foreach (var message in ChatScreen.Reply(tab, answer)) await _platform.SendAsync(turn.ThreadId, message);
+            Note($"answer from {Short(uid)} | {answer.Length} chars");
+        }
+        else
+        {
+            await _platform.SendAsync(turn.ThreadId, SnapshotOf(uid, note is null ? "⌨" : "⌨ " + note));
+            Note($"screen of {Short(uid)} after input{(note is null ? "" : " — " + note)}");
+        }
+        if (turn.MessageId is { } id)
+        {
+            await _platform.ReactAsync(turn.ThreadId, id, Ack, add: false);
+            await _platform.ReactAsync(turn.ThreadId, id, Finished, add: true);
+        }
     }
 
     /// <summary>A line for the page and the log about what the gateway did (no message bodies).</summary>
@@ -151,11 +270,20 @@ public sealed class ChatGatewayCore : IDisposable
             Note($"screen of {Short(uid)}");
             return;
         }
+        if (action.Id.StartsWith(ChatScreen.Ids.ShowPrefix, StringComparison.Ordinal))
+        {
+            // Under an answer: a new snapshot message, so the answer above stays as it was.
+            var uid = action.Id[ChatScreen.Ids.ShowPrefix.Length..];
+            await action.Reply.RespondAsync(SnapshotOf(uid), ephemeral: false);
+            Note($"screen of {Short(uid)}");
+            return;
+        }
         if (action.Id.StartsWith(ChatScreen.Ids.KeyPrefix, StringComparison.Ordinal))
         {
             await PressKeyAsync(action);
             return;
         }
+        if (await StartFlowAsync(action)) return;
         if (action.Id.StartsWith(ChatScreen.Ids.ApprovePrefix, StringComparison.Ordinal))
         {
             await ChooseAsync(action);
@@ -270,6 +398,164 @@ public sealed class ChatGatewayCore : IDisposable
         await action.Reply.UpdateAsync(SnapshotOf(uid, $"✔ {Clip(label, 80)}"));
     }
 
+    // ── D3: terminals that do not run yet ──
+
+    /// <summary>A pending "new terminal" choice: the workspace, then the definition. Kept for the pickers' short life.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Workspace, int? Definition)> _pending = new();
+
+    /// <summary>How long a terminal gets to start (an agent CLI draws its first screen) before its snapshot.</summary>
+    public static readonly TimeSpan AfterStart = TimeSpan.FromSeconds(3);
+
+    private async Task<bool> StartFlowAsync(ChatAction action)
+    {
+        var id = action.Id;
+        var value = action.Values.Count > 0 ? action.Values[0] : "";
+
+        // ➕ New terminal (lobby) → which workspace
+        if (id == ChatScreen.Ids.New)
+        {
+            await action.Reply.RespondAsync(ChatScreen.WorkspacePicker(_terminals.Workspaces()), ephemeral: true);
+            return true;
+        }
+        // workspace chosen → which definition
+        if (id == ChatScreen.Ids.NewWorkspace)
+        {
+            var token = Remember(value, null);
+            await action.Reply.UpdateAsync(ChatScreen.DefinitionPicker(token, value, _terminals.Definitions()));
+            return true;
+        }
+        // definition chosen → an agent asks new-or-resume; a shell starts now
+        if (id.StartsWith(ChatScreen.Ids.NewDefinitionPrefix, StringComparison.Ordinal))
+        {
+            if (!_pending.TryGetValue(id[ChatScreen.Ids.NewDefinitionPrefix.Length..], out var ws) || !int.TryParse(value, out var defId))
+            {
+                await action.Reply.UpdateAsync(new ChatOutMessage("That choice expired — press ➕ New terminal again."));
+                return true;
+            }
+            var def = _terminals.Definitions().FirstOrDefault(d => d.Id == defId);
+            if (def?.Agent is not null)
+            {
+                await action.Reply.DeferAsync(ephemeral: true);
+                var sessions = await _terminals.SessionsAsync(ws.Workspace, defId);
+                if (sessions.Count > 0)
+                {
+                    var token = Remember(ws.Workspace, defId);
+                    await action.Reply.UpdateAsync(ChatScreen.SessionPicker(ChatScreen.Ids.NewSession(token), $"{ws.Workspace} · {def.Name}", sessions));
+                    return true;
+                }
+            }
+            await NewTabAsync(action.Reply, ws.Workspace, defId, ResumeChoice.New);
+            return true;
+        }
+        // conversation chosen for the new tab
+        if (id.StartsWith(ChatScreen.Ids.NewSessionPrefix, StringComparison.Ordinal))
+        {
+            if (!_pending.TryGetValue(id[ChatScreen.Ids.NewSessionPrefix.Length..], out var pick) || pick.Definition is not { } defId)
+            {
+                await action.Reply.UpdateAsync(new ChatOutMessage("That choice expired — press ➕ New terminal again."));
+                return true;
+            }
+            await NewTabAsync(action.Reply, pick.Workspace, defId, value is "new" or "" ? ResumeChoice.New : ResumeChoice.Session(value));
+            return true;
+        }
+        // a not-started tab's thread: ▶ Start new / ⟲ Last session
+        if (id.StartsWith(ChatScreen.Ids.StartPrefix, StringComparison.Ordinal))
+        {
+            var rest = id[ChatScreen.Ids.StartPrefix.Length..];
+            var colon = rest.IndexOf(':');
+            if (colon < 0) return false;
+            var (mode, uid) = (rest[..colon], rest[(colon + 1)..]);
+            await action.Reply.DeferAsync(ephemeral: false);
+            var choice = ResumeChoice.New;
+            var lead = "▶ Started";
+            if (mode == "last")
+            {
+                var last = (await _terminals.SessionsAsync(uid)).FirstOrDefault(s => s.TabLast && s.OpenIn is null);
+                choice = last is null ? ResumeChoice.New : ResumeChoice.Session(last.Id);
+                lead = last is null ? "▶ Started new — this tab has no last conversation" : $"⟲ Reopened: {Clip(last.Headline, 80)}";
+            }
+            await StartTabAsync(uid, choice, lead, action.Reply.UpdateAsync);
+            return true;
+        }
+        // Resume… → the tab's conversations
+        if (id.StartsWith(ChatScreen.Ids.ResumeListPrefix, StringComparison.Ordinal))
+        {
+            var uid = id[ChatScreen.Ids.ResumeListPrefix.Length..];
+            var tab = _terminals.Find(uid);
+            await action.Reply.DeferAsync(ephemeral: true);
+            var sessions = await _terminals.SessionsAsync(uid);
+            await action.Reply.RespondAsync(ChatScreen.SessionPicker(ChatScreen.Ids.ResumePick(uid),
+                tab is null ? "terminal" : $"{tab.Workspace}/{tab.Title}", sessions), ephemeral: true);
+            return true;
+        }
+        if (id.StartsWith(ChatScreen.Ids.ResumePickPrefix, StringComparison.Ordinal))
+        {
+            var uid = id[ChatScreen.Ids.ResumePickPrefix.Length..];
+            await action.Reply.DeferAsync(ephemeral: true);
+            var choice = value is "new" or "" ? ResumeChoice.New : ResumeChoice.Session(value);
+            // The picker is a private note; the snapshot goes to the thread, where the terminal lives.
+            await StartTabAsync(uid, choice, value is "new" or "" ? "▶ Started new" : "⟲ Reopened a conversation",
+                async snapshot =>
+                {
+                    await action.Reply.UpdateAsync(new ChatOutMessage(snapshot.Text.StartsWith("⚠") ? snapshot.Text : "✔ Starting — see the thread."));
+                    if (_bindings.ByUid(uid) is { } binding) await _platform.SendAsync(binding.ThreadId, snapshot);
+                });
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Open a tab, start it, bind a thread to it, and point the person there.</summary>
+    private async Task NewTabAsync(IChatReply reply, string workspace, int definitionId, ResumeChoice resume)
+    {
+        await reply.DeferAsync(ephemeral: true);
+        var (uid, error) = await _terminals.NewTabAsync(workspace, definitionId, resume);
+        if (uid is null)
+        {
+            await reply.UpdateAsync(new ChatOutMessage("⚠ " + (error ?? "could not open the terminal")));
+            return;
+        }
+        Note($"new tab {Short(uid)} in a workspace, resume={(resume.SessionId is null ? "new" : "session")}");
+        await _delay(AfterStart);
+        var tab = _terminals.Find(uid);
+        string? threadId = null;
+        if (tab is not null)
+        {
+            var name = ThreadName(tab);
+            threadId = await _platform.CreateThreadAsync(S.LobbyChannelId.Trim(), name);
+            if (threadId is not null)
+            {
+                _bindings.Bind(new ChatBinding(threadId, uid, name, DateTime.UtcNow));
+                await _platform.SendAsync(threadId, SnapshotOf(uid, "▶ Started"));
+            }
+        }
+        await reply.UpdateAsync(new ChatOutMessage(threadId is null
+            ? "▶ Started — but no thread could be opened (Create Public Threads in the lobby?)."
+            : $"▶ Started · 🧵 {_platform.LinkTo(threadId)}"));
+    }
+
+    /// <summary>Start a not-started tab and show its first screen through <paramref name="show"/>.</summary>
+    private async Task StartTabAsync(string uid, ResumeChoice choice, string lead, Func<ChatOutMessage, Task> show)
+    {
+        var error = await _terminals.StartAsync(uid, choice);
+        if (error is not null)
+        {
+            await show(SnapshotOf(uid, "⚠ " + error));
+            return;
+        }
+        Note($"start {Short(uid)} resume={(choice.SessionId is null ? "new" : "session")}");
+        await _delay(AfterStart);
+        await show(SnapshotOf(uid, lead));
+    }
+
+    private string Remember(string workspace, int? definition)
+    {
+        if (_pending.Count > 200) _pending.Clear();
+        var token = Guid.NewGuid().ToString("N")[..10];
+        _pending[token] = (workspace, definition);
+        return token;
+    }
+
     // ── alerts ──
 
     /// <summary>
@@ -287,6 +573,8 @@ public sealed class ChatGatewayCore : IDisposable
             _ => false,
         };
         if (!wanted) return;
+        // A turn the gateway is following ends with the agent's answer (OnPassAsync) — a "finished" snapshot too would say it twice.
+        if (alert.Kind == AttentionKind.Done && _turns.ContainsKey(alert.Uid)) return;
 
         var lead = alert.Kind switch
         {

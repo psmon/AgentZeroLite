@@ -113,22 +113,56 @@ public partial class MainWindowViewModel
 
         var (mode, id) = ParseResume(resume);
         if (mode == "last") return CliIpcProtocol.ErrorJson("a new tab has no last session — use new, ask or a session id");
-        if (mode == "session" && OpenIn(id!, except: null) is { } openNew)
-            return CliIpcProtocol.ErrorJson($"session {id} is open in {openNew} — one conversation, one tab");
-        var tab = NewTerminal(def, workspace: ws, resume: mode switch
+        var (tab, error) = OpenTab(ws, def, mode switch
         {
             "session" => ResumeChoice.Session(id!),
             "ask" => null,
             _ => ResumeChoice.New,
         });
-        if (tab is null) return CliIpcProtocol.ErrorJson(StatusText);
+        await Task.CompletedTask;
+        return tab is null ? CliIpcProtocol.ErrorJson(error ?? StatusText) : TabReply(ws, tab, error, ("resume", mode));
+    }
+
+    /// <summary>
+    /// Open a tab for <paramref name="def"/> in <paramref name="ws"/> and start it — <c>terminal-new</c> and the chat
+    /// gateway's ➕. <paramref name="resume"/> null shows the resume dialog on screen. A session another tab has open
+    /// is refused: one conversation, one tab.
+    /// </summary>
+    public (TerminalTabViewModel? Tab, string? Error) OpenTab(WorkspaceViewModel ws, CliDefinition def, ResumeChoice? resume)
+    {
+        if (resume?.SessionId is { } id && OpenIn(id, except: null) is { } open)
+            return (null, $"session {id} is open in {open} — one conversation, one tab");
+        var tab = NewTerminal(def, workspace: ws, resume: resume);
+        if (tab is null) return (null, StatusText);
 
         // A tab of the workspace on screen has just started from the layout change; any other waits
         // until it is shown — unless it is started here.
         var error = StartTab(tab, resume: null);
-        AppLogger.Log($"[TabLifecycle] new '{ws.DisplayName}/{tab.Title}' ({def.Name}) uid={tab.Uid} resume={mode}{(error is null ? "" : " — " + error)}");
-        await Task.CompletedTask;
-        return TabReply(ws, tab, error, ("resume", mode));
+        AppLogger.Log($"[TabLifecycle] new '{ws.DisplayName}/{tab.Title}' ({def.Name}) uid={tab.Uid} resume={(resume is null ? "ask" : resume.SessionId is null ? "new" : "session")}{(error is null ? "" : " — " + error)}");
+        return (tab, error);
+    }
+
+    /// <summary>Start a not-started tab with <paramref name="choice"/>; a session open in another tab is refused. Error or null.</summary>
+    public string? StartTabWith(TerminalTabViewModel tab, ResumeChoice? choice)
+    {
+        if (tab.IsTerminalStarted) return null;
+        if (choice?.SessionId is { } id && OpenIn(id, except: tab) is { } open)
+            return $"session {id} is open in {open} — one conversation, one tab";
+        return StartTab(tab, choice);
+    }
+
+    /// <summary>
+    /// The conversations <paramref name="def"/>'s agent can reopen in <paramref name="ws"/>'s folder (and its worktrees),
+    /// with the one <paramref name="tabSessions"/> names as the tab's last; null when it is not an agent with sessions.
+    /// </summary>
+    public async Task<(IReadOnlyList<AgentSessionInfo> Sessions, AgentSessionInfo? TabLast)?> ListSessionsAsync(
+        WorkspaceViewModel ws, CliDefinition def, string? tabSessions)
+    {
+        if (def.IsRemote || AgentResumeTarget.Of(def) is not { } target) return null;
+        var spec = TerminalLaunchPlanner.Plan(def, ws.DirectoryPath, AppContext.BaseDirectory, out _);
+        if (spec is null) return null;
+        var folder = ws.DirectoryPath;
+        return await Task.Run(() => TabResumeSessions.List(target, tabSessions, folder, spec.Env));
     }
 
     /// <summary>
@@ -155,10 +189,7 @@ public partial class MainWindowViewModel
             id = last;
         }
 
-        if (id is not null && OpenIn(id, except: tab) is { } open)
-            return CliIpcProtocol.ErrorJson($"session {id} is open in {open} — one conversation, one tab");
-
-        var error = StartTab(tab, choice);
+        var error = StartTabWith(tab, choice);
         AppLogger.Log($"[TabLifecycle] start '{ws.DisplayName}/{tab.Title}' uid={tab.Uid} resume={mode}{(id is null ? "" : " " + id)}{(error is null ? "" : " — " + error)}");
         return TabReply(ws, tab, error, ("resume", mode), ("session_id", id ?? ""));
     }
@@ -216,12 +247,8 @@ public partial class MainWindowViewModel
     private async Task<string?> LastSessionAsync(WorkspaceViewModel ws, TerminalTabViewModel tab)
     {
         var def = tab.Definition ?? FindDefinition(tab.CliDefinitionId);
-        if (def is null || def.IsRemote || AgentResumeTarget.Of(def) is not { } target) return null;
-        var spec = TerminalLaunchPlanner.Plan(def, ws.DirectoryPath, AppContext.BaseDirectory, out _);
-        if (spec is null) return null;
-        var tabSessions = tab.AgentSessions;
-        var (_, last) = await Task.Run(() => TabResumeSessions.List(target, tabSessions, ws.DirectoryPath, spec.Env));
-        return last?.Id;
+        if (def is null) return null;
+        return (await ListSessionsAsync(ws, def, tab.AgentSessions))?.TabLast?.Id;
     }
 
     private string TabReply(WorkspaceViewModel ws, TerminalTabViewModel tab, string? error,
