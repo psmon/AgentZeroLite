@@ -197,7 +197,7 @@ GitHub Secrets: `MACOS_DEVID_APP_P12`·`MACOS_DEVID_INSTALLER_P12`(base64), `MAC
   (`capture-unavailable`), 토큰 집계는 컨테이너 HOME의 `~/.claude`만 본다. 실제 마우스 탭 드래그 E2E(agent-desk-test macOS) 3회 ✅.
   Public Beta 추가 + 베타 심사 제출(`WAITING_FOR_BETA_REVIEW`). 공유 링크·운영: 런북 §0-1.
 - **2026-12-08 내부 테스트 0.29.1** (main: 채팅 캡처·UI 레이아웃 등, 엔타이틀먼트 변화 없음) — 샌드박스 테스트 번들에서 헤드리스 189 ✅, 실제 클릭으로 연 zsh·bash·claude(`SANDBOX_OK` 응답)·codex(로그인 화면)·hermes(Ctrl+C 종료)·agent-one 탭 ✅, 플러그인 8종·agent-stage `sessions.list` ✅. 위 탭 환경 누수를 고침. 남은 제약: codex의 시작 시 업데이트 안내(`brew upgrade`)는 탭에서 고르면 격리될 수 있다 — 끄는 길은 `check_for_update_on_startup` 설정뿐(환경변수 없음, 0.155.1 바이너리 확인)이라 Skip 안내; 샌드박스에서 `ps`는 `operation not permitted`(setuid).
-- **2026-12-08 TestFlight 빌드 9 (0.29.1)** — 위 내부 테스트 + 탭 환경 누수 수정(`45ce88e`). 엔타이틀먼트 변화 없음. Public Beta 추가 + 베타 심사 제출(`WAITING_FOR_BETA_REVIEW`, 빌드 ID `31b4360b`). 같은 날 빌드 8 베타 승인 확인.
+- **2026-12-08 TestFlight 빌드 9 (0.29.1)** — 위 내부 테스트 + 탭 환경 누수 수정(`45ce88e`). 엔타이틀먼트 변화 없음. Public Beta 추가 + 베타 심사 제출(빌드 ID `31b4360b`) → 같은 날 베타 승인(`IN_BETA_TESTING`). 같은 날 빌드 8 베타 승인도 확인.
 - **2026-11-27 정식 심사 4차 — 0.27.3 (빌드 7)**: 11-14부터 대기하던 0.27.1 (빌드 5, `fe965f27`)은 위 탭 문제를 가진 빌드라 운영자가 철회(`submissions-update --canceled`). 같은 버전 레코드를 0.27.3으로 바꾸고 빌드 7을 붙여 재제출(`470c4654`, `WAITING_FOR_REVIEW`). 심사 메모 맨 앞에 철회·재제출 사유와 TestFlight 베타 심사 통과·내부 테스트 사실, 새 임시 예외 3종을 적었다(원문 `macos/appstore/listing.md` Notes). 절차·이력: `harness/knowledge/_shared/mac-app-store-review.md` §0·§4.
 
 ### 4.5 1차 반려와 대응 (2026-10-28 반려 → 2026-10-30 재제출)
