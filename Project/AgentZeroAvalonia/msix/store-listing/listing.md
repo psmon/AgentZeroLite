@@ -24,8 +24,16 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.30.0.0 — submission 28)
+## What's new in this version (1.31.0.0 — submission 29)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- Agent Stage has pages. Page 2, Monitor, shows the progress of long jobs and the machine's load. A render, an analysis, a backup or a wait on a generator appears as a card when it writes .local/progress/<id>.json in a workspace or one of its worktrees. Each card shows a progress bar, the current step and the time left. Jobs from every terminal session appear together.
+- Pinned to the bottom of the page: CPU, GPU and memory gauges with a three-minute trace, and each internal drive's free space and activity. Network and USB drives are left out.
+- Switch pages with the header tabs or the 1 and 2 keys, or let them turn on their own every few seconds. The pages stop turning while the pointer is over them.
+- The system load is read only while Agent Stage is open.
+- The Plugins page runs one plugin at a time: opening another plugin closes the one on the page. A plugin moved into its own window keeps running until that window is closed. Its close button now closes the plugin rather than putting it back on the page.
+
+## What's new in version 1.30.0.0 (submission 28)
 
 - Discord remote (satellite icon in the left bar): connect your own Discord bot and one channel of your server becomes this PC's terminal lobby. /az ws lists the workspaces and terminals; pick one and it gets its own thread with the screen and the alerts (an approval waiting, a turn finished).
 - Write in a terminal's thread and it is typed into that terminal. The agent's own answer comes back as a chat message (eyes reaction, "typing…", the answer, a check mark), and approval options arrive as buttons. Esc, Ctrl+C and the arrows are buttons too.
