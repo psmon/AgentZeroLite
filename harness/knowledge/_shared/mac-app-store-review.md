@@ -100,7 +100,7 @@ asc review submit --app 6825237056 --version-id <버전ID> --build-id <새 빌�
 export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH          # 이 맥: PATH의 dotnet은 9.0뿐
 security unlock-keychain -p "$(cat .secret/certs/signing-keychain-password.txt)" ~/Library/Keychains/agentzero-signing.keychain-db
 # 스토어판은 Remote(브라우저 원격 제어, LAN listen)를 빼고 publish한다 — build-appstore.sh가 Wasm/remote가 있으면 거부
-dotnet publish Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release -r osx-arm64 --self-contained true -p:UseAppHost=true -p:IncludeRemote=false -o publish-avalonia/osx-arm64-mas
+dotnet publish Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release -r osx-arm64 --self-contained true -p:UseAppHost=true -p:IncludeRemote=false -p:IncludeChatGateway=false -o publish-avalonia/osx-arm64-mas
 # 로컬 샌드박스 확인(선택): MAS_SANDBOX_TEST=1 … build-appstore.sh … → open publish-avalonia/appstore-test/AgentZeroLite.app
 MAS_SIGN_ID="Apple Distribution: sang man park (HA39FQRUZG)" \
 MAS_PKG_ID="3rd Party Mac Developer Installer: sang man park (HA39FQRUZG)" \

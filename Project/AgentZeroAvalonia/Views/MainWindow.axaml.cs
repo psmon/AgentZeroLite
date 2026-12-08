@@ -34,6 +34,11 @@ public partial class MainWindow : Window
             RemotePageHost.Children.Clear();
             if (Vm?.Remote is { } remote) RemotePageHost.Children.Add(new RemoteView { DataContext = remote });
 #endif
+#if CHAT_GATEWAY
+            // Every edition but the Mac App Store's, which compiles the page out.
+            ChatGatewayPageHost.Children.Clear();
+            if (Vm?.ChatGateway is { } chat) ChatGatewayPageHost.Children.Add(new ChatGatewayView { DataContext = chat });
+#endif
 #if DESKTOP_CONTROL
             // Windows download builds only — the Store MSIX compiles the page out.
             CapturePageHost.Children.Clear();

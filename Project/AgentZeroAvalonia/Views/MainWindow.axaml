@@ -224,6 +224,9 @@
                         <Button Classes="activity" Classes.selected="{Binding IsRemotePage}"
                                 Content="📡" ToolTip.Tip="Remote — use the terminals from a browser" Command="{Binding ShowRemoteCommand}"
                                 IsVisible="{Binding RemoteSupported}" />
+                        <Button Classes="activity" Classes.selected="{Binding IsChatGatewayPage}"
+                                Content="🛰" ToolTip.Tip="Discord — the terminals from a Discord channel" Command="{Binding ShowChatGatewayCommand}"
+                                IsVisible="{Binding ChatGatewaySupported}" />
                         <Button Classes="activity" Classes.selected="{Binding IsCapturePage}"
                                 Content="💬" ToolTip.Tip="Chat capture — Teams, Slack and KakaoTalk conversations to text" Command="{Binding ShowCaptureCommand}"
                                 IsVisible="{Binding CaptureSupported}" />
@@ -459,6 +462,8 @@
                 </Panel>
                 <!-- The Remote page is added from code-behind where it is compiled in (download builds only). -->
                 <Panel x:Name="RemotePageHost" IsVisible="{Binding IsRemotePage}" />
+                <!-- The Discord page is added from code-behind where it is compiled in (not the Mac App Store build). -->
+                <Panel x:Name="ChatGatewayPageHost" IsVisible="{Binding IsChatGatewayPage}" />
                 <!-- The Chat capture page is added from code-behind where it is compiled in (Windows download builds only). -->
                 <Panel x:Name="CapturePageHost" IsVisible="{Binding IsCapturePage}" />
             </Panel>

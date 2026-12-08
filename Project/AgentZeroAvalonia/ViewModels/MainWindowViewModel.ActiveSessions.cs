@@ -204,6 +204,7 @@ public partial class MainWindowViewModel
     /// </summary>
     public void OnTerminalNotification(TerminalTabViewModel tab, TerminalNotification note)
     {
+        ChatNotify(tab, note);
         for (int g = 0; g < Workspaces.Count; g++)
         {
             var t = Workspaces[g].Tabs.IndexOf(tab);
@@ -218,7 +219,9 @@ public partial class MainWindowViewModel
 
     private void RaiseAttention()
     {
-        var alerts = _attention.Observe(_agentTracker.Snapshot(), AttentionSettings, IsAppActive(), DateTime.UtcNow);
+        var snapshot = _agentTracker.Snapshot();
+        ChatObserve(snapshot);
+        var alerts = _attention.Observe(snapshot, AttentionSettings, IsAppActive(), DateTime.UtcNow);
         if (alerts.Count == 0) return;
         var named = alerts.Select(a => (a, a.Group >= 0 && a.Group < Workspaces.Count ? Workspaces[a.Group].DisplayName : "")).ToList();
         AppLogger.Log($"[Attention] {string.Join(", ", named.Select(n => $"{n.Item2}/{n.a.Title}={n.a.Kind}"))}");

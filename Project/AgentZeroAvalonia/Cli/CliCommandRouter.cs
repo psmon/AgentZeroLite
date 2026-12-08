@@ -97,6 +97,9 @@ internal sealed class CliCommandRouter
     /// <summary><c>terminal-sessions</c>: (group, tab) → the conversations that tab's agent can reopen.</summary>
     public Func<int, int, Task<string>>? TerminalSessions { get; set; }
 
+    /// <summary>The Discord page: <c>discord status|start|stop|open</c> (verb) → reply; null where it is compiled out (Mac App Store) and in tests.</summary>
+    public Func<string, Task<string>>? DiscordCommand { get; set; }
+
     /// <summary>The Remote page: <c>remote status|start|stop|pin</c> (verb) → reply; null where it is compiled out (Store builds) and in tests.</summary>
     public Func<string, Task<string>>? RemoteCommand { get; set; }
 
@@ -239,6 +242,11 @@ internal sealed class CliCommandRouter
                         return RemoteCommand is null
                             ? Task.FromResult(CliIpcProtocol.ErrorJson("remote control is not part of this edition (the Store builds leave it out — use the download from GitHub Releases)"))
                             : RemoteCommand(command == "remote-pin" ? "pin" : Str(root, "verb").ToLowerInvariant());
+
+                    case "discord":
+                        return DiscordCommand is null
+                            ? Task.FromResult(CliIpcProtocol.ErrorJson("the Discord remote is not part of this edition"))
+                            : DiscordCommand(Str(root, "verb").ToLowerInvariant());
 
                     case "capture":
                         return CaptureCommand is null

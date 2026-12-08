@@ -157,6 +157,19 @@ AgentZeroAvalonia (GUI 프로세스)
   셸 탭 sessions 거부 · 만든 탭 정리. **미검증**: 세션 id 로 resume 시작(사람의 실제 대화를 다시 여는 일이라 건너뜀 —
   다이얼로그가 고른 경우와 같은 경로를 탄다).
 
+### D1 구현 (2026-12-09) — 코드 완료, 실제 Discord 연결 검증 대기
+
+- ZeroCommon `Chat/`: `ChatContracts`(R1 어댑터 `IChatPlatform`, 호스트 경계 `IChatTerminals`, 메시지·버튼·셀렉트),
+  `ChatGatewaySettings`(+Store, 토큰 봉인) · `ChatBindingStore`(`chat-bindings.json`), `ChatScreen`(스냅샷·로비 카드:
+  1900자, 넘치면 아래쪽 + `screen.txt`, 펜스 깨기, 마크다운 이스케이프, 25개씩 셀렉트 최대 4개), `ChatGatewayCore`
+  (소유자만 조작, 로비/바인딩 스레드에서만, 스레드 재사용·삭제된 스레드 교체, 알림 → 스레드(멘션) 또는 로비(*Open* 버튼)).
+  메시지 본문은 로그에 남기지 않는다.
+- Avalonia: `Services/ChatGateway/DiscordChatPlatform`(Discord.Net 3.20.2, 길드 슬래시 `/az ws|screen`, 핸들러는
+  게이트웨이 태스크 밖, 4014 = Message Content Intent 안내, 재연결 전 옛 클라이언트 dispose), `ChatGatewayHost`,
+  🛰 페이지(`ChatGatewayView`, 초대 링크 생성), 자체 `AttentionNotifier`(창이 앞에 있어도 보냄), `-cli discord`.
+- 빌드 플래그 `IncludeChatGateway`(기본 true, MSIX 포함), Mac App Store publish 는 false + 스크립트 검사.
+- 미검증: 실제 Discord 연결(봇 토큰·테스트 서버 필요), 스레드 생성 권한, 슬래시 등록 지연.
+
 ## 단계
 
 | 단계 | 내용 | 완료 기준 |

@@ -27,6 +27,7 @@ public enum AppPage
     Plugins,
     Remote,
     Capture,
+    ChatGateway,
 }
 
 /// <summary>
@@ -174,6 +175,7 @@ public partial class MainWindowViewModel : ObservableObject
         Plugins = new PluginsViewModel();
         InitRemote();
         InitCapture();
+        InitChatGateway();
 
         Settings = new SettingsViewModel();
         Settings.CliDefinitionsChanged += ReloadCliDefinitions;
@@ -228,6 +230,27 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsPluginsPage => Page == AppPage.Plugins;
     public bool IsRemotePage => Page == AppPage.Remote;
     public bool IsCapturePage => Page == AppPage.Capture;
+    public bool IsChatGatewayPage => Page == AppPage.ChatGateway;
+
+    /// <summary>
+    /// The Discord page (the terminals from a Discord channel) — in every edition but the Mac App Store's
+    /// (<c>-p:IncludeChatGateway=false</c>): it listens on nothing, so the Microsoft Store MSIX keeps it.
+    /// See <c>MainWindowViewModel.ChatGateway.cs</c>.
+    /// </summary>
+#if CHAT_GATEWAY
+    public bool ChatGatewaySupported => true;
+#else
+    public bool ChatGatewaySupported => false;
+#endif
+
+    /// <summary>Builds the Discord page where it is compiled in (<c>MainWindowViewModel.ChatGateway.cs</c>).</summary>
+    partial void InitChatGateway();
+
+    /// <summary>One detection pass's states, for the gateway's own alerts (UI thread).</summary>
+    partial void ChatObserve(IReadOnlyList<Agent.Common.Agents.TerminalAgentState> states);
+
+    /// <summary>A program-sent notification, for the gateway (UI thread).</summary>
+    partial void ChatNotify(TerminalTabViewModel tab, Agent.Common.Agents.TerminalNotification note);
 
     /// <summary>
     /// The Chat capture page (Teams / Slack / KakaoTalk → text) exists in the Windows download builds
@@ -289,6 +312,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsPluginsPage));
         OnPropertyChanged(nameof(IsRemotePage));
         OnPropertyChanged(nameof(IsCapturePage));
+        OnPropertyChanged(nameof(IsChatGatewayPage));
         RemotePageShown(value == AppPage.Remote);
         RaiseSidebar();
         if (value == AppPage.Plugins) Plugins.NotifyShown();
@@ -318,6 +342,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private void ShowWearable() => Page = Page == AppPage.Wearable ? AppPage.Terminals : AppPage.Wearable;
     [RelayCommand] private void ShowPlugins() => Page = Page == AppPage.Plugins ? AppPage.Terminals : AppPage.Plugins;
     [RelayCommand] private void ShowCapture() => Page = Page == AppPage.Capture || !CaptureSupported ? AppPage.Terminals : AppPage.Capture;
+    [RelayCommand] private void ShowChatGateway() => Page = Page == AppPage.ChatGateway || !ChatGatewaySupported ? AppPage.Terminals : AppPage.ChatGateway;
     [RelayCommand] private void ShowRemote() => Page = Page == AppPage.Remote || !RemoteSupported ? AppPage.Terminals : AppPage.Remote;
     [RelayCommand] private void ToggleSidebar() => SidebarExpanded = !SidebarExpanded;
 

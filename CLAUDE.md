@@ -635,6 +635,18 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   (`RemoteServer`: no http.sys URL reservation or UAC prompt, same code on macOS/Linux); the actors, the PIN/token
   auth and the wire protocol are WPF's, in `ZeroCommon/Remote`, plus two frames of ours (`attached`, `size`) so the
   browser draws at the pseudo-console's size (`Terminal/TerminalGeometry`, recorded when the renderer fits).
+- **Discord (🛰, the terminals from a Discord channel) is in every edition but the Mac App Store's** — the opposite
+  of Remote, on purpose (operator, 2026-12-08): it listens on nothing (one outbound WebSocket, Discord.Net), sign-in
+  and 2FA are Discord's, and only the configured owner id acts — the way Hermes and other agents add remote control.
+  So the **MS Store MSIX keeps it**; `IncludeChatGateway` (default true) defines `CHAT_GATEWAY`, and the Mac App Store
+  publish passes false (`build-appstore.sh` refuses `Discord.Net.WebSocket.dll`). The Mac App Store edition itself may
+  be dropped (sandbox vs. native features, like JetBrains IDEs). Rules in ZeroCommon `Chat/` (`ChatGatewayCore` behind
+  `IChatPlatform` + `IChatTerminals`, Hermes' adapter split), Discord in `Services/ChatGateway/`. A thread is bound to a
+  tab's **uid** (`ITerminalTabIdentity`, `CliTab.Uid` — the row id is rewritten on every save, so it cannot be one);
+  `-cli workspace-list | terminal-new | terminal-start | terminal-sessions` (with `--resume`, default `new`: no dialog
+  for a caller away from the screen) are its groundwork. A screen goes out rendered (`GetConsoleText` → `Tidy`), never
+  the raw stream. Plan and decisions: `Docs/agent-hermes/01-discord-gateway-strategy.md`; E2E only in the `zero-test`
+  workspace (`harness/knowledge/test-runner/gui-e2e-display.md`).
 - **macOS ships two ways** (`Docs/avalonia-v2/macos-distribution.md`): a Developer ID signed + notarized `.pkg`
   (`macos/build-app.sh` `SIGN_ID`, `build-pkg.sh`, `notarize.sh`; `release.yml` does it when the `MACOS_DEVID_*` /
   `ASC_*` secrets exist) and the **Mac App Store** build (`macos/appstore/build-appstore.sh`: App Sandbox, the

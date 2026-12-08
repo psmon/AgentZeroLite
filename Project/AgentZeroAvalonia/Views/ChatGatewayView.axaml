@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentZeroAvalonia.ViewModels"
+             x:Class="AgentZeroAvalonia.Views.ChatGatewayView"
+             x:DataType="vm:ChatGatewayViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+        <Style Selector="TextBlock.lbl">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Grid.form > TextBox, Grid.form > NumericUpDown, Grid.form > CheckBox, Grid.form > StackPanel, Grid.form > TextBlock.value">
+            <Setter Property="Margin" Value="0,3" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer Padding="20,16" Background="{DynamicResource CyberBgDeep}">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+            <TextBlock Classes="h1" Text="Discord" />
+            <TextBlock Classes="note"
+                       Text="Use this PC's terminals from one Discord channel: the bot lists the terminals there, and each one you open gets a thread with its screen and its alerts (an approval waiting, a turn finished). Only the owner you set here can operate them; anyone else who can see the channel only watches — who can see it is up to the server's channel permissions. The app opens one outgoing connection to Discord and listens on nothing. Nothing connects until you turn it on and fill everything in." />
+
+            <TextBlock Classes="h2" Text="CONNECTION" />
+            <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Classes="lbl" Grid.Row="0" Text="Status" />
+                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                             Fill="{DynamicResource CyberMintBrush}" IsVisible="{Binding IsConnected}" />
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                             Fill="{DynamicResource TextDim}" IsVisible="{Binding !IsConnected}" />
+                    <TextBlock Classes="value" Text="{Binding StatusText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="↻ Reconnect" Command="{Binding ReconnectCommand}" />
+                    <Button Content="■ Stop" Command="{Binding StopCommand}" IsEnabled="{Binding IsConnected}" />
+                </StackPanel>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ErrorText}" IsVisible="{Binding HasError}"
+                           Foreground="#F48771" FontSize="11" TextWrapping="Wrap" Margin="0,3" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MissingText}" IsVisible="{Binding HasMissing}"
+                           Foreground="#F4C471" FontSize="11" TextWrapping="Wrap" Margin="0,3" />
+            </Grid>
+
+            <StackPanel IsVisible="{Binding HasInvite}">
+                <TextBlock Classes="h2" Text="ADD THE BOT TO YOUR SERVER" />
+                <TextBlock Classes="note" Text="Open this link once, signed in to Discord, and pick your server. It asks only for what the lobby needs: read and send messages, threads, files and the /az command." />
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,6,0,0">
+                    <TextBox Grid.Column="0" Text="{Binding InviteUrl}" IsReadOnly="True" FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                    <Button Grid.Column="1" Content="Copy" Margin="6,0,0,0" Command="{Binding CopyInviteCommand}" />
+                    <Button Grid.Column="2" Content="Open" Margin="6,0,0,0" Command="{Binding OpenInviteCommand}" />
+                </Grid>
+            </StackPanel>
+
+            <TextBlock Classes="h2" Text="BOT" />
+            <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Classes="lbl" Grid.Row="0" Text="On" />
+                <CheckBox Grid.Row="0" Grid.Column="1" IsChecked="{Binding Enabled}" Content="Connect to Discord" />
+                <TextBlock Classes="lbl" Grid.Row="1" Text="Bot token" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BotToken}" PasswordChar="●" FontFamily="Consolas,Menlo,monospace" />
+                <TextBlock Classes="lbl" Grid.Row="2" Text="Server id" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding GuildId}" Watermark="digits — right-click the server → Copy Server ID" />
+                <TextBlock Classes="lbl" Grid.Row="3" Text="Lobby channel id" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding LobbyChannelId}" Watermark="digits — right-click the channel → Copy Channel ID" />
+                <TextBlock Classes="lbl" Grid.Row="4" Text="Owner user id" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding OwnerUserId}" Watermark="digits — right-click your name → Copy User ID" />
+                <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Save and connect" Command="{Binding SaveCommand}" Classes="accent" />
+                    <Button Content="Developer Portal" Command="{Binding OpenPortalCommand}" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Margin="0,6,0,0"
+                       Text="Setup: Developer Portal → New Application → Bot → Reset Token (paste it above) and turn on MESSAGE CONTENT INTENT. In Discord, Settings → Advanced → Developer Mode on, then copy the ids with a right-click. Save; the invite link appears once the bot is connected. The token is stored encrypted on this PC." />
+
+            <TextBlock Classes="h2" Text="ALERTS IN THE THREAD (OR THE LOBBY)" />
+            <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Classes="lbl" Grid.Row="0" Text="Approval waiting" />
+                <CheckBox Grid.Row="0" Grid.Column="1" IsChecked="{Binding OnBlocked}" Content="Ping me when an agent waits for an answer" />
+                <TextBlock Classes="lbl" Grid.Row="1" Text="Turn finished" />
+                <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding OnDone}" Content="Ping me when an agent finishes a turn" />
+                <TextBlock Classes="lbl" Grid.Row="2" Text="Notifications" />
+                <CheckBox Grid.Row="2" Grid.Column="1" IsChecked="{Binding OnNotify}" Content="Pass on what a program in a tab announces (OSC 9 / 777)" />
+                <TextBlock Classes="lbl" Grid.Row="3" Text="Screen lines" />
+                <NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding ScreenLines}" Minimum="10" Maximum="80" Increment="5"
+                               FormatString="0" Width="140" HorizontalAlignment="Left" />
+            </Grid>
+
+            <TextBlock Classes="h2" Text="IN DISCORD" />
+            <TextBlock Classes="note"
+                       Text="/az ws in the lobby lists the terminals; pick one to open its thread. /az screen in a thread (or 🔄 under a snapshot) shows that terminal now. Typing into a terminal from Discord comes in the next step." />
+
+            <TextBlock Classes="h2" Text="ACTIVITY" />
+            <ItemsControl ItemsSource="{Binding ActivityLines}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="11"
+                                   Foreground="{DynamicResource TextDim}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

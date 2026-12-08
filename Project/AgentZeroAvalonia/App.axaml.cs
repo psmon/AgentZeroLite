@@ -176,6 +176,9 @@ public partial class App : Application
 #if REMOTE_CONTROL
                 RemoteCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.RemoteCommand(verb)).GetTask(),
 #endif
+#if CHAT_GATEWAY
+                DiscordCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.DiscordCommandAsync(verb)),
+#endif
 #if DESKTOP_CONTROL
                 CaptureCommand = (verb, arg, up, down, from, to, all) => Dispatcher.UIThread.InvokeAsync(
                     () => vm.CaptureCommand(verb, arg, up, down, from, to, all)).GetTask(),
@@ -210,6 +213,9 @@ public partial class App : Application
 #if REMOTE_CONTROL
             vm.Remote?.AutoStart();
 #endif
+#if CHAT_GATEWAY
+            vm.ChatGateway?.AutoStart();
+#endif
             vm.StartAgentStateMonitor();
             vm.StartWorktreeMonitor();
             vm.StartCostMonitor();
@@ -222,6 +228,10 @@ public partial class App : Application
                 try { vm.Wearable?.Shutdown(); } catch { }
 #if REMOTE_CONTROL
                 try { vm.Remote?.Shutdown(); } catch { }
+#endif
+#if CHAT_GATEWAY
+                // Leave Discord cleanly (bounded: shutdown must not wait on the network).
+                try { vm.ChatGateway?.ShutdownAsync().Wait(TimeSpan.FromSeconds(3)); } catch { }
 #endif
                 try { _cliServer?.Dispose(); } catch { }
                 StopTelemetryCollectors();

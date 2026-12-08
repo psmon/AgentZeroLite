@@ -3,7 +3,8 @@
 #
 # Usage: build-appstore.sh <publish-dir> <out-dir> [version] [build-number]
 #   e.g. build-appstore.sh publish-avalonia/osx-arm64-mas publish-avalonia/appstore 0.25.8 1
-#   The publish must leave Remote out: dotnet publish … -r osx-arm64 -p:IncludeRemote=false
+#   The publish must leave Remote and the Discord remote out:
+#   dotnet publish … -r osx-arm64 -p:IncludeRemote=false -p:IncludeChatGateway=false
 #
 # Environment:
 #   MAS_SIGN_ID     "Apple Distribution: <Team> (<TEAMID>)"            (required)
@@ -34,6 +35,13 @@ version="${version:-0.0.0}"
 # Developer ID .pkg and would ship a LAN listener App Review has to ask about.
 if [ -d "$src/Wasm/remote" ]; then
   echo "error: $src was published with Remote — publish again with -p:IncludeRemote=false" >&2
+  exit 1
+fi
+
+# The Discord remote (chat gateway) is not part of the App Store edition either — publish with
+# -p:IncludeChatGateway=false. Its library is the tell.
+if [ -f "$src/Discord.Net.WebSocket.dll" ]; then
+  echo "error: $src was published with the Discord remote — publish again with -p:IncludeChatGateway=false" >&2
   exit 1
 fi
 

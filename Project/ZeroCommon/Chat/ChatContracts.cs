@@ -1,0 +1,107 @@
+namespace Agent.Common.Chat;
+
+// The seam between the gateway's rules (ChatGatewayCore) and one chat service. Hermes keeps the
+// same split — BasePlatformAdapter + normalised events (Docs/agent-hermes/README.md, R1): the rules
+// say what to show and who may act; a platform says how its service draws a button or a thread.
+// Discord is the first platform; Telegram would be a second implementation of IChatPlatform.
+// Ids are the service's own, as strings (Discord's are 64-bit snowflakes).
+
+/// <summary>A button under a message. <see cref="Id"/> comes back in <see cref="ChatAction.Id"/>.</summary>
+public sealed record ChatButton(string Id, string Label, ChatButtonStyle Style = ChatButtonStyle.Secondary);
+
+public enum ChatButtonStyle { Primary, Secondary, Success, Danger }
+
+/// <summary>One choice of a <see cref="ChatSelect"/>.</summary>
+public sealed record ChatSelectOption(string Value, string Label, string? Description = null);
+
+/// <summary>A drop-down list under a message (Discord: at most 25 options).</summary>
+public sealed record ChatSelect(string Id, string Placeholder, IReadOnlyList<ChatSelectOption> Options);
+
+/// <summary>A file sent with a message — a screen too long for the message itself.</summary>
+public sealed record ChatFile(string Name, string Text);
+
+/// <summary>
+/// What the gateway sends. <see cref="MentionOwner"/> asks the platform to ping the owner (a turn
+/// finished, an approval waits) — the mention syntax is the platform's.
+/// </summary>
+public sealed record ChatOutMessage(string Text)
+{
+    public IReadOnlyList<ChatButton> Buttons { get; init; } = [];
+    public IReadOnlyList<ChatSelect> Selects { get; init; } = [];
+    public ChatFile? File { get; init; }
+    public bool MentionOwner { get; init; }
+}
+
+/// <summary>The answer channel of one command or action — a platform must answer within seconds.</summary>
+public interface IChatReply
+{
+    /// <summary>"Working on it" — buys the platform's longer deadline for what follows.</summary>
+    Task DeferAsync(bool ephemeral);
+
+    /// <summary>The answer (after <see cref="DeferAsync"/>, or instead of it). Ephemeral = only the asker sees it.</summary>
+    Task RespondAsync(ChatOutMessage message, bool ephemeral);
+}
+
+/// <summary>A command typed by someone (Discord: a slash command).</summary>
+public sealed record ChatCommand(string Name, string UserId, string ChannelId, IChatReply Reply);
+
+/// <summary>A pressed button or a chosen option.</summary>
+public sealed record ChatAction(string Id, IReadOnlyList<string> Values, string UserId, string ChannelId, IChatReply Reply);
+
+/// <summary>A plain message posted in a channel or thread the bot reads.</summary>
+public sealed record ChatInbound(string UserId, string ChannelId, string Text, bool FromBot);
+
+public enum ChatConnection { Disconnected, Connecting, Connected, Failed }
+
+/// <summary>One chat service (R1). Events may be raised on any thread.</summary>
+public interface IChatPlatform : IAsyncDisposable
+{
+    /// <summary>Short name for logs and the page ("discord").</summary>
+    string Name { get; }
+
+    ChatConnection Connection { get; }
+
+    /// <summary>Why the last connect failed, in the user's terms (a missing intent, a bad token), or null.</summary>
+    string? LastError { get; }
+
+    event Action<ChatConnection>? ConnectionChanged;
+    event Func<ChatCommand, Task>? CommandReceived;
+    event Func<ChatAction, Task>? ActionReceived;
+    event Func<ChatInbound, Task>? MessageReceived;
+
+    Task ConnectAsync(CancellationToken ct);
+    Task DisconnectAsync();
+
+    /// <summary>Post in a channel or thread. Returns false when it is gone (deleted thread, no access).</summary>
+    Task<bool> SendAsync(string channelId, ChatOutMessage message);
+
+    /// <summary>Open a thread under <paramref name="parentChannelId"/>; returns its id, or null.</summary>
+    Task<string?> CreateThreadAsync(string parentChannelId, string name);
+
+    /// <summary>A link to a channel or thread inside a message (Discord: <c>&lt;#id&gt;</c>).</summary>
+    string LinkTo(string channelId);
+}
+
+/// <summary>A tab as the gateway sees it — what the lobby lists and a thread is bound to.</summary>
+public sealed record ChatTab(string Uid, string Workspace, string Title, string Definition, bool Started, string State);
+
+/// <summary>A workspace and its tabs, in the window's order.</summary>
+public sealed record ChatWorkspace(string Name, string Directory, IReadOnlyList<ChatTab> Tabs);
+
+/// <summary>
+/// The host's side (the Avalonia window): what is open and what is on a terminal's screen. Like the
+/// Remote page's <c>IRemoteTerminals</c>, an implementation marshals to its UI thread itself.
+/// </summary>
+public interface IChatTerminals
+{
+    IReadOnlyList<ChatWorkspace> Workspaces();
+
+    /// <summary>The tab with that uid, or null when it was closed.</summary>
+    ChatTab? Find(string uid);
+
+    /// <summary>What the terminal shows now (rendered, not the raw stream), or null when it has not started.</summary>
+    string? Screen(string uid);
+}
+
+/// <summary>Why a terminal wants its person, for a bound thread or the lobby.</summary>
+public sealed record ChatAlert(string Uid, string Workspace, string Title, Agents.AttentionKind Kind, string? Message);

@@ -88,6 +88,7 @@ internal static class CliMain
             "window" => Window(client, rest),
             "remote" => Remote(client, rest),
             "remote-pin" => Remote(client, ["pin"]),
+            "discord" => Discord(client, rest),
             "capture" => Capture(client, rest),
             "cost" => Cost(rest),
             "webview2" => WebView2(rest),
@@ -351,6 +352,27 @@ internal static class CliMain
         return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
     }
 
+    /// <summary><c>discord status|start|stop|open</c> — the Discord page (the terminals from a Discord channel).</summary>
+    private static int Discord(CliClient client, string[] args)
+    {
+        var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
+        if (verb is "help" or "--help" or "-h")
+        {
+            Console.WriteLine("Usage: AgentZeroLite -cli discord status | start | stop | open");
+            Console.WriteLine("  status   Whether the bot is connected, what is missing, how many threads are bound, the invite link");
+            Console.WriteLine("  start    Connect on the saved settings (Discord page)");
+            Console.WriteLine("  stop     Disconnect from Discord");
+            Console.WriteLine("  open     Show the Discord page in the GUI");
+            Console.WriteLine("The token, server, lobby channel and owner are set on the Discord page (the token is never a CLI argument).");
+            return 0;
+        }
+        var payload = new System.Text.Json.Nodes.JsonObject { ["command"] = "discord", ["verb"] = verb };
+        var reply = client.Send(payload.ToJsonString());
+        if (reply is null) return client.NoWait ? 0 : 1;
+        Console.WriteLine(reply);
+        return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
+    }
+
     /// <summary><c>capture …</c> — drive the Chat capture page (Windows download builds).</summary>
     private static int Capture(CliClient client, string[] args)
     {
@@ -490,6 +512,7 @@ internal static class CliMain
         Console.WriteLine("  attention status | test              \"An agent needs you\" notifications (popup + taskbar / Dock)");
         Console.WriteLine("  window status | desktop <name> | list | press <button> | capture [file]   Test on another virtual desktop");
         Console.WriteLine("  remote status|start|stop|pin|open    Remote: the terminals from a browser (download builds only)");
+        Console.WriteLine("  discord status|start|stop|open       Discord: the terminals from a Discord channel (not in the Mac App Store build)");
         Console.WriteLine("  cost [--all] [--json]                Agent spend this month by model / project vs the cap (no GUI needed)");
         Console.WriteLine("  webview2 status | install            The WebView2 runtime terminals need on Windows (no GUI needed)");
         Console.WriteLine("  code open [path] | close | status    The code view (bottom panel): the active workspace's files");
