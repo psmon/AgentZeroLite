@@ -74,6 +74,12 @@ flowchart TD
 7. **Operator verifies** at the Pages URL. If broken, escape hatch is
    the *Run workflow* button on `pages.yml` (workflow_dispatch) for
    re-trigger without a new tag.
+   **Measured (doc-v1.66.0, 2026-12-09):** the deploy step can fail with
+   "No artifacts named github-pages" although the upload step succeeded (a
+   transient Actions API error). Do **not** use *Re-run failed jobs* — the
+   re-run sees both attempts' artifacts and fails again with "Multiple
+   artifacts named github-pages (2)". Start a new run on the tag instead:
+   `gh workflow run pages.yml --ref doc-v<x.y.z>`.
 
 ## Auto-refresh contract per dashboard widget
 

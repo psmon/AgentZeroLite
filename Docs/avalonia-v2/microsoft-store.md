@@ -613,6 +613,40 @@ v0.29.0의 대화 캡처·AI 모드 데스크톱 도구는 Store판에서 컴파
 listing에 채우고 Save, 다시 열어 일치 확인. 개요의 Submit for certification은 `he-button`이라 `page.locator('he-button',
 { hasText })`로 눌렀다 — 첫 클릭에 "Update in certification".
 
+### 28차 제출 (1.30.0.0, 2026-12-09)
+
+내용: **Discord 리모트** — 🛰 페이지에서 사용자 자신의 Discord 봇을 연결하면 서버의 채널 하나가 이 PC 터미널의 로비가
+되고(터미널마다 스레드, 스레드에 쓰면 터미널 입력, 에이전트의 답변이 채팅 메시지로, 승인 선택지는 버튼), Discord에서 새
+터미널을 열고 지난 대화를 이어서 시작할 수 있다. **웹 리모트와 달리 Store판에 넣었다**(운영자 결정, 2026-12-08): 나가는
+WebSocket 하나뿐이고 listen 포트가 없으며, 조작은 설정한 소유자 ID 하나만 — `IncludeChatGateway`는 MSIX에서 켜 둔다(Mac
+App Store 빌드만 끈다). Partner Center는 Submission 25. GitHub 릴리스 `v0.30.0`과 같은 커밋(`55651a8`)에서 빌드, 패키지
+153.2 MB, stage에 `Discord.Net.WebSocket.dll` 있음·`Wasm\remote` 없음 확인.
+
+**개인정보 처리방침을 바꿨다**(이번이 데이터가 기기 밖으로 나가는 새 흐름): 인터넷 연결 표에 Discord 리모트 행(켜고 자기 봇
+토큰을 넣었을 때만; 보내는 것 = 워크스페이스·탭 이름, 스레드로 연 터미널의 화면, 그 터미널 에이전트의 답변, 알림; 받는 것 =
+소유자의 메시지를 터미널에 입력), "기기 밖으로 나가지 않는다 / 전달하지 않는다" 두 문장에 그 예외를 명시. 페이지와 Markdown
+원본을 같이, `doc-v1.66.0`으로 게시한 뒤 제출. **인증 메모**(Additional Testing Info)에 Discord 단락 추가: 기본 꺼짐, 설정 없이
+나머지를 시험할 수 있음, 나가는 연결 하나·포트 없음, 소유자만 조작, 토큰 DPAPI.
+
+진행과 이번에 확인한 것:
+
+- 9333 Edge는 꺼져 있어 다시 띄웠고(`msedge --remote-debugging-port=9333 --user-data-dir=%LOCALAPPDATA%\pw-edge-partner`),
+  운영자가 로그인했다. 제품 ID **9NRHDFMD38H7**(개요 `…/dashboard/products/9NRHDFMD38H7/overview`).
+- **Start update는 주소를 바꾸지 않는다** — 같은 개요에 "Product update: In draft (Submission 25)"가 나타난다. `waitForURL`로
+  기다리면 시간 초과. 새 제출 ID는 개요의 링크(`submissions/<id>`)에서 읽는다(이번 `1152921505702642409`).
+- 업로드: `/packages`의 `input[name=fileuploader]`를 shadow root까지 찾는 `Runtime.evaluate` → `DOM.describeNode` →
+  `DOM.setFileInputFiles` 한 번. **파일명이 목록에 뜨는 것과 이전 패키지의 "X64" 글자로는 판정하지 말 것** — `v1.30.0.0, X64`
+  줄을 기다린다(약 40초). 그 페이지의 Save는 맨 아래 검은 버튼(`getByText('Save', {exact:true}).last()`), 이전 패키지(1.29.1.0)는
+  "higher-versioned package" 안내와 함께 Save 때 빠진다. 개요: 1.30.0.0 Validated, Updated.
+- What's new: English listing의 `#releaseNotes`(968자), Save 뒤 다시 열어 일치.
+- **Additional Testing Info는 제출이 아니라 제품 단위 페이지**다: `…/products/9NRHDFMD38H7/suppinfo/additionaltestinginfo`,
+  필드 `#certificationNotesDescription`(maxlength 6000), 저장 버튼은 제목 옆 **"Save description"**(아래쪽 "Save" 없음). 2,587 →
+  3,266자, 새로고침 뒤 일치.
+- Submit for certification(`he-button`) 첫 클릭에 "Update in certification", Pre-processing.
+- 같은 날 Pages(`doc-v1.66.0`)의 deploy 잡이 "No artifacts named github-pages"로 실패했다(업로드 단계는 성공 — Actions API 일시
+  오류). **같은 실행의 Re-run failed jobs는 "Multiple artifacts named github-pages (2)"로 다시 실패**한다 — `gh workflow run pages.yml
+  --ref doc-v1.66.0`(새 실행)으로 성공.
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
