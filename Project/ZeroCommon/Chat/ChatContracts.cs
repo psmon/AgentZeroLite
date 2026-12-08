@@ -6,8 +6,11 @@ namespace Agent.Common.Chat;
 // Discord is the first platform; Telegram would be a second implementation of IChatPlatform.
 // Ids are the service's own, as strings (Discord's are 64-bit snowflakes).
 
-/// <summary>A button under a message. <see cref="Id"/> comes back in <see cref="ChatAction.Id"/>.</summary>
-public sealed record ChatButton(string Id, string Label, ChatButtonStyle Style = ChatButtonStyle.Secondary);
+/// <summary>
+/// A button under a message. <see cref="Id"/> comes back in <see cref="ChatAction.Id"/>. Buttons with the same
+/// <see cref="Row"/> sit on one line (Discord: five a line, five lines a message, lists included).
+/// </summary>
+public sealed record ChatButton(string Id, string Label, ChatButtonStyle Style = ChatButtonStyle.Secondary, int Row = 0);
 
 public enum ChatButtonStyle { Primary, Secondary, Success, Danger }
 
@@ -40,6 +43,12 @@ public interface IChatReply
 
     /// <summary>The answer (after <see cref="DeferAsync"/>, or instead of it). Ephemeral = only the asker sees it.</summary>
     Task RespondAsync(ChatOutMessage message, bool ephemeral);
+
+    /// <summary>
+    /// Replace the message the pressed button sits on — a key or a refresh updates its snapshot in place
+    /// instead of adding a message per press. (A file is not carried over: the message shows the bottom.)
+    /// </summary>
+    Task UpdateAsync(ChatOutMessage message);
 }
 
 /// <summary>A command typed by someone (Discord: a slash command).</summary>
@@ -101,6 +110,15 @@ public interface IChatTerminals
 
     /// <summary>What the terminal shows now (rendered, not the raw stream), or null when it has not started.</summary>
     string? Screen(string uid);
+
+    /// <summary>Type <paramref name="text"/> and Enter (after the program has taken the text in). False when not running.</summary>
+    bool SendText(string uid, string text);
+
+    /// <summary>Press one key. False when not running.</summary>
+    bool SendKey(string uid, Services.TerminalControl key);
+
+    /// <summary>Answer an approval menu with option <paramref name="optionIndex"/> (0-based: arrows down, Enter).</summary>
+    Task<bool> ChooseAsync(string uid, int optionIndex);
 }
 
 /// <summary>Why a terminal wants its person, for a bound thread or the lobby.</summary>

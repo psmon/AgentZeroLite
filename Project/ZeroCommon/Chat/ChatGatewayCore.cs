@@ -7,7 +7,8 @@ namespace Agent.Common.Chat;
 /// rules are tested headlessly). One lobby channel lists the terminals; choosing one opens a thread
 /// bound to that tab's uid; the thread gets the tab's screen and its alerts. Only the owner acts —
 /// everyone else who can see the channel watches (decided 2026-12-08: who can see it is the server's
-/// business). D1 reads only: typing into a terminal is D2 (<c>Docs/agent-hermes/01-discord-gateway-strategy.md</c>).
+/// business). D1 reads; D2 types — the owner's message in a thread is the terminal's input, keys and approval
+/// options are buttons under each snapshot (<c>Docs/agent-hermes/01-discord-gateway-strategy.md</c>).
 ///
 /// Message bodies are never logged — ids, kinds and lengths only (Hermes' rule: logs get uploaded).
 /// </summary>
@@ -18,22 +19,55 @@ public sealed class ChatGatewayCore : IDisposable
     private readonly Func<ChatGatewaySettings> _settings;
     private readonly ChatBindingStore _bindings;
     private readonly SemaphoreSlim _threadGate = new(1, 1);
+    private readonly Func<TimeSpan, Task> _delay;
 
+    /// <summary>How long a terminal gets to draw what it was sent before the snapshot is taken.</summary>
+    public static readonly TimeSpan AfterInput = TimeSpan.FromMilliseconds(1500);
+    public static readonly TimeSpan AfterKey = TimeSpan.FromMilliseconds(600);
+    public static readonly TimeSpan AfterChoice = TimeSpan.FromMilliseconds(1200);
+
+    /// <param name="delay">Waits for the terminal to redraw; tests pass one that returns at once.</param>
     public ChatGatewayCore(IChatPlatform platform, IChatTerminals terminals, Func<ChatGatewaySettings> settings,
-        ChatBindingStore bindings)
+        ChatBindingStore bindings, Func<TimeSpan, Task>? delay = null)
     {
         _platform = platform;
         _terminals = terminals;
         _settings = settings;
         _bindings = bindings;
+        _delay = delay ?? (t => Task.Delay(t));
         _platform.CommandReceived += OnCommandAsync;
         _platform.ActionReceived += OnActionAsync;
+        _platform.MessageReceived += OnMessageAsync;
     }
 
     public void Dispose()
     {
         _platform.CommandReceived -= OnCommandAsync;
         _platform.ActionReceived -= OnActionAsync;
+        _platform.MessageReceived -= OnMessageAsync;
+    }
+
+    // ── typing (D2): a message in a bound thread is input to its terminal ──
+
+    /// <summary>
+    /// The owner's message in a terminal's thread is typed into it, Enter included, and the screen after it
+    /// comes back as a new message. Anyone else's message is left alone — watchers may talk in the thread.
+    /// </summary>
+    public async Task OnMessageAsync(ChatInbound message)
+    {
+        if (message.FromBot || message.Text.Trim().Length == 0) return;
+        var binding = _bindings.ByThread(message.ChannelId);
+        if (binding is null || !IsOwner(message.UserId)) return;
+
+        var text = message.Text.TrimEnd('\r', '\n');
+        if (!_terminals.SendText(binding.Uid, text))
+        {
+            await _platform.SendAsync(binding.ThreadId, SnapshotOf(binding.Uid, "⌨ Not sent — the terminal is not running"));
+            return;
+        }
+        Note($"input to {Short(binding.Uid)} | {text.Length} chars");
+        await _delay(AfterInput);
+        await _platform.SendAsync(binding.ThreadId, SnapshotOf(binding.Uid, "⌨"));
     }
 
     /// <summary>A line for the page and the log about what the gateway did (no message bodies).</summary>
@@ -110,9 +144,21 @@ public sealed class ChatGatewayCore : IDisposable
         }
         if (action.Id.StartsWith(ChatScreen.Ids.ScreenPrefix, StringComparison.Ordinal))
         {
+            // The refresh button updates its own snapshot rather than adding one per press.
             var uid = action.Id[ChatScreen.Ids.ScreenPrefix.Length..];
-            await action.Reply.RespondAsync(SnapshotOf(uid), ephemeral: false);
+            await action.Reply.DeferAsync(ephemeral: false);
+            await action.Reply.UpdateAsync(SnapshotOf(uid));
             Note($"screen of {Short(uid)}");
+            return;
+        }
+        if (action.Id.StartsWith(ChatScreen.Ids.KeyPrefix, StringComparison.Ordinal))
+        {
+            await PressKeyAsync(action);
+            return;
+        }
+        if (action.Id.StartsWith(ChatScreen.Ids.ApprovePrefix, StringComparison.Ordinal))
+        {
+            await ChooseAsync(action);
             return;
         }
         await action.Reply.RespondAsync(new ChatOutMessage("That button is from an older version."), ephemeral: true);
@@ -164,6 +210,64 @@ public sealed class ChatGatewayCore : IDisposable
             _threadGate.Release();
         }
         await reply.RespondAsync(new ChatOutMessage($"🧵 {_platform.LinkTo(threadId)}"), ephemeral: true);
+    }
+
+    /// <summary><c>az:key:&lt;name&gt;:&lt;uid&gt;</c> — one key, then the snapshot it sits on is redrawn.</summary>
+    private async Task PressKeyAsync(ChatAction action)
+    {
+        var rest = action.Id[ChatScreen.Ids.KeyPrefix.Length..];
+        var colon = rest.IndexOf(':');
+        var name = colon > 0 ? rest[..colon] : "";
+        var uid = colon > 0 ? rest[(colon + 1)..] : "";
+        var key = ChatScreen.Keys.FirstOrDefault(k => k.Name == name);
+        if (key.Label is null)
+        {
+            await action.Reply.RespondAsync(new ChatOutMessage("Unknown key."), ephemeral: true);
+            return;
+        }
+        await action.Reply.DeferAsync(ephemeral: false);
+        if (!_terminals.SendKey(uid, key.Key))
+        {
+            await action.Reply.UpdateAsync(SnapshotOf(uid, "⌨ Not sent — the terminal is not running"));
+            return;
+        }
+        Note($"key {name} to {Short(uid)}");
+        await _delay(AfterKey);
+        await action.Reply.UpdateAsync(SnapshotOf(uid, $"⌨ {key.Label}"));
+    }
+
+    /// <summary>
+    /// <c>az:ap:&lt;index&gt;:&lt;stamp&gt;:&lt;uid&gt;</c> — answer the approval menu, but only if the screen still shows the
+    /// menu the button was drawn for: a press that arrives after the prompt went away, or after another prompt
+    /// took its place, must not send arrows and Enter into whatever is there now.
+    /// </summary>
+    private async Task ChooseAsync(ChatAction action)
+    {
+        var parts = action.Id[ChatScreen.Ids.ApprovePrefix.Length..].Split(':', 3);
+        if (parts.Length != 3 || !int.TryParse(parts[0], out var index))
+        {
+            await action.Reply.RespondAsync(new ChatOutMessage("That button is from an older version."), ephemeral: true);
+            return;
+        }
+        var (stamp, uid) = (parts[1], parts[2]);
+        var now = ChatScreen.Approval(_terminals.Screen(uid));
+        if (now is null || now.Value.Stamp != stamp)
+        {
+            await action.Reply.RespondAsync(new ChatOutMessage(
+                "That question is no longer on the screen — nothing was sent. 🔄 shows what is there now."), ephemeral: true);
+            Note($"stale approval press for {Short(uid)} ignored");
+            return;
+        }
+        await action.Reply.DeferAsync(ephemeral: false);
+        if (!await _terminals.ChooseAsync(uid, index))
+        {
+            await action.Reply.UpdateAsync(SnapshotOf(uid, "⌨ Not sent — the terminal is not running"));
+            return;
+        }
+        var label = index < now.Value.Options.Count ? $"{now.Value.Options[index].Number}. {now.Value.Options[index].Text}" : $"#{index + 1}";
+        Note($"approval option {index + 1} to {Short(uid)}");
+        await _delay(AfterChoice);
+        await action.Reply.UpdateAsync(SnapshotOf(uid, $"✔ {Clip(label, 80)}"));
     }
 
     // ── alerts ──

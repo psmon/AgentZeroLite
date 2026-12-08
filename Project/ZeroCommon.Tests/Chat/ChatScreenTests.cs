@@ -19,7 +19,32 @@ public class ChatScreenTests
         Assert.DoesNotContain("line 51\n", msg.Text);
         Assert.True(msg.Text.IndexOf('\u001b') < 0, "ESC left: " + msg.Text.Replace("\u001b", "<ESC>"));
         Assert.Null(msg.File);
-        Assert.Equal(ChatScreen.Ids.Screen("u1"), msg.Buttons.Single().Id);
+        Assert.Contains(msg.Buttons, b => b.Id == ChatScreen.Ids.Screen("u1"));
+        Assert.Contains(msg.Buttons, b => b.Id == ChatScreen.Ids.Key("esc", "u1"));
+    }
+
+    [Fact]
+    public void An_approval_menu_on_screen_becomes_buttons_above_the_keys()
+    {
+        const string screen = "Bash(dotnet test)\n─────────────\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again\n  3. No, and tell Claude what to do differently (esc)";
+        var msg = ChatScreen.Snapshot(Tab, screen, 40);
+        var options = msg.Buttons.Where(b => b.Id.StartsWith(ChatScreen.Ids.ApprovePrefix)).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.All(options, b => Assert.Equal(0, b.Row));
+        Assert.StartsWith("1. Yes", options[0].Label);
+        Assert.Equal(ChatButtonStyle.Danger, options[2].Style);
+        Assert.All(msg.Buttons.Where(b => !options.Contains(b)), b => Assert.True(b.Row >= 1));
+        Assert.All(msg.Buttons.GroupBy(b => b.Row), row => Assert.True(row.Count() <= 5));
+        Assert.All(msg.Buttons, b => Assert.True(b.Id.Length <= 100, b.Id));
+    }
+
+    [Fact]
+    public void A_screen_without_a_menu_has_only_keys_and_refresh()
+    {
+        var msg = ChatScreen.Snapshot(Tab, "PS C:\\> ", 40);
+        Assert.DoesNotContain(msg.Buttons, b => b.Id.StartsWith(ChatScreen.Ids.ApprovePrefix));
+        Assert.Equal(ChatScreen.Keys.Count + 1, msg.Buttons.Count);
+        Assert.All(msg.Buttons.GroupBy(b => b.Row), row => Assert.True(row.Count() <= 5));
     }
 
     [Fact]

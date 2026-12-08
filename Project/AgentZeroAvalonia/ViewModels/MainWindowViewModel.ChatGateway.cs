@@ -1,6 +1,7 @@
 using Agent.Common;
 using Agent.Common.Agents;
 using Agent.Common.Chat;
+using Agent.Common.Services;
 using AgentZeroAvalonia.Services.ChatGateway;
 using Avalonia.Threading;
 
@@ -102,6 +103,31 @@ public partial class MainWindowViewModel
 
         public string? Screen(string uid) => OnUi(() =>
             vm.FindTab(uid) is { Tab.Session: { } session } ? session.GetConsoleText() : null);
+
+        // Input goes through the session the way -cli terminal-send / terminal-key and the bot's approval
+        // buttons send it: WriteAndSubmit waits for the program to take the text in before Enter.
+        public bool SendText(string uid, string text) => OnUi(() =>
+        {
+            if (vm.FindTab(uid) is not { Tab.Session: { } session }) return false;
+            session.WriteAndSubmit(text);
+            return true;
+        });
+
+        public bool SendKey(string uid, TerminalControl key) => OnUi(() =>
+        {
+            if (vm.FindTab(uid) is not { Tab.Session: { } session }) return false;
+            session.SendControl(key);
+            return true;
+        });
+
+        public async Task<bool> ChooseAsync(string uid, int optionIndex)
+        {
+            var session = OnUi(() => vm.FindTab(uid) is { Tab.Session: { } s } ? s : null);
+            if (session is null) return false;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+                ApprovalAutoResponder.SendAsync(session, optionIndex, (t, ct) => Task.Delay(t, ct)));
+            return true;
+        }
 
         private ChatTab Describe(WorkspaceViewModel ws, int g, TerminalTabViewModel tab, int t)
         {

@@ -164,8 +164,14 @@ internal sealed class DiscordChatPlatform : IChatPlatform
         var guild = _client.GetGuild(Guild);
         if (guild is null)
         {
-            LastError = "The bot is not in the configured server yet — open the invite link on this page and add it.";
-            AppLogger.Log("[Discord] ready, but not a member of the configured server");
+            // Name the servers it IS in: the usual slip is the Application ID pasted as the server id
+            // (measured on the first setup — both are long numbers on the same Portal page).
+            var inServers = _client.Guilds.Select(g => $"{g.Name} ({g.Id})").ToList();
+            var slip = ApplicationId is { } app && app == Guild ? " The server id you entered is the bot's own Application ID." : "";
+            LastError = inServers.Count == 0
+                ? $"The bot is not in any server yet — open the invite link on this page and add it.{slip}"
+                : $"The bot is not in server {Guild}.{slip} It is in: {string.Join(", ", inServers)} — put that number in Server id.";
+            AppLogger.Log($"[Discord] ready, but not a member of the configured server | member of {inServers.Count}: {string.Join(", ", _client.Guilds.Select(g => g.Id))}{(slip.Length > 0 ? " | server id = application id" : "")}");
             Set(ChatConnection.Connected);
             return;
         }
@@ -258,14 +264,20 @@ internal sealed class DiscordChatPlatform : IChatPlatform
                 menu.AddOption(option.Label, option.Value, option.Description);
             builder.WithSelectMenu(menu, row++);
         }
-        foreach (var button in message.Buttons.Take(5))
-            builder.WithButton(button.Label, button.Id, button.Style switch
-            {
-                ChatButtonStyle.Primary => ButtonStyle.Primary,
-                ChatButtonStyle.Success => ButtonStyle.Success,
-                ChatButtonStyle.Danger => ButtonStyle.Danger,
-                _ => ButtonStyle.Secondary,
-            }, row: row);
+        // Each ChatButton.Row is a line of its own, after the lists; five a line, five lines a message.
+        foreach (var line in message.Buttons.GroupBy(b => b.Row).OrderBy(g => g.Key))
+        {
+            if (row > 4) break;
+            foreach (var button in line.Take(5))
+                builder.WithButton(button.Label, button.Id, button.Style switch
+                {
+                    ChatButtonStyle.Primary => ButtonStyle.Primary,
+                    ChatButtonStyle.Success => ButtonStyle.Success,
+                    ChatButtonStyle.Danger => ButtonStyle.Danger,
+                    _ => ButtonStyle.Secondary,
+                }, row: row);
+            row++;
+        }
         return builder.Build();
     }
 
@@ -329,6 +341,25 @@ internal sealed class DiscordChatPlatform : IChatPlatform
                 await interaction.FollowupAsync(text, ephemeral: ephemeral, allowedMentions: mentions, components: components);
             else
                 await interaction.RespondAsync(text, ephemeral: ephemeral, allowedMentions: mentions, components: components);
+        }
+
+        public async Task UpdateAsync(ChatOutMessage message)
+        {
+            var text = message.MentionOwner ? $"<@{owner}> {message.Text}" : message.Text;
+            var mentions = message.MentionOwner ? new AllowedMentions { UserIds = [owner] } : AllowedMentions.None;
+            var components = Components(message);
+            void Edit(MessageProperties p)
+            {
+                p.Content = text;
+                p.Components = components;
+                p.AllowedMentions = mentions;
+                p.Attachments = new List<FileAttachment>(); // a file on the old snapshot would describe an old screen
+            }
+            // A button's own message: answered in place, or (after a deferred update) edited as the original response.
+            if (interaction is SocketMessageComponent component && !_deferred && !component.HasResponded)
+                await component.UpdateAsync(Edit);
+            else
+                await interaction.ModifyOriginalResponseAsync(Edit);
         }
     }
 }

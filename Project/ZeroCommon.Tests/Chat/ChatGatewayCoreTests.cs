@@ -25,7 +25,7 @@ public class ChatGatewayCoreTests : IDisposable
     public ChatGatewayCoreTests()
     {
         _bindings = new ChatBindingStore(_bindingsFile);
-        _core = new ChatGatewayCore(_platform, _terminals, () => _settings, _bindings);
+        _core = new ChatGatewayCore(_platform, _terminals, () => _settings, _bindings, _ => Task.CompletedTask);
     }
 
     public void Dispose()
@@ -156,10 +156,115 @@ public class ChatGatewayCoreTests : IDisposable
         Assert.Single(new ChatBindingStore(_bindingsFile).All);
     }
 
+    // ── D2: typing, keys, approvals ──
+
+    private async Task<string> BindAsync(string uid)
+    {
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Pick + ":0", [uid], Owner, Lobby, new FakeReply()));
+        return _bindings.ByUid(uid)!.ThreadId;
+    }
+
+    [Fact]
+    public async Task The_owners_message_in_a_thread_is_typed_into_its_terminal()
+    {
+        var thread = await BindAsync("uid-a");
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "dir\n", FromBot: false));
+        Assert.Equal(("uid-a", "dir"), _terminals.Typed.Single());
+        Assert.StartsWith("⌨", _platform.Sent.Last().Message.Text);
+        Assert.Equal(thread, _platform.Sent.Last().Channel);
+    }
+
+    [Fact]
+    public async Task Watchers_bots_and_the_lobby_do_not_type()
+    {
+        var thread = await BindAsync("uid-a");
+        await _core.OnMessageAsync(new ChatInbound("999", thread, "rm -rf /", FromBot: false));
+        await _core.OnMessageAsync(new ChatInbound(Owner, thread, "echo hi", FromBot: true));
+        await _core.OnMessageAsync(new ChatInbound(Owner, Lobby, "dir", FromBot: false));
+        await _core.OnMessageAsync(new ChatInbound(Owner, "unbound", "dir", FromBot: false));
+        Assert.Empty(_terminals.Typed);
+    }
+
+    [Fact]
+    public async Task A_key_button_presses_the_key_and_redraws_its_own_snapshot()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Key("ctrlc", "uid-a"), [], Owner, "th1", reply));
+        Assert.Equal(("uid-a", Agent.Common.Services.TerminalControl.Interrupt), _terminals.Keys.Single());
+        Assert.StartsWith("⌨ Ctrl+C", reply.Updates.Single().Text);
+        Assert.Empty(reply.Responses);
+    }
+
+    [Fact]
+    public async Task A_watcher_cannot_press_keys()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Key("enter", "uid-a"), [], "999", "th1", reply));
+        Assert.Empty(_terminals.Keys);
+        Assert.Equal(ChatGatewayCore.OwnerOnly, reply.Responses.Single().Message.Text);
+    }
+
+    [Fact]
+    public async Task An_approval_button_answers_the_menu_it_was_drawn_for()
+    {
+        var stamp = ChatScreen.Approval(_terminals.Screen("uid-b"))!.Value.Stamp;
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Approve("uid-b", 1, stamp), [], Owner, "th1", reply));
+        Assert.Equal(("uid-b", 1), _terminals.Choices.Single());
+        Assert.StartsWith("✔ 2. No", reply.Updates.Single().Text);
+    }
+
+    [Fact]
+    public async Task A_press_after_the_menu_changed_sends_nothing()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Approve("uid-b", 0, "deadbeef"), [], Owner, "th1", reply));
+        Assert.Empty(_terminals.Choices);
+        Assert.True(reply.Responses.Single().Ephemeral);
+        Assert.Contains("no longer on the screen", reply.Responses.Single().Message.Text);
+
+        // …and a menu-shaped stamp on a screen with no menu at all
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Approve("uid-a", 0, "deadbeef"), [], Owner, "th1", new FakeReply()));
+        Assert.Empty(_terminals.Choices);
+    }
+
+    [Fact]
+    public async Task Refresh_updates_the_snapshot_in_place()
+    {
+        var reply = new FakeReply();
+        await _core.OnActionAsync(new ChatAction(ChatScreen.Ids.Screen("uid-a"), [], Owner, "th1", reply));
+        Assert.Contains("C:\\infra>dir", reply.Updates.Single().Text);
+        Assert.Empty(reply.Responses);
+    }
+
     // ── fakes ──
 
     private sealed class FakeTerminals : IChatTerminals
     {
+        public List<(string Uid, string Text)> Typed { get; } = [];
+        public List<(string Uid, Agent.Common.Services.TerminalControl Key)> Keys { get; } = [];
+        public List<(string Uid, int Index)> Choices { get; } = [];
+
+        public bool SendText(string uid, string text)
+        {
+            if (Find(uid) is not { Started: true }) return false;
+            Typed.Add((uid, text));
+            return true;
+        }
+
+        public bool SendKey(string uid, Agent.Common.Services.TerminalControl key)
+        {
+            if (Find(uid) is not { Started: true }) return false;
+            Keys.Add((uid, key));
+            return true;
+        }
+
+        public Task<bool> ChooseAsync(string uid, int optionIndex)
+        {
+            Choices.Add((uid, optionIndex));
+            return Task.FromResult(true);
+        }
+
         private readonly List<ChatWorkspace> _ws =
         [
             new("infra", @"C:\infra",
@@ -183,7 +288,13 @@ public class ChatGatewayCoreTests : IDisposable
     private sealed class FakeReply : IChatReply
     {
         public List<(ChatOutMessage Message, bool Ephemeral)> Responses { get; } = [];
+        public List<ChatOutMessage> Updates { get; } = [];
         public Task DeferAsync(bool ephemeral) => Task.CompletedTask;
+        public Task UpdateAsync(ChatOutMessage message)
+        {
+            Updates.Add(message);
+            return Task.CompletedTask;
+        }
         public Task RespondAsync(ChatOutMessage message, bool ephemeral)
         {
             Responses.Add((message, ephemeral));
