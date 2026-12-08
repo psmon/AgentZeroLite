@@ -204,7 +204,7 @@ AgentZeroAvalonia (GUI 프로세스)
 | **Microsoft Store (MSIX)** | **포함** — 이 기능은 중요하다 | `build-msix.ps1` 는 `IncludeChatGateway` 를 끄지 않는다 (Remote 는 계속 뺀다) |
 | Windows 다운로드 (Setup / zip) | 포함 | |
 | macOS 다운로드 (Developer ID .pkg) | **지원 예정** | 코드는 크로스플랫폼(Discord.Net), 사람의 `macos-smoke.md` 확인 뒤 공지 |
-| **Mac App Store** | **미지원** | `build-appstore.sh` 가 `-p:IncludeChatGateway=false` 로 빼고, 남아 있으면 거부 (Remote 와 같은 검사) |
+| **Mac App Store** | **미지원 (앞으로도)** | `build-appstore.sh` 가 `-p:IncludeChatGateway=false` 로 빼고, 남아 있으면 거부 (Remote 와 같은 검사). 에디션 자체를 접는 것도 검토 중(2026-12-09, operator) — App Sandbox 안에서만 돌아 네이티브 기능 대부분과 맞지 않는다(JetBrains IDE 가 Mac App Store 에 없는 이유와 같다). 겪은 제약은 CLAUDE.md macOS 절: 앱이 설치한 CLI 는 격리되어 탭에서 못 돈다, 전용 AppKit 런처, 홈·Homebrew 임시 예외 |
 | Linux (.deb / tar.gz) | 다운로드와 같이 포함 | |
 
 **웹 리모트와 달리 Store 에 넣는 이유** — 웹 리모트는 PC 가 포트를 열고 **들어오는 연결을 기다린다**(LAN
