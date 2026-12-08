@@ -647,6 +647,26 @@ App Store 빌드만 끈다). Partner Center는 Submission 25. GitHub 릴리스 `
   오류). **같은 실행의 Re-run failed jobs는 "Multiple artifacts named github-pages (2)"로 다시 실패**한다 — `gh workflow run pages.yml
   --ref doc-v1.66.0`(새 실행)으로 성공.
 
+### 29차 제출 (1.31.0.0, 2026-12-09)
+
+내용: **Agent Stage에 페이지** — 2페이지 Monitor(오래 걸리는 작업의 진행 파일 `.local/progress/<id>.json`과 CPU·GPU·메모리·물리
+내장 드라이브), 탭·키·N초 자동 전환. Plugins 페이지는 도킹된 플러그인을 하나만 돌리고(다른 것을 열면 닫힘), 떼어 낸 창의 닫기는
+이제 플러그인을 닫는다. Partner Center는 Submission 26(ID `1152921505702646149`). GitHub 릴리스 `v0.31.0`과 같은 커밋(`bcb1da2`)
+에서 빌드, 패키지 153.2 MB(160,637,946바이트), stage에 `Discord.Net.WebSocket.dll` 있음·`Wasm\remote` 없음 확인.
+개인정보 처리방침과 인증 메모는 그대로 — 모니터는 이 PC의 성능 카운터(PDH)와 워크스페이스의 로컬 파일만 읽고, 아무것도 기기
+밖으로 보내지 않으며 새 권한도 없다. 같은 날 28차(Submission 25)를 운영자가 게시한 뒤 시작했다.
+
+진행: 9333 Edge는 떠 있었고 로그인도 유지(운영자 개입 없음). Start update는 이번에도 주소를 바꾸지 않아 개요의 "In draft"를 기다리고
+`a[href*="/submissions/"]`에서 ID를 읽었다. 업로드는 CDP로 한 번, 저장은 `getByText('Save', {exact:true}).last()`, 개요에서
+1.31.0.0 Validated. What's new(1,023자) 저장 뒤 다시 열어 일치. Submit for certification(`he-button`) 첫 클릭에 "Update in
+certification", Pre-processing.
+
+- **또 걸린 함정 — 업로드 대기 정규식**: 지난번 스크립트를 `sed`로 버전만 바꿔 쓰다가 대기 조건 한 줄이 안 바뀌어 `1.30.0.0`을
+  보고 "10초 만에 행 생김"으로 판정했다. 업로드는 한 번만 들어갔고, 따로 `v1.31.0.0, X64`를 기다려 확인한 뒤 Save. 다음엔 스크립트의
+  **버전을 변수 하나**로 두고 그 변수로 정규식을 만든다.
+- `page.goto`/`connectOverCDP` 뒤 `browser.close()`를 기다리다 프로세스가 끝나지 않는 경우가 있었다 — 스크립트 끝은 `process.exit(0)`.
+- Pages 주소는 저장소 루트를 게시하므로 홈은 `https://psmon.github.io/AgentZeroLite/Home/`이다(루트의 `readme/…`는 404).
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
