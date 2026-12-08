@@ -1,79 +1,103 @@
 {
   "_description": "Recent Updates surface — bilingual EN/KO. Default audience: English. `headline`, `narrative`, `highlights[].label/text`, `prompts[].tag/text` use `{ en, ko }` shape. Scalars (updatedAt, tone) stay language-neutral.",
-  "updatedAt": "2026-08-30",
+  "updatedAt": "2026-12-09",
   "headline": {
-    "en": "Ops & cost cycle — a Settings → 💲 Budget tab (monthly cap + editable price table + month-to-date spend), stable terminal aliases so `-cli` can target a tab by name, one-shot agent session resume that injects `--resume` into the live terminal, the YouTube playlist moved from localStorage to SQLite, and the music classifier now hot-reloads on a settings change",
-    "ko": "운영·비용 사이클 — Settings → 💲 Budget 탭(월 상한 + 편집 가능한 가격표 + 이달 누적 지출), `-cli`가 탭을 이름으로 지목하는 안정적 터미널 별칭, `--resume`를 라이브 터미널에 주입하는 원샷 세션 복원, 유튜브 목록의 localStorage→SQLite 이관, 그리고 설정 변경 시 자동 핫리로드되는 음악 분류기"
+    "en": "v0.30 — the terminals from a Discord channel: a lobby that lists them, a thread per terminal, write in it and the agent gets it, the agent's own answer comes back like a chat (👀 → typing… → 💬 → ✅) — and it ships in the Microsoft Store edition",
+    "ko": "v0.30 — Discord 채널에서 터미널 쓰기: 터미널 목록을 보여 주는 로비, 터미널마다 스레드, 스레드에 쓰면 에이전트에게 가고 에이전트의 답변이 채팅처럼 돌아온다(👀 → 입력 중… → 💬 → ✅) — Microsoft Store판에도 들어간다"
   },
   "narrative": {
-    "en": "This cycle adopted the highest-value pieces from two sibling projects (herdr, orca) and closed product-polish debt. From orca: a $ cost layer graduated into a real GUI — Settings → 💲 Budget lets you set a monthly USD cap, edit a per-model price table (input/output/cache-write/cache-read per 1M tokens, substring-matched, defaults when empty), and read a month-to-date spend computed from the recorded token telemetry that turns amber near the cap and red once over. From herdr: terminals got stable aliases — `terminal-alias set <g> <t> <name>` maps a name to a tab's stable identity, and `--alias <name>` now works on `terminal-send`/`-key`/`-read` so scripts stop breaking when tab indices shift; and `agent-resume-launch` discovers a tab's latest agent session and WriteAndSubmits `claude --resume <id>` straight into the live terminal (vs `agent-resume`, which only prints it). Under the hood, screen-vs-hook state authority is now consulted in the live monitor. Product polish: the Agent Band YouTube playlist migrated from browser localStorage to the app SQLite DB (a new YouTubePlaylistItem table, unique on video id, with a one-time localStorage import) so it shares the MP3 library's durability; and the live music classifier now invalidates and rebuilds itself when Music settings change, so a new model path takes effect without an app restart (and its ONNX session no longer leaks). All shipped behind 500+ green headless tests, and the READMEs / CLI help / this page were refreshed to match.",
-    "ko": "이번 사이클은 자매 프로젝트 두 곳(herdr, orca)에서 고가치 요소를 채택하고 제품 폴리시 부채를 닫았다. orca 쪽: $ 비용 레이어가 실제 GUI로 승격 — Settings → 💲 Budget에서 월 USD 상한 설정, 모델별 가격표 편집(입력/출력/캐시쓰기/캐시읽기 per 1M tokens, 부분일치, 비우면 기본값), 그리고 기록된 토큰 텔레메트리로 계산한 이달 누적 지출(상한 임박 시 주황, 초과 시 빨강)을 볼 수 있다. herdr 쪽: 터미널에 안정적 별칭이 생겨 `terminal-alias set <g> <t> <name>`이 이름을 탭의 안정 식별자에 매핑하고, `terminal-send`/`-key`/`-read`에서 `--alias <name>`가 동작해 탭 인덱스가 바뀌어도 스크립트가 깨지지 않는다; `agent-resume-launch`는 탭의 최신 세션을 찾아 `claude --resume <id>`를 라이브 터미널에 그대로 주입한다(출력만 하는 `agent-resume`와 대비). 내부적으로는 화면-vs-훅 상태 권위가 라이브 모니터에 반영된다. 제품 폴리시: 에이전트 악단의 유튜브 목록이 브라우저 localStorage에서 앱 SQLite DB로 이관됐고(video id 유니크의 YouTubePlaylistItem 테이블 + 1회 localStorage 임포트) MP3 라이브러리와 같은 영속성을 공유한다; 라이브 음악 분류기는 Music 설정이 바뀌면 스스로 무효화·재빌드되어 재시작 없이 새 모델 경로가 반영된다(ONNX 세션 누수도 해소). 전부 500+ 그린 헤드리스 테스트 뒤에 실렸고, README / CLI 도움말 / 이 페이지도 맞춰 갱신했다."
+    "en": "This cycle started from a question — can I get AgentZero on my phone? — and studied Hermes' messaging gateway (Docs/agent-hermes/) before building. The gateway lives inside the app: Discord is one outgoing WebSocket, so nothing listens, and only the owner id set on the 🛰 page may act (Discord's own sign-in and 2FA guard the account; who can watch is the channel's permissions). That is why, unlike the web Remote, it goes into the Microsoft Store edition — only the Mac App Store build leaves it out. Groundwork first (D0): every tab got its own uid, since the database row is rewritten on every save, and the CLI learned workspace-list / terminal-new / terminal-start / terminal-sessions with --resume. Then D1 (lobby, threads, screen snapshots, alerts), D2 (typing, key and approval buttons, a stale approval press sends nothing) and D3 (➕ New terminal, wake a restored tab, resume a past conversation) — all verified on a real server in the zero-test workspace. The last step made it feel like a chat: instead of a picture of the terminal, the answer is read from the agent's own log (Claude's transcript, Codex's rollout); Claude Code hooks were weighed and set aside for now.",
+    "ko": "이번 사이클은 \"휴대폰에서 AgentZero를 쓸 수 있을까?\"라는 질문에서 시작해, 만들기 전에 Hermes의 메시징 게이트웨이를 조사했다(Docs/agent-hermes/). 게이트웨이는 앱 안에 있다 — Discord는 나가는 WebSocket 하나라서 아무것도 listen하지 않고, 🛰 페이지에 설정한 소유자 ID만 조작할 수 있다(계정은 Discord 자체 인증과 2FA가, 누가 보는지는 채널 권한이 지킨다). 그래서 웹 리모트와 달리 Microsoft Store판에도 들어가고 Mac App Store 빌드만 뺀다. 먼저 바탕(D0): DB 행은 저장할 때마다 다시 써지므로 탭마다 고유 uid를 두고, CLI에 workspace-list / terminal-new / terminal-start / terminal-sessions와 --resume을 더했다. 이어서 D1(로비·스레드·화면 스냅샷·알림), D2(입력, 키·승인 버튼, 지나간 승인 버튼은 아무것도 보내지 않음), D3(➕ 새 터미널, 복원된 탭 깨우기, 지난 대화 이어서) — 모두 zero-test 워크스페이스의 실제 서버에서 확인했다. 마지막으로 채팅처럼: 터미널 사진 대신 에이전트 자신의 로그(Claude transcript, Codex rollout)에서 답변을 읽는다. Claude Code 훅은 검토 후 보류."
   },
   "highlights": [
     {
-      "label": { "en": "Settings → 💲 Budget tab", "ko": "Settings → 💲 Budget 탭" },
+      "label": {
+        "en": "🛰 Lobby and threads",
+        "ko": "🛰 로비와 스레드"
+      },
       "text": {
-        "en": "Monthly cap (USD), an editable per-model price table (input/output/cache±, substring-matched, defaults when empty), and a month-to-date spend readout that turns amber ≥80% of cap and red once over",
-        "ko": "월 상한(USD), 편집 가능한 모델별 가격표(입력/출력/캐시±, 부분일치, 비우면 기본값), 그리고 상한 ≥80%면 주황·초과면 빨강으로 바뀌는 이달 누적 지출 표시"
+        "en": "/az ws lists workspaces and terminals (blocked and finished first); picking one opens a thread bound to the tab's uid, with its screen and its alerts",
+        "ko": "/az ws가 워크스페이스와 터미널을 나열(승인 대기·완료 먼저), 고르면 탭 uid에 묶인 스레드가 열리고 화면과 알림이 온다"
       },
       "tone": "green"
     },
     {
-      "label": { "en": "Stable terminal aliases", "ko": "안정적 터미널 별칭" },
-      "text": {
-        "en": "`terminal-alias set <g> <t> <name>` names a tab by its stable identity; `--alias <name>` then works on terminal-send/-key/-read so scripts don't break when tab indices shift",
-        "ko": "`terminal-alias set <g> <t> <name>`이 탭을 안정 식별자로 명명; 이후 terminal-send/-key/-read에서 `--alias <name>`가 동작해 탭 인덱스가 바뀌어도 스크립트가 안 깨짐"
+      "label": {
+        "en": "Like a chat",
+        "ko": "채팅처럼"
       },
-      "tone": "blue"
+      "text": {
+        "en": "The owner's message is typed into the terminal; 👀, typing…, then the agent's own answer from its log as a message, then ✅ — 🔄 stays as a fallback",
+        "ko": "소유자의 메시지가 터미널에 입력되고 👀, 입력 중…, 에이전트 로그에서 읽은 답변이 메시지로, 그리고 ✅ — 🔄는 대비용으로 유지"
+      },
+      "tone": "green"
     },
     {
-      "label": { "en": "One-shot agent resume", "ko": "원샷 에이전트 복원" },
-      "text": {
-        "en": "`agent-resume-launch <g> <t>` (or `--alias`) finds a tab's latest agent session and injects `claude --resume <id>` into the live terminal — vs `agent-resume`, which only prints it",
-        "ko": "`agent-resume-launch <g> <t>`(또는 `--alias`)가 탭의 최신 세션을 찾아 `claude --resume <id>`를 라이브 터미널에 주입 — 출력만 하는 `agent-resume`와 대비"
+      "label": {
+        "en": "Keys and approvals",
+        "ko": "키와 승인"
       },
-      "tone": "purple"
+      "text": {
+        "en": "Esc, Ctrl+C, arrows, Tab as buttons; an approval menu's options become buttons stamped with the prompt, so a late press sends nothing",
+        "ko": "Esc, Ctrl+C, 방향키, Tab이 버튼; 승인 메뉴의 선택지는 프롬프트 도장이 찍힌 버튼이라 늦게 누르면 아무것도 보내지 않는다"
+      },
+      "tone": "green"
     },
     {
-      "label": { "en": "YouTube playlist → SQLite", "ko": "유튜브 목록 → SQLite" },
-      "text": {
-        "en": "The Agent Band YouTube playlist moved from browser localStorage to the app SQLite DB (unique on video id, one-time localStorage import) — same durability as the MP3 library",
-        "ko": "에이전트 악단 유튜브 목록이 localStorage에서 앱 SQLite DB로 이관(video id 유니크 + 1회 localStorage 임포트) — MP3 라이브러리와 동일한 영속성"
+      "label": {
+        "en": "Start from Discord",
+        "ko": "Discord에서 시작"
       },
-      "tone": "amber"
+      "text": {
+        "en": "➕ New terminal: workspace → agent → new or a past conversation (never one another tab has open); a restored tab offers Start new / Last session / Resume…",
+        "ko": "➕ 새 터미널: 워크스페이스 → 에이전트 → 새 대화 또는 지난 대화(다른 탭이 연 대화는 제외); 복원된 탭은 Start new / Last session / Resume…"
+      },
+      "tone": "green"
     },
     {
-      "label": { "en": "Music classifier hot-reload", "ko": "음악 분류기 핫리로드" },
-      "text": {
-        "en": "Changing Music settings (or downloading a new model) now invalidates and rebuilds the live AST classifier, so a new model path takes effect without an app restart — and the ONNX session no longer leaks",
-        "ko": "Music 설정 변경(또는 새 모델 다운로드) 시 라이브 AST 분류기를 무효화·재빌드 → 재시작 없이 새 모델 경로 반영. ONNX 세션 누수도 해소"
+      "label": {
+        "en": "Tab uid + CLI",
+        "ko": "탭 uid + CLI"
       },
-      "tone": "blue"
+      "text": {
+        "en": "CliTab.Uid survives renames, moves and restarts; workspace-list, terminal-new, terminal-start, terminal-sessions, discord; --uid targets every terminal verb",
+        "ko": "CliTab.Uid는 이름 변경·이동·재시작에도 유지; workspace-list, terminal-new, terminal-start, terminal-sessions, discord; 모든 터미널 동사에 --uid"
+      },
+      "tone": "green"
     }
   ],
   "prompts": [
     {
-      "tag": { "en": "Watch your spend", "ko": "지출 확인" },
+      "tag": {
+        "en": "Set up the bot",
+        "ko": "봇 연결"
+      },
       "tone": "green",
       "text": {
-        "en": "Settings → 💲 Budget → set a monthly cap and hit Refresh. The readout shows month-to-date spend vs the cap; add a price-table row to override a model family, or leave it empty for built-in defaults",
-        "ko": "Settings → 💲 Budget → 월 상한 설정 후 Refresh. 이달 누적 지출 대비 상한이 표시됨. 가격표에 행을 추가해 특정 모델을 override하거나, 비워두면 내장 기본값 사용"
+        "en": "🛰 Discord page → paste your bot token (Developer Portal, MESSAGE CONTENT INTENT on), server, lobby channel and your user id → Save and connect → open the invite link",
+        "ko": "🛰 Discord 페이지 → 봇 토큰(Developer Portal, MESSAGE CONTENT INTENT 켜기), 서버·로비 채널·내 사용자 ID 입력 → Save and connect → 초대 링크 열기"
       }
     },
     {
-      "tag": { "en": "Name your tabs", "ko": "탭에 이름 달기" },
-      "tone": "blue",
+      "tag": {
+        "en": "From your phone",
+        "ko": "휴대폰에서"
+      },
+      "tone": "green",
       "text": {
-        "en": "`AgentZeroLite.ps1 terminal-alias set 0 1 build` then `terminal-send --alias build \"dotnet build\"` — target a tab by name, not by a volatile index",
-        "ko": "`AgentZeroLite.ps1 terminal-alias set 0 1 build` 후 `terminal-send --alias build \"dotnet build\"` — 휘발성 인덱스가 아니라 이름으로 탭을 지목"
+        "en": "In the lobby: /az ws → pick a terminal → write in its thread like a chat",
+        "ko": "로비에서 /az ws → 터미널 고르기 → 스레드에 채팅하듯 쓰기"
       }
     },
     {
-      "tag": { "en": "Resume after a crash", "ko": "크래시 후 복원" },
-      "tone": "purple",
+      "tag": {
+        "en": "Script it",
+        "ko": "스크립트로"
+      },
+      "tone": "green",
       "text": {
-        "en": "If an agent tab dropped its conversation, `AgentZeroLite.ps1 agent-resume-launch 0 1` finds its latest session and relaunches it with `--resume` right in that terminal",
-        "ko": "에이전트 탭이 대화를 잃었다면 `AgentZeroLite.ps1 agent-resume-launch 0 1`이 최신 세션을 찾아 그 터미널에서 `--resume`로 재기동"
+        "en": "AgentZeroLite.exe -cli workspace-list, then terminal-start --uid <id> --resume last",
+        "ko": "AgentZeroLite.exe -cli workspace-list 후 terminal-start --uid <id> --resume last"
       }
     }
   ]
