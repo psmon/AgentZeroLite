@@ -135,6 +135,17 @@ public sealed class ZeroBridgeDispatcher
                 if (g is null || t is null) throw new ArgumentException("sessions.focus needs { group, tab }");
                 return new { ok = Agents.WorkspaceSessionsFeed.Focus(g.Value, t.Value) };
             }
+            // System load (CPU · GPU · memory · physical internal drives) and long jobs' progress files —
+            // Agent Stage's monitor page. Sampled on request only: the counters open on the first call,
+            // close when the asking plugin's bridge goes (SystemMonitor.Release) or after a minute of
+            // silence. Both touch the disk or PDH, so they run on the pool.
+            case "monitor.system":
+            {
+                var user = _host;
+                return await Task.Run(() => Monitoring.SystemMonitor.Sample(user));
+            }
+            case "monitor.jobs":
+                return await Task.Run(MonitorJobs);
             case "version":
                 return new { version = _core.GetAppVersion() };
 
@@ -605,6 +616,26 @@ public sealed class ZeroBridgeDispatcher
         if (args.Value.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var v))
             return v;
         return null;
+    }
+
+    /// <summary>
+    /// <c>monitor.jobs</c>: the progress files (<see cref="Monitoring.ProgressJobs"/>) under every
+    /// workspace the host published, its Claude worktrees and the worktree any tab's agent works in.
+    /// </summary>
+    private static object MonitorJobs()
+    {
+        var snap = Agents.WorkspaceSessionsFeed.Current;
+        var workspaces = snap?.Workspaces ?? [];
+        var roots = Monitoring.ProgressJobs.RootsOf(
+            workspaces.Select(w => (w.Name, w.Path)),
+            workspaces.SelectMany(w => w.Sessions.Where(s => s.Worktree is not null).Select(s => (w.Name, s.Worktree!.Path))));
+        return new
+        {
+            supported = snap is not null,
+            dir = Monitoring.ProgressJobs.Dir,
+            folders = roots.Count,
+            jobs = Monitoring.ProgressJobs.Read(roots, DateTimeOffset.Now),
+        };
     }
 
     // Vision crop rect in device pixels: { x, y, w, h }. Missing → 0 (host clamps).

@@ -885,10 +885,16 @@
   }
   new ResizeObserver(resize).observe(stageEl);
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
-    else if (!raf) { last = now(); frame(); }
-  });
+  // Drawn only while the stage page is the one on screen (pages.js) and the plugin is visible —
+  // the monitor page, or a hidden plugin, costs the stage no frames. Polling goes on, so the stage is
+  // current the moment it comes back.
+  const stageShown = () => !document.hidden && (!window.AgentStagePages || window.AgentStagePages.current === 'stage');
+  function drawWhenShown() {
+    if (!stageShown()) { cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf) { resize(); last = now(); frame(); }
+  }
+  document.addEventListener('visibilitychange', drawWhenShown);
+  window.addEventListener('agentstage:page', drawWhenShown);
 
   // ── interaction ──────────────────────────────────────────────────────────
   function pick(ev) {
@@ -1079,6 +1085,6 @@
   }
 
   resize();
-  frame();
+  drawWhenShown();
   poll();
 })();

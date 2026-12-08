@@ -536,6 +536,16 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   served `no-store`, so a reload is enough. Before this a plugin change meant copying files by hand and
   restarting the app — and every terminal a session-driven plugin needs on screen with it. A host change (a
   new bridge op or `sessions.list` field) still needs a rebuild.
+- **One docked plugin runs at a time** (operator, 2026-12-09: ten plugins looked at must not be ten pages running).
+  Opening another plugin disposes the docked one's web view and bridge (`PluginsView.ShowSelected` → `Release`);
+  a detached plugin runs until its window's close box, which now **closes** it (it used to dock it back) — `-cli
+  plugin close <id>` does the same, `plugin eval <id> <js>` reads or drives a page for tests. A plugin that asks the
+  host to do work must therefore have that work end with its bridge: **Agent Stage's Monitor page**
+  (`monitor.system` / `monitor.jobs`, ZeroCommon `Monitoring/`) is the example — `SystemMonitor` opens PDH on the
+  first call and closes it in `SystemMonitor.Release` from `PluginBridge.Dispose` (60 s of silence as the fallback).
+  The page asks every 2 s on **every** page, not only on the Monitor page: switching pages must not open and close
+  the counters (operator: that costs more than keeping them). Jobs are music-harness' progress files
+  (`.local/progress/{id}.json` in a workspace, its `.claude/worktrees/*` or a tab's worktree).
 - **ACTIVE SESSIONS** (sidebar): every started terminal across workspaces with its detected agent state —
   `ZeroCommon/Agents/AgentActivityTracker` (moved down from WPF's `AgentStateMonitor`, which wraps it), run on a
   1.5 s UI-thread timer in `MainWindowViewModel.ActiveSessions.cs`. Its record is `TerminalAgentState`, not

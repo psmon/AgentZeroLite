@@ -105,6 +105,31 @@ internal static class PluginVerbs
                 catch (JsonException ex) { return Fail("args is not JSON: " + ex.Message); }
                 return await CallInPageAsync(view, op, args, Int(root, "timeout_ms", 60000));
             }
+            case "close":
+            {
+                // What the detached window's close box does: the page is unloaded and everything it
+                // was doing stops (a docked plugin is also closed by opening another one).
+                if (id.Length == 0) return Fail("plugin id is required");
+                var resolved = ResolveId(vm, id);
+                return PluginsView.Current?.Close(resolved) == true
+                    ? new JsonObject { ["ok"] = true, ["id"] = resolved, ["closed"] = true }.ToJsonString(Opts)
+                    : Fail($"'{id}' is not open");
+            }
+            case "eval":
+            {
+                // A script in the plugin's page, for a test that has to turn a page or read the DOM;
+                // the value is returned as the script's JSON (a Promise is not awaited — use call for ops).
+                if (id.Length == 0) return Fail("plugin id is required");
+                var resolved = ResolveId(vm, id);
+                if (PluginsView.Current?.ViewOf(resolved) is not { } view) return Fail($"'{id}' is not open (plugin open {id})");
+                var script = Str(root, "script");
+                if (script.Length == 0) return Fail("script is required");
+                var raw = await view.InvokeScript("JSON.stringify((function(){return (" + script + ");})())");
+                var text = Unquote(raw);
+                JsonNode? value = null;
+                try { value = text.Length == 0 ? null : JsonNode.Parse(text); } catch (JsonException) { value = text; }
+                return new JsonObject { ["ok"] = true, ["id"] = resolved, ["value"] = value }.ToJsonString(Opts);
+            }
             case "capture":
             {
                 var (view, error) = await OpenAsync(vm, id, 20000);
@@ -203,6 +228,7 @@ internal static class PluginVerbs
             case "detach":
             case "dock":
             case "reload":
+            case "close":
                 if (args.Length < 2) { Console.Error.WriteLine($"Usage: plugin {verb} <id>"); return 1; }
                 payload["id"] = args[1];
                 break;
@@ -217,6 +243,11 @@ internal static class PluginVerbs
                 payload["id"] = args[1];
                 payload["op"] = args[2];
                 payload["args"] = args.Length > 3 ? string.Join(" ", args.Skip(3)) : "{}";
+                break;
+            case "eval":
+                if (args.Length < 3) { Console.Error.WriteLine("Usage: plugin eval <id> <js-expression>"); return 1; }
+                payload["id"] = args[1];
+                payload["script"] = string.Join(" ", args.Skip(2));
                 break;
             case "capture":
                 if (args.Length < 2) { Console.Error.WriteLine("Usage: plugin capture <id> [out.png]"); return 1; }
@@ -253,6 +284,10 @@ internal static class PluginVerbs
         Console.WriteLine("                                version before and after; --force reloads even when nothing changed");
         Console.WriteLine("  detach <id>                   Move the plugin into its own window (it keeps running)");
         Console.WriteLine("  dock <id>                     Put a detached plugin back on the Plugins page");
+        Console.WriteLine("  close <id>                    Close the plugin: its page is unloaded and stops (a detached window's");
+        Console.WriteLine("                                close box; opening another plugin closes the docked one)");
+        Console.WriteLine("  eval <id> <js-expression>     Evaluate a script in the open plugin's page, value back as JSON —");
+        Console.WriteLine("                                tests: plugin eval agent-stage \"AgentStagePages.show('monitor')\"");
         Console.WriteLine();
         Console.WriteLine("Output is one JSON object; exit code 0 when ok is true. Default --timeout is 90000 ms.");
     }

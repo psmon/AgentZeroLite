@@ -122,9 +122,15 @@ shows the sub-agents Claude Code, Codex and Hermes start as a crew around it. Wh
 garden harness ([harness-kakashi](https://github.com/psmon/harness-kakashi)), its experts are drawn as
 experts: a sub-agent launched as one is a hexagon labelled with its persona, and an expert the
 conversation takes on itself is an emblem worn at the avatar's side. Click an agent to jump
-to its terminal. Other official plugins — Voice Note (speech-to-text with speaker labels), Agent
-Band (live music recognition), token dashboards — install from the list on the same page, or from a
-GitHub folder or a `.zip`. A plugin can be detached into its own window.
+to its terminal. Its second page, **Monitor**, shows the progress of long jobs and the machine's load.
+A job (a backup, a render, a wait on a generator) shows up when it writes `.local/progress/<id>.json`
+in a workspace or one of its worktrees. The load panel shows CPU, GPU, memory, and each physical
+internal drive's free space and activity. Network and USB drives are left out. Switch pages with the
+header tabs or the 1 and 2 keys, or let them turn on their own every few seconds. Other official
+plugins — Voice Note (speech-to-text with speaker labels), Agent Band (live music recognition), token
+dashboards — install from the list on the same page, or from a GitHub folder or a `.zip`. One plugin
+runs on the page at a time; opening another closes it. A plugin detached into its own window keeps
+running until that window is closed.
 
 ### Command palette, budget and shortcuts
 

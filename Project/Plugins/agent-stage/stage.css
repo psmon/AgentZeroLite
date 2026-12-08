@@ -97,3 +97,46 @@ body { display: flex; flex-direction: column; }
 }
 .as-tip small { color: var(--dim); display: block; margin-top: 2px; }
 .as-tip small.garden { color: var(--garden); }
+
+/* ── pages ─────────────────────────────────────────────────────────────────
+   Each <section class="as-page"> is one page; pages.js shows one at a time. */
+.as-head { position: relative; }
+.as-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.as-page > main { flex: 1; min-height: 0; }
+.as-page.entering { animation: as-page-in .35s ease-out; }
+@keyframes as-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.as-pages { display: flex; gap: 4px; padding: 2px; background: #0f1219; border: 1px solid var(--line); border-radius: 9px; }
+.as-page-tab {
+  display: flex; align-items: center; gap: 5px;
+  font: inherit; font-size: 11px; color: var(--dim);
+  background: transparent; border: 0; border-radius: 7px; padding: 3px 9px; cursor: pointer;
+}
+.as-page-tab .n {
+  display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%;
+  font-size: 9px; font-weight: 700; color: var(--dim); border: 1px solid var(--line);
+}
+.as-page-tab:hover { color: var(--text); }
+.as-page-tab.on { color: var(--text); background: linear-gradient(180deg, #232a38, #1b212c); box-shadow: inset 0 0 0 1px #2f3747, 0 0 12px rgba(78,201,176,.15); }
+.as-page-tab.on .n { color: var(--bg); background: var(--teal); border-color: var(--teal); box-shadow: 0 0 8px var(--teal); }
+
+.as-rotate { display: flex; align-items: center; gap: 3px; }
+.as-num {
+  width: 42px; font: inherit; font-size: 11px; color: var(--text); text-align: right;
+  background: #0f1219; border: 1px solid var(--line); border-radius: 5px; padding: 1px 3px;
+}
+.as-num:disabled { opacity: .45; }
+
+/* the time to the next page, as a line under the header; its animation's end turns the page */
+.as-rotate-bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
+.as-rotate-bar i {
+  display: block; height: 100%; width: 0;
+  background: linear-gradient(90deg, transparent, var(--teal));
+  box-shadow: 0 0 6px var(--teal);
+}
+.as-rotate-bar.run i { animation: as-rotate linear forwards; }
+.as-rotate-bar.paused i { animation-play-state: paused; opacity: .45; }
+@keyframes as-rotate { from { width: 0; } to { width: 100%; } }
+
+body:not([data-page="stage"]) .stage-only { display: none; }
+.as-stat.jobs i { background: var(--teal); border-radius: 2px; box-shadow: 0 0 8px var(--teal); }

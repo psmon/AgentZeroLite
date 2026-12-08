@@ -5,40 +5,74 @@
   <title>Agent Stage · AgentZero Lite</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="stage.css" />
+  <link rel="stylesheet" href="monitor.css" />
   <!-- The host mounts every plugin under https://plugin.local/<id>/ and the bridge at zero.local. -->
   <script src="https://zero.local/common/zero-bridge.js"></script>
 </head>
-<body>
+<body data-page="stage">
   <header class="as-head">
     <div class="as-brand">
       <span class="as-logo">🎬</span>
       <span class="as-title">Agent Stage</span>
       <span id="as-mode" class="as-mode"></span>
     </div>
+    <!-- One tab per <section class="as-page"> below, built by pages.js. -->
+    <nav id="as-pages" class="as-pages" aria-label="Pages"></nav>
     <div class="as-stats">
       <span class="as-stat working"><i></i><b id="as-n-working">0</b> working</span>
       <span class="as-stat waiting"><i></i><b id="as-n-waiting">0</b> need you</span>
       <span class="as-stat done"><i></i><b id="as-n-done">0</b> done</span>
       <span id="as-crew" class="as-stat crew" hidden><i></i><b id="as-n-crew">0</b> sub-agents</span>
       <span id="as-garden" class="as-stat garden" hidden title="Garden-harness experts at work (Claude): launched as sub-agents or taken on by the conversation itself"><i></i><b id="as-n-experts">0</b> experts on duty</span>
+      <span id="as-jobs" class="as-stat jobs" hidden title="Long jobs reporting progress (.local/progress/*.json in a workspace)"><i></i><b id="as-n-jobs">0</b> jobs</span>
       <span class="as-stat total"><b id="as-n-total">0</b> sessions · <b id="as-n-ws">0</b> workspaces</span>
     </div>
     <div class="as-tools">
-      <label class="as-toggle" title="Also show workspaces with no running terminal">
+      <span class="as-rotate" title="Switch pages on their own every N seconds — paused while the pointer is over the page">
+        <label class="as-toggle"><input id="as-rotate" type="checkbox" /> auto</label>
+        <input id="as-rotate-sec" class="as-num" type="number" min="3" max="600" step="1" />s
+      </span>
+      <label class="as-toggle stage-only" title="Also show workspaces with no running terminal">
         <input id="as-all" type="checkbox" /> all workspaces
       </label>
-      <label class="as-toggle" title="Fewer particles, no screen shake">
+      <label class="as-toggle stage-only" title="Fewer particles, no screen shake">
         <input id="as-calm" type="checkbox" /> calm
       </label>
     </div>
+    <div id="as-rotate-bar" class="as-rotate-bar" hidden><i></i></div>
   </header>
 
-  <main id="as-stage" class="as-stage">
-    <canvas id="as-canvas"></canvas>
-    <div id="as-empty" class="as-empty" hidden></div>
-    <div id="as-tip" class="as-tip" hidden></div>
-  </main>
+  <!-- Page 1 — the stage: every terminal as an agent avatar. -->
+  <section class="as-page" data-page="stage" data-title="Stage" data-icon="🎬">
+    <main id="as-stage" class="as-stage">
+      <canvas id="as-canvas"></canvas>
+      <div id="as-empty" class="as-empty" hidden></div>
+      <div id="as-tip" class="as-tip" hidden></div>
+    </main>
+  </section>
 
+  <!-- Page 2 — the monitor: long jobs' progress and the machine's load. -->
+  <section class="as-page" data-page="monitor" data-title="Monitor" data-icon="📈" hidden>
+    <main class="mo-page">
+      <div class="mo-jobs-head">
+        <span class="mo-h">▍Jobs</span>
+        <span id="mo-jobs-summary" class="mo-sub"></span>
+      </div>
+      <div id="mo-jobs" class="mo-jobs"></div>
+      <footer class="mo-dock">
+        <div class="mo-gauges">
+          <div class="mo-gauge" data-key="cpu"><canvas></canvas><div class="mo-g-text"><b>CPU</b><span class="v">–</span><small></small></div></div>
+          <div class="mo-gauge" data-key="gpu"><canvas></canvas><div class="mo-g-text"><b>GPU</b><span class="v">–</span><small></small></div></div>
+          <div class="mo-gauge" data-key="mem"><canvas></canvas><div class="mo-g-text"><b>Memory</b><span class="v">–</span><small></small></div></div>
+        </div>
+        <div id="mo-drives" class="mo-drives"></div>
+        <div id="mo-sys-note" class="mo-sys-note" hidden></div>
+      </footer>
+    </main>
+  </section>
+
+  <script src="pages.js"></script>
   <script src="stage.js"></script>
+  <script src="monitor.js"></script>
 </body>
 </html>

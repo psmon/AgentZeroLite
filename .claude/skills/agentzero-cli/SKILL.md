@@ -152,7 +152,7 @@ Full, version-matched listing: `-cli help`. Grouped here by what they touch:
 | Hidden-desktop testing | `window status\|desktop <name>\|list\|press <button>\|capture [file]` (`--title`), launch with `--desktop <name>` | yes | Avalonia (Windows) |
 | Cost | `cost` (Avalonia: `[--all] [--json]`, by model + project vs the cap) | no (reads local DB) | both |
 | Web | `web open\|search\|read\|tabs` | yes | both (Avalonia: headless) |
-| MCP / plugins | `mcp list\|import\|refresh\|allow\|deny\|call`, `plugin list\|open\|call\|capture\|detach\|dock` | yes | Avalonia |
+| MCP / plugins | `mcp list\|import\|refresh\|allow\|deny\|call`, `plugin list\|open\|call\|eval\|capture\|detach\|dock\|close\|sync\|reload` | yes | Avalonia |
 | Self-test | `selftest pty\|ipc\|secrets\|all` | no | Avalonia |
 | Multi-agent | `orchestrate list\|create\|status\|run` | run: yes · rest: no | WPF |
 | Scheduling | `automation create\|list\|remove\|due` | no (GUI scheduler fires them) | WPF |

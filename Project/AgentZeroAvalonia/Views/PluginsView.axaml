@@ -139,6 +139,12 @@
                         <Button x:Name="DockBackButton" Content="↩ Dock back" />
                     </StackPanel>
                 </StackPanel>
+                <!-- Shown when the selected plugin was closed (its detached window's close box). -->
+                <StackPanel x:Name="ClosedNote" IsVisible="False" Spacing="10"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock x:Name="ClosedText" HorizontalAlignment="Center" Foreground="{DynamicResource TextDim}" />
+                    <Button x:Name="OpenClosedButton" Content="▶ Open" HorizontalAlignment="Center" />
+                </StackPanel>
             </Panel>
         </DockPanel>
     </Grid>

@@ -1,0 +1,154 @@
+/* Agent Stage — page 2, the monitor. Same palette as the stage (stage.css :root). */
+.mo-page {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  background:
+    radial-gradient(1200px 500px at 15% -10%, rgba(78,201,176,.07), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(55,148,255,.06), transparent 60%),
+    var(--bg);
+}
+
+/* ── jobs ─────────────────────────────────────────────────────────────── */
+.mo-jobs-head { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px 6px; }
+.mo-h { font-weight: 700; color: var(--teal); letter-spacing: .4px; }
+.mo-sub { font-size: 12px; color: var(--dim); }
+.mo-sub b { color: var(--text); font-weight: 600; }
+
+.mo-jobs {
+  flex: 1; min-height: 0; overflow: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-content: start;
+  grid-auto-rows: max-content;   /* a card clips its glow (overflow: hidden), which lets an auto row shrink below it in a short window */
+  gap: 12px; padding: 6px 16px 14px;
+}
+.mo-jobs::-webkit-scrollbar { width: 8px; }
+.mo-jobs::-webkit-scrollbar-thumb { background: #262c38; border-radius: 4px; }
+
+.mo-card {
+  --c: var(--teal);
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #161b25, #12161e);
+  border: 1px solid #232a37; border-radius: 12px; padding: 12px 14px 11px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03);
+}
+.mo-card::before {     /* the state's light along the left edge */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--c); box-shadow: 0 0 14px var(--c);
+}
+.mo-card.running { border-color: color-mix(in srgb, var(--c) 30%, #232a37); }
+.mo-card.done    { --c: #3ddc7a; }
+.mo-card.failed  { --c: #ff5c5c; }
+.mo-card.stale   { --c: #f5c542; }
+.mo-card.done, .mo-card.failed { opacity: .78; }
+
+.mo-top { display: flex; align-items: flex-start; gap: 10px; }
+.mo-ico {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent), 0 0 14px color-mix(in srgb, var(--c) 30%, transparent);
+}
+.mo-card.running:not(.stale) .mo-ico::after {   /* the thinking ring of the stage's avatars */
+  content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid transparent; border-top-color: var(--c); animation: mo-spin 1.1s linear infinite;
+}
+.mo-ico { position: relative; }
+@keyframes mo-spin { to { transform: rotate(360deg); } }
+
+.mo-title { flex: 1; min-width: 0; }
+.mo-title b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mo-where { display: flex; gap: 6px; margin-top: 3px; font-size: 10.5px; color: var(--dim); flex-wrap: wrap; }
+.mo-chip {
+  padding: 1px 7px; border-radius: 8px; font-size: 10px;
+  color: hsl(var(--h), 70%, 75%); background: hsla(var(--h), 60%, 50%, .13);
+  box-shadow: inset 0 0 0 1px hsla(var(--h), 60%, 60%, .3);
+}
+.mo-pct {
+  font-size: 22px; font-weight: 700; line-height: 1; color: var(--c);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); font-variant-numeric: tabular-nums;
+}
+.mo-pct small { font-size: 12px; opacity: .8; }
+
+.mo-phase { margin-top: 9px; font-size: 12px; color: var(--text); }
+
+.mo-bar {
+  position: relative; height: 8px; margin-top: 8px; border-radius: 6px; overflow: hidden;
+  background: #0c0f15; box-shadow: inset 0 0 0 1px #20262f;
+}
+.mo-bar > i {
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px;
+  background: linear-gradient(90deg, #00b4d8, #14d896 70%, #8fdc45);
+  box-shadow: 0 0 10px rgba(20,216,150,.55);
+  transition: width .8s ease;
+}
+.mo-card.running:not(.stale) .mo-bar > i::after {     /* a shimmer running along the filled part */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+  background-size: 40% 100%; background-repeat: no-repeat;
+  animation: mo-shimmer 1.8s ease-in-out infinite;
+}
+@keyframes mo-shimmer { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.mo-card.done .mo-bar > i { background: #3ddc7a; }
+.mo-card.failed .mo-bar > i { background: #ff5c5c; box-shadow: 0 0 10px rgba(255,92,92,.5); }
+.mo-card.stale .mo-bar > i { background: #f5c542; box-shadow: none; }
+
+.mo-bar.sweep > i {      /* no total: a block that goes back and forth — "waiting to finish" */
+  width: 26%; background: linear-gradient(90deg, transparent, var(--c), transparent);
+  animation: mo-sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes mo-sweep { from { left: 0; } to { left: 74%; } }
+
+.mo-dots { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.mo-dots i { width: 7px; height: 7px; border-radius: 50%; background: #2a313d; }
+.mo-dots i.on { background: #3ddc7a; box-shadow: 0 0 5px rgba(61,220,122,.6); }
+.mo-dots i.now { background: var(--c); box-shadow: 0 0 8px var(--c); animation: mo-blink 1s ease-in-out infinite; }
+@keyframes mo-blink { 50% { opacity: .35; } }
+
+.mo-count { margin-top: 7px; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.mo-count b { color: var(--text); font-weight: 600; }
+.mo-wait { margin-top: 7px; font-size: 12px; color: var(--c); }
+.mo-detail { margin-top: 5px; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mo-time { margin-top: 8px; font-size: 11px; color: var(--dim); display: flex; gap: 12px; flex-wrap: wrap; }
+.mo-time .warn { color: #f5c542; font-weight: 400; }
+
+.mo-empty {
+  grid-column: 1 / -1; margin: 30px auto; max-width: 520px; text-align: center;
+  color: var(--dim); font-size: 13px; line-height: 1.7;
+}
+.mo-empty .big { font-size: 34px; opacity: .6; display: block; margin-bottom: 6px; }
+.mo-empty code { color: var(--teal); background: #121722; padding: 1px 5px; border-radius: 4px; }
+
+/* ── the dock: system load, pinned to the bottom ───────────────────────── */
+.mo-dock {
+  flex: none; display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap;
+  padding: 12px 16px; border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, #12161e, #0f1218);
+}
+.mo-gauges { display: flex; gap: 10px; }
+.mo-gauge {
+  --c: #3ddc7a;
+  position: relative; width: 150px; height: 84px; border-radius: 10px; overflow: hidden;
+  background: #121620; box-shadow: inset 0 0 0 1px #222936;
+}
+.mo-gauge canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mo-g-text { position: absolute; left: 10px; top: 8px; display: flex; flex-direction: column; pointer-events: none; }
+.mo-g-text b { font-size: 10.5px; color: var(--dim); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+.mo-g-text .v {
+  font-size: 22px; font-weight: 700; color: var(--c); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--c) 50%, transparent);
+}
+.mo-g-text small { font-size: 10px; color: var(--dim); }
+
+.mo-drives { flex: 1; min-width: 260px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: center; }
+.mo-drive {
+  --c: #3ddc7a;
+  padding: 7px 10px; border-radius: 9px; background: #121620; box-shadow: inset 0 0 0 1px #222936;
+}
+.mo-drive .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 11px; color: var(--dim); }
+.mo-drive .row b { color: var(--text); font-size: 12.5px; }
+.mo-drive .row .free { color: var(--c); font-variant-numeric: tabular-nums; }
+.mo-drive .bar { height: 6px; margin: 5px 0 4px; border-radius: 4px; background: #0c0f15; overflow: hidden; }
+.mo-drive .bar i { display: block; height: 100%; background: var(--c); box-shadow: 0 0 8px var(--c); transition: width .8s ease; }
+.mo-drive .act { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--dim); }
+.mo-drive .act .m { flex: 1; height: 3px; border-radius: 2px; background: #1a1f29; overflow: hidden; }
+.mo-drive .act .m i { display: block; height: 100%; background: var(--blue); box-shadow: 0 0 6px var(--blue); transition: width .6s ease; }
+
+.mo-sys-note { width: 100%; font-size: 11px; color: #f5c542; }

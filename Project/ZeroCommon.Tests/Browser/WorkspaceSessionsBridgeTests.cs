@@ -10,6 +10,7 @@ namespace ZeroCommon.Tests.Browser;
 /// so every case lives in this one class (xUnit runs a class's tests one at a time) and resets it.
 /// </summary>
 [Trait("Category", "ZeroBridge")]
+[Collection(WorkspaceSessionsFeedCollection.Name)]
 public sealed class WorkspaceSessionsBridgeTests : IDisposable
 {
     private sealed class NoHost : IZeroBridgeHost
@@ -132,4 +133,11 @@ public sealed class WorkspaceSessionsBridgeTests : IDisposable
         Assert.Equal("done-seen", WorkspaceSessionsFeed.StateOf(new TerminalAgentState(0, 0, "x", AgentActivity.Done, true, null)));
         Assert.Equal("blocked", WorkspaceSessionsFeed.StateOf(new TerminalAgentState(0, 0, "x", AgentActivity.Blocked, false, null)));
     }
+}
+
+/// <summary>The feed is process-wide: its tests (sessions.list, monitor.jobs) run one class at a time.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WorkspaceSessionsFeedCollection
+{
+    public const string Name = "WorkspaceSessionsFeed";
 }

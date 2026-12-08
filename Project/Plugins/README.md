@@ -233,6 +233,31 @@ each one runs and the state detected for it. There is no `zero.sessions` helper 
 > workspace and an animated avatar per terminal, a Claude avatar's sub-agents as a crew around it,
 > `sessions.focus` on click.
 
+### 6) Monitor (`monitor.*`) — Avalonia host first
+
+Long jobs' progress and the machine's load — what Agent Stage's Monitor page draws. Sampled **on
+request only**: the host opens its counters on the first `monitor.system` and closes them when the
+asking plugin is closed (its bridge is disposed) or after 60 s with no request. Ask on a steady
+cadence for as long as the plugin is open; do not stop and start with your own pages.
+
+| Call | Returns | Notes |
+|---|---|---|
+| `zero.invoke('monitor.system')` | `{ supported, at, cpu, gpu, memUsedGb, memTotalGb, drives: [{ name, label, model, freeGb, totalGb, active, bytesPerSec }], note? }` | Windows. `cpu` = `Processor Information(_Total)\% Processor Utility` (Task Manager's figure); `gpu` = `GPU Engine` utilisation summed over every process per engine type, the busiest type; `null` when unread. `drives`: physical internal only — fixed drives whose disk is not on USB / SD / MMC / a file-backed virtual disk (network drives are not fixed). `active` = 100 − `% Idle Time`. A faster caller than once a second gets the cached sample. `supported: false` elsewhere. |
+| `zero.invoke('monitor.jobs')` | `{ supported, dir, folders, jobs: [{ id, workspace, folder, tree?, title, state, phase?, done?, total?, unit?, detail?, startedAt?, ageMs, elapsedMs }] }` | The progress files under every published workspace, its `.claude/worktrees/*` and the worktree a tab's agent works in. Running first, then the most recently written; an ended job (`done` / `failed`) is listed for 30 min after its last write. `tree` names the worktree when the file is not in the workspace's own folder. |
+
+**The progress-file convention** (music-harness' progress-pane mod, `harness/knowledge/tools/long-job-progress.md`
+there): a job writes `<its folder>/.local/progress/{id}.json` — to `{id}.json.tmp` first, then a rename,
+so a reader never sees half a file:
+
+```json
+{ "title": "Backup F", "state": "running", "phase": "copy: songs",
+  "done": 4.9, "total": 18, "unit": "GB", "detail": "3.2 MB/s", "startedAt": "2026-12-09T10:00:00+09:00" }
+```
+
+`done` + `total` → a bar and a percentage (and step dots when `total` ≤ 60 is a whole number); no
+`total` → "waiting to finish" with the elapsed time. A running job whose file has not changed for
+10 min is shown as possibly stuck.
+
 ---
 
 ## Shipped plugins (catalogue)
@@ -241,7 +266,7 @@ each one runs and the state detected for it. There is no `zero.sessions` helper 
 |---|---|---|
 | `voice-note/` | shipped (M0008) | `note.*` VAD-gated capture + `summarize` chunked recursion. 3-tier IndexedDB storage (raw timeline / summary / meta). Per-utterance auto-transcript stream. |
 | `token-monitor/` | shipped (M0009) | `tokens.*` read-only dashboard. Cards, vanilla-canvas time-series chart, by-vendor/account/project tables, alias inline rename, Reset & Re-scan, `tokens.tick` auto-refresh. |
-| `agent-stage/` | shipped | `sessions.list` / `sessions.focus`. A zone per workspace (hue from its path, the active one framed in teal) and an avatar per terminal (Claude ✳, Codex ◆, AgentOne ❖, Netclaw ✦, Hermes — its own desktop icon, `img/hermes.png`, MIT, see `img/NOTICE.md` —, shell ›_) whose motion follows the detected state — thinking ring, orbiting sparks, rising code glyphs and typing bars while working; a red pulse when it needs you; a burst when it finishes. The label is the tab's title, led by the agent's name when the title does not say it (`Hermes · PW5`). An agent that moved to a worktree carries its three-character tag on the avatar's lower-right corner (`AD`, tinted per tree; the full name is in the tooltip). A Claude, Codex or Hermes session's sub-agents form a crew above its avatar: each flies out from its parent along a tether (dots flow while it works), nested ones fan out beyond the sub-agent that started them, a finished one sends a comet back and fades; ⑂ n counts the working crew, hover shows type · task · last tool · elapsed. A Claude working in a garden harness (harness-kakashi) wears the garden's mark ❀ (its name is beside the workspace's too); an expert sub-agent is a gold-rimmed hexagon on a vine-green tether, labelled with its persona (작사가, Security Guard); an expert the conversation takes on itself is a hexagonal emblem strapped to the avatar's side for that turn, sent back as a comet when the turn ends; the header counts "experts on duty". At most 5 experts are drawn per avatar — past that the finished ones leave first, oldest first, and a "+N" chip (names in the tooltip) stands for the rest. Click → that terminal. `?demo` (or opened outside the app) runs on simulated sessions. Avalonia host only. |
+| `agent-stage/` | shipped | `sessions.list` / `sessions.focus`. A zone per workspace (hue from its path, the active one framed in teal) and an avatar per terminal (Claude ✳, Codex ◆, AgentOne ❖, Netclaw ✦, Hermes — its own desktop icon, `img/hermes.png`, MIT, see `img/NOTICE.md` —, shell ›_) whose motion follows the detected state — thinking ring, orbiting sparks, rising code glyphs and typing bars while working; a red pulse when it needs you; a burst when it finishes. The label is the tab's title, led by the agent's name when the title does not say it (`Hermes · PW5`). An agent that moved to a worktree carries its three-character tag on the avatar's lower-right corner (`AD`, tinted per tree; the full name is in the tooltip). A Claude, Codex or Hermes session's sub-agents form a crew above its avatar: each flies out from its parent along a tether (dots flow while it works), nested ones fan out beyond the sub-agent that started them, a finished one sends a comet back and fades; ⑂ n counts the working crew, hover shows type · task · last tool · elapsed. A Claude working in a garden harness (harness-kakashi) wears the garden's mark ❀ (its name is beside the workspace's too); an expert sub-agent is a gold-rimmed hexagon on a vine-green tether, labelled with its persona (작사가, Security Guard); an expert the conversation takes on itself is a hexagonal emblem strapped to the avatar's side for that turn, sent back as a comet when the turn ends; the header counts "experts on duty". At most 5 experts are drawn per avatar — past that the finished ones leave first, oldest first, and a "+N" chip (names in the tooltip) stands for the rest. Click → that terminal. **Pages** (`pages.js`: one per `<section class="as-page">`, so another monitor is one more section and script): ① Stage, ② **Monitor** (`monitor.js`, `monitor.*`) — a card per long job (gradient bar with a shimmer while it runs, step dots, phase, detail, elapsed and time left, a sweep for "waiting to finish", amber when silent 10 min) and a dock of CPU / GPU / memory gauges with a 3-minute trace and the physical internal drives (free space, % busy, throughput), coloured by the operator's thresholds (CPU 60 / 80, GPU 80 / 95, memory 75 / 90, drive used 80 / 90). Header tabs, keys 1–9 and `[` `]`; **auto** turns the page every N s (3–600, remembered), the line under the header being the clock, held while the pointer is over the page. The stage draws only while its page is shown. `?demo` (or opened outside the app) runs on simulated sessions and jobs; `?page=monitor` opens on page 2. Avalonia host only. |
 | `agent-band/` | shipped (M0025) | `music.*` live AST AudioSet classifier + log-banded spectrum. Vanilla Canvas 2D stage with performer sprite registry (4-frame idle/play animation), label→sprite regex mapping (19 performers: strings/woodwinds/brass/keys/percussion/vocals), 3 selectable backgrounds. ~330 LOC plugin code, ~250 LOC host bridge. |
 
 ## Built-in reference samples (in-app, not in `Project/Plugins/`)

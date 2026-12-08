@@ -64,6 +64,8 @@ internal sealed class PluginBridge : IZeroBridgeHost, IDisposable
         try { _web.NavigationStarted -= OnNavigationStarted; } catch { }
         try { _web.NavigationCompleted -= OnNavigationCompleted; } catch { }
         _events.Dispose();
+        // The plugin is closed: whatever it had the host sample for it stops now.
+        Agent.Common.Monitoring.SystemMonitor.Release(this);
     }
 
     // ── page → host ──

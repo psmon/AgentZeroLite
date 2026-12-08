@@ -8,7 +8,8 @@ namespace AgentZeroAvalonia.Views;
 /// One plugin detached from the Plugins page into a window of its own — for running a
 /// plugin as a side window next to the terminals. It holds the plugin's existing
 /// <see cref="NativeWebView"/> (moved, not recreated), so a playing band, a running voice
-/// note or a half-filled form carries on; closing the window docks it back.
+/// note or a half-filled form carries on; ↩ Dock back returns it to the page, and the close
+/// box closes the plugin (its page is unloaded).
 ///
 /// Pin (always on top), opacity and the window's rect are remembered per plugin in the file
 /// the WPF host's floating window uses (<see cref="PluginWindowPrefs"/>), in device-independent
@@ -23,8 +24,15 @@ public partial class PluginWindow : Window
     /// <summary>Set while the page itself closes the window (dock, uninstall, shutdown), so it does not re-dock.</summary>
     public bool ClosingProgrammatically { get; set; }
 
-    /// <summary>The user wants the plugin back on the page (strip button or the close box).</summary>
+    /// <summary>The user wants the plugin back on the page (the strip's ↩ Dock back).</summary>
     public event Action? DockRequested;
+
+    /// <summary>
+    /// The close box: the user is done with the plugin — the page unloads it and everything it was
+    /// doing stops (operator, 2026-12-09: a detached plugin is closed by its window's close box; it
+    /// used to dock back, which kept Agent Stage's monitor sampling on a page nobody had open).
+    /// </summary>
+    public event Action? CloseRequested;
 
     /// <summary>⟳ in the strip.</summary>
     public event Action? ReloadRequested;
@@ -79,7 +87,7 @@ public partial class PluginWindow : Window
                                                         or WindowCloseReason.OSShutdown)
                 return;
             e.Cancel = true;
-            DockRequested?.Invoke();
+            CloseRequested?.Invoke();
         };
     }
 

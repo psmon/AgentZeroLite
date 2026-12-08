@@ -11,12 +11,15 @@ using Avalonia.Threading;
 namespace AgentZeroAvalonia.Views;
 
 /// <summary>
-/// Hosts the plugin web views. As in the WPF WebDev page, each plugin gets its own
-/// <see cref="NativeWebView"/> the first time it is opened and keeps it — switching is a
-/// visibility flip, so a playing band or a running voice note survives a look at another
-/// plugin. All views share one <see cref="PluginBrowserCore"/> (one chat session, one MP3
-/// scan job), one loopback server and one browser profile, so plugins see consistent state.
-/// Nothing is created until the page is first shown.
+/// Hosts the plugin web views. <b>One docked plugin is loaded at a time</b> (operator, 2026-12-09:
+/// ten plugins looked at must not be ten pages running): opening another plugin closes the docked
+/// one — its <see cref="NativeWebView"/> and bridge are disposed, so its polling, its timers and
+/// what it asked the host for (Agent Stage's monitor counters) stop. A plugin that should keep
+/// running beside the terminals is detached into its own window, and runs until that window's close
+/// box. (The WPF WebDev page, and this one before, kept every opened view and flipped visibility.)
+/// All views share one <see cref="PluginBrowserCore"/> (one chat session, one MP3 scan job), one
+/// loopback server and one browser profile, so plugins see consistent state. Nothing is created
+/// until the page is first shown.
 /// </summary>
 public partial class PluginsView : UserControl
 {
@@ -32,6 +35,8 @@ public partial class PluginsView : UserControl
     private readonly Dictionary<string, Slot> _slots = new();
     /// <summary>Plugins detached into their own window, by id; their view lives there, not in <c>ViewHost</c>.</summary>
     private readonly Dictionary<string, PluginWindow> _floating = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Plugins closed by the user while selected — shown as "closed" until opened again.</summary>
+    private readonly HashSet<string> _closed = new(StringComparer.OrdinalIgnoreCase);
     private PluginsViewModel? _vm;
     private PluginBrowserCore? _core;
     private Slot? _active;
@@ -53,6 +58,12 @@ public partial class PluginsView : UserControl
             if (_vm?.Selected is { } s && _floating.TryGetValue(s.Id, out var w)) Services.DesktopPin.Activate(w);
         };
         DockBackButton.Click += (_, _) => { if (_vm?.Selected is { } s) Dock(s.Id); };
+        OpenClosedButton.Click += (_, _) =>
+        {
+            if (_vm?.Selected is not { } s) return;
+            _closed.Remove(s.Id);
+            ShowSelected();
+        };
         DataContextChanged += (_, _) => Bind(DataContext as PluginsViewModel);
         Current = this;
     }
@@ -89,12 +100,37 @@ public partial class PluginsView : UserControl
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PluginsViewModel.Selected) && _shown) ShowSelected();
+        if (e.PropertyName != nameof(PluginsViewModel.Selected)) return;
+        // Picking a plugin in the list opens it, closed or not.
+        if (_vm?.Selected is { } picked) _closed.Remove(picked.Id);
+        if (_shown) ShowSelected();
     }
 
     private void ShowSelected()
     {
         if (_vm?.Selected is not { } sample) return;
+
+        // A docked plugin is closed when another one is opened (operator, 2026-12-09): its page is
+        // unloaded, so what it was doing — Agent Stage's polling and its monitor's counters — stops.
+        // A detached one keeps running in its window until that window's close box.
+        if (_active is { } previous && !ReferenceEquals(_slots.GetValueOrDefault(sample.Id), previous)
+            && IdOf(previous) is { } previousId && !_floating.ContainsKey(previousId))
+        {
+            Release(previousId);
+            AppLogger.Log($"[Plugins] closed '{previousId}' — '{sample.Id}' was opened");
+        }
+
+        ClosedNote.IsVisible = _closed.Contains(sample.Id);
+        if (ClosedNote.IsVisible)
+        {
+            ClosedText.Text = $"{sample.DisplayName} is closed";
+            DetachedNote.IsVisible = false;
+            DetachButton.Content = "⧉ Detach";
+            foreach (var (id, s) in _slots)
+                if (!_floating.ContainsKey(id)) s.View.IsVisible = false;
+            return;
+        }
+
         if (!_slots.TryGetValue(sample.Id, out var slot))
         {
             slot = Mount(sample);
@@ -136,6 +172,7 @@ public partial class PluginsView : UserControl
         var window = new PluginWindow(sample.Id, sample.DisplayName);
         window.Hold(slot.View);
         window.DockRequested += () => Dock(sample.Id);
+        window.CloseRequested += () => Close(sample.Id);
         window.ReloadRequested += () =>
         {
             try { slot.View.Refresh(); } catch (Exception ex) { AppLogger.Log($"[Plugins] reload failed: {ex.Message}"); }
@@ -157,16 +194,40 @@ public partial class PluginsView : UserControl
         if (window.Release() is { } view)
         {
             ViewHost.Children.Add(view);
-            view.IsVisible = _vm?.Selected is { } s && string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase);
+            view.IsVisible = false;   // ShowSelected decides
         }
         window.ClosingProgrammatically = true;
         window.Close();
         AppLogger.Log($"[Plugins] docked '{id}' back into the page | floating={_floating.Count}");
-        if (_vm?.Selected is not null) ShowSelected();
+        // One docked plugin at a time: the one docked back becomes the page's plugin, and the
+        // docked one it replaces is closed (ShowSelected, through the selection change).
+        var sample = _vm?.Samples.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (_vm is not null && sample is not null && !ReferenceEquals(_vm.Selected, sample)) _vm.Selected = sample;
+        else if (_vm?.Selected is not null) ShowSelected();
         return true;
     }
 
     internal IEnumerable<string> DetachedIds => _floating.Keys;
+
+    /// <summary>
+    /// Close a plugin: its window (if detached) and its page go, and everything it was doing stops.
+    /// Its list entry stays selected with "▶ Open"; picking it again opens it afresh.
+    /// </summary>
+    internal bool Close(string id)
+    {
+        if (!_slots.ContainsKey(id) && !_floating.ContainsKey(id)) return false;
+        Release(id);
+        _closed.Add(id);
+        AppLogger.Log($"[Plugins] closed '{id}' | open={_slots.Count}");
+        if (_vm?.Selected is not null) ShowSelected();
+        return true;
+    }
+
+    private string? IdOf(Slot slot)
+    {
+        foreach (var (id, s) in _slots) if (ReferenceEquals(s, slot)) return id;
+        return null;
+    }
 
     /// <summary>Close a detached plugin's window without docking (uninstall, shutdown).</summary>
     private void CloseFloating(string id)
@@ -241,8 +302,10 @@ public partial class PluginsView : UserControl
         if (_vm is null) return (null, "the Plugins page is not ready");
         var sample = _vm.Samples.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
         if (sample is null) return (null, $"no plugin '{id}' (see plugin list)");
+        var reopen = _closed.Remove(sample.Id) && ReferenceEquals(_vm.Selected, sample);
         _vm.Selected = sample;
         if (!_shown) OnShown();
+        else if (reopen) ShowSelected();
         if (!_slots.TryGetValue(sample.Id, out var slot)) return (null, $"could not open '{id}' — see the app log");
         var finished = await Task.WhenAny(slot.Loaded.Task, Task.Delay(timeout));
         if (finished != slot.Loaded.Task) return (slot.View, "timed out waiting for the page to load");
@@ -253,6 +316,9 @@ public partial class PluginsView : UserControl
         => _slots.TryGetValue(id, out var slot) ? slot.Bridge.CaptureFramePngAsync() : Task.FromResult<byte[]?>(null);
 
     internal IEnumerable<string> OpenIds => _slots.Keys;
+
+    /// <summary>An open plugin's web view (docked or detached), for <c>-cli plugin eval</c>.</summary>
+    internal NativeWebView? ViewOf(string id) => _slots.TryGetValue(id, out var slot) ? slot.View : null;
 
     /// <summary>Reload an open plugin's page where it is (docked or in its own window); false when it is not open.</summary>
     internal bool Reload(string id)
