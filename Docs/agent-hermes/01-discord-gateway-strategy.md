@@ -70,7 +70,7 @@
 | 인증 | 8자리 PIN(5분, 1회) → 256비트 토큰(해시만 저장) | Discord 계정(2FA) + 소유자 ID |
 | 탭 수명 | 이미 시작된 탭에 붙기만 | 새 탭·깨우기·resume 까지 |
 | 액터 | `/user/stage/remote` 허브 + 세션별 액터, 호스트 경계 `IRemoteTerminals` | **같은 패턴** `/user/stage/chat` + 스레드별 액터, `IChatTerminals` |
-| 빌드 플래그 | `IncludeRemote` / `REMOTE_CONTROL` (Store 제외) | `IncludeChatGateway` / `CHAT_GATEWAY` (Store 제외) |
+| 빌드 플래그 | `IncludeRemote` / `REMOTE_CONTROL` (Store 둘 다 제외) | `IncludeChatGateway` / `CHAT_GATEWAY` (**MS Store 포함**, Mac App Store 만 제외 — 아래 "에디션") |
 
 **묶음이 아니라 렌더링**: 원시 출력을 N초씩 모아 보내는 것(batching)으로는 안 된다. 스피너 한 바퀴는
 `⠋ Working␍⠙ Working␍⠹ Working…`, PSReadLine·TUI 는 `ESC[2A` 같은 커서 이동으로 같은 자리를 덮어쓴다 —
@@ -195,8 +195,31 @@ AgentZeroAvalonia (GUI 프로세스)
   권한으로 조정한다는 점을 설정 화면과 문서에 한 줄로 명시한다.
 - 봇 토큰은 `SecretProtection` 으로 봉인. Message Content intent(privileged)는 개발자 포털에서 켜야 함 —
   꺼져 있으면 봇이 오프라인이 되므로 연결 실패 메시지에 그 안내.
-- **빌드 플래그** `IncludeChatGateway` → `CHAT_GATEWAY` (Remote 의 `IncludeRemote` 와 같은 방식). Store
-  에디션(MSIX, Mac App Store)은 처음엔 끈다 — 외부 서비스로 셸 제어는 심사 질문이다.
+- **빌드 플래그** `IncludeChatGateway` → `CHAT_GATEWAY` (Remote 의 `IncludeRemote` 와 같은 방식).
+
+## 에디션 (operator 결정, 2026-12-08)
+
+| 에디션 | Discord 리모트 | 비고 |
+|--------|---------------|------|
+| **Microsoft Store (MSIX)** | **포함** — 이 기능은 중요하다 | `build-msix.ps1` 는 `IncludeChatGateway` 를 끄지 않는다 (Remote 는 계속 뺀다) |
+| Windows 다운로드 (Setup / zip) | 포함 | |
+| macOS 다운로드 (Developer ID .pkg) | **지원 예정** | 코드는 크로스플랫폼(Discord.Net), 사람의 `macos-smoke.md` 확인 뒤 공지 |
+| **Mac App Store** | **미지원** | `build-appstore.sh` 가 `-p:IncludeChatGateway=false` 로 빼고, 남아 있으면 거부 (Remote 와 같은 검사) |
+| Linux (.deb / tar.gz) | 다운로드와 같이 포함 | |
+
+**웹 리모트와 달리 Store 에 넣는 이유** — 웹 리모트는 PC 가 포트를 열고 **들어오는 연결을 기다린다**(LAN
+리스너, PIN·토큰 인증을 우리가 책임진다). 그래서 Store 에디션에서 뺐다. Discord 리모트는 **나가는 연결만**
+쓰고(리스닝 포트 없음), 계정 인증·2FA·가시성은 Discord 가 맡으며 앱은 소유자 ID 하나만 조작을 허락한다.
+Hermes 를 비롯한 여러 에이전트가 원격 제어를 이 형태(Discord · Telegram 연동)로 붙이고 있다 — 사용자에게도,
+심사에도 익숙한 방식이다.
+
+**MS Store 심사 대비** (제출 기록은 `Docs/avalonia-v2/microsoft-store.md`): 인증 노트에 쓸 것 —
+① 사용자가 봇 토큰과 소유자 ID 를 넣기 전에는 아무 연결도 하지 않는다(기본 꺼짐), ② 나가는 WSS 하나
+(`gateway.discord.gg`), 들어오는 포트 없음, ③ 조작은 설정한 소유자 계정만, 다른 사람은 보기만, ④ 토큰은
+DPAPI 로 봉인. Store 패키지는 터미널 탭을 desktop-app breakaway 로 띄우므로 Discord 에서 친 명령도 사용자
+프로필에서 돈다 — 탭을 직접 쓰는 것과 같다.
+
+**다음 플랫폼**: Telegram — 어댑터 인터페이스(R1) 위에 두 번째 구현으로. 범위·시기는 미정.
 
 ## 열린 질문 (operator 결정)
 
