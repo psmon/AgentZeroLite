@@ -121,6 +121,10 @@ body.os-mac #install .grid .mac-card{order:-1}
 .cmd-table th{background:var(--bg-panel);color:var(--cyan);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
 .cmd-table td:first-child{font-family:var(--mono);color:var(--mint);white-space:nowrap;font-size:12px}
 .cmd-table td:last-child{color:var(--text-soft)}
+/* edition matrix — its feature names wrap and its long data paths break, or the table pushes the page sideways */
+.matrix td:first-child{white-space:normal;min-width:150px}
+.matrix td code{overflow-wrap:anywhere}
+@media (max-width:900px){ .matrix{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch} }
 
 /* ─── Footer ─── */
 footer{max-width:1100px;margin:60px auto 40px;padding:24px;border-top:1px solid var(--border-dim);color:var(--text-dim);font-size:12.5px;display:flex;gap:20px;flex-wrap:wrap;align-items:center}
@@ -185,7 +189,9 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
 @media (max-width:900px){ .cc-wrap{grid-template-columns:1fr} .cc-strip{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .rm-legend{list-style:none;padding:0;margin:14px 0 0}
 .rm-legend li{display:flex;gap:10px;align-items:flex-start;margin:0 0 11px;line-height:1.6}
-@media (max-width:900px){ .two,.grid.g2{grid-template-columns:1fr} #remote > div{grid-template-columns:1fr !important} }
+/* Remote / Discord — the phone drawing beside its legend; stacked below 900px so the legend is never squeezed into a sliver */
+.rm-wrap{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:30px;align-items:start}
+@media (max-width:900px){ .two,.grid.g2{grid-template-columns:1fr} .rm-wrap{grid-template-columns:minmax(0,1fr);gap:18px} .rm-wrap > .rm-phone{justify-self:center} }
 
 /* ─── Responsive ─── */
 /* tablet — light compaction */
@@ -246,10 +252,20 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
   pre{padding:12px;font-size:12px}
 
   /* tables — scroll inside the table so the page doesn't side-scroll */
-  .cmd-table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:12px}
-  .cmd-table thead,.cmd-table tbody{display:table;width:100%;min-width:520px}
+  .cmd-table{font-size:12px}
   .cmd-table th,.cmd-table td{padding:8px 10px}
   .cmd-table td:first-child{font-size:11.5px}
+  /* CLI table — each row stacks: the command, then what it does */
+  .cli-table thead{display:none}
+  .cli-table,.cli-table tbody,.cli-table tr,.cli-table td{display:block;width:100%}
+  .cli-table tr{padding:9px 0;border-bottom:1px solid var(--border-dim)}
+  .cli-table td{padding:0;border:0}
+  .cli-table td:first-child{white-space:normal;margin-bottom:3px}
+  /* edition matrix — scrolls inside itself; thead/tbody stay one table so the columns line up,
+     and the feature column stays pinned while the editions scroll */
+  .matrix th,.matrix td{min-width:110px}
+  .matrix td:first-child,.matrix th:first-child{position:sticky;left:0;z-index:1;background:var(--bg-deep);min-width:128px;max-width:150px;box-shadow:1px 0 0 var(--border-dim)}
+  .matrix th:first-child{background:var(--bg-panel)}
 
   /* demo frames — override inline aspect-ratio so width can't blow past viewport */
   .demo-frame{aspect-ratio:auto !important;min-height:420px !important;width:100%}
@@ -536,7 +552,7 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
 <section class="section" id="remote">
   <h2 class="ko">📡 웹 브라우저로 터미널 제어 — 리모트 (다운로드판)</h2>
   <h2 class="en">📡 Drive your terminals from a web browser — Remote (download edition)</h2>
-  <div style="display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:30px;align-items:start">
+  <div class="rm-wrap">
     <div class="rm-phone" role="img" aria-label="Illustration of the Remote web client on a phone: terminal picker, the PC terminal's screen, phone key bar and a send field">
       <div class="rm-screen">
         <div class="rm-top"><span class="rm-n">1</span><span class="rm-brand">AgentZero <b>Remote</b></span><span class="rm-ok" title="connected">●</span><span class="rm-select">my-app/Claude ▾</span></div>
@@ -579,7 +595,7 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
 <section class="section" id="discord">
   <h2 class="ko">🛰 Discord에서 터미널 쓰기 — 채팅하듯이 (v0.30 새 기능)</h2>
   <h2 class="en">🛰 Use your terminals from Discord — like a chat (new in v0.30)</h2>
-  <div style="display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:30px;align-items:start">
+  <div class="rm-wrap">
     <div class="rm-phone" role="img" aria-label="Illustration of a Discord thread bound to a terminal: the owner's message with an eyes reaction, the agent's answer as a chat message, and buttons">
       <div class="rm-screen">
         <div class="rm-top"><span class="rm-n">1</span><span class="rm-brand"># agentzero › <b>my-app/Claude</b></span><span class="rm-ok" title="connected">●</span></div>
@@ -700,7 +716,7 @@ AgentZeroLite.exe -cli terminal-send 0 1 "run the tests"      # type into worksp
 AgentZeroLite.exe -cli terminal-wait 0 1 --until done         # wait for the agent to finish
 AgentZeroLite.exe -cli terminal-read 0 1 --last 2000          # read what it answered
 AgentZeroLite.exe -cli bot-ask "what is the Codex tab doing?" # ask AgentBot in AI mode</code></pre>
-  <table class="cmd-table">
+  <table class="cmd-table cli-table">
     <thead>
       <tr><th>Command</th><th class="ko">동작</th><th class="en">What it does</th></tr>
     </thead>
@@ -851,7 +867,7 @@ dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release</code
 
   <h3 class="ko" style="margin-top:2em">어떤 판을 받을까</h3>
   <h3 class="en" style="margin-top:2em">Which edition?</h3>
-  <table class="cmd-table">
+  <table class="cmd-table matrix">
     <thead><tr><th></th><th>Microsoft Store</th><th class="ko">Windows 설치판 / ZIP</th><th class="en">Windows installer / ZIP</th><th class="ko">macOS (TestFlight 베타)</th><th class="en">macOS (TestFlight beta)</th><th class="ko">Ubuntu (테스트)</th><th class="en">Ubuntu (test)</th></tr></thead>
     <tbody>
       <tr><td class="ko">터미널 · 워크스페이스 · AI 모드 · 플러그인</td><td class="en">Terminals · workspaces · AI mode · plugins</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
