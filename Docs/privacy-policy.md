@@ -1,6 +1,6 @@
 # AgentZero Lite — Privacy Policy
 
-_Last updated: 2026-12-09._
+_Last updated: 2026-12-11._
 
 Published page: <https://psmon.github.io/AgentZeroLite/Home/privacy-policy.html>
 (this Markdown file is its source — keep the two in step).
@@ -34,7 +34,8 @@ running processes (to find which terminal an agent runs in); to show git worktre
 a workspace's `.git` folder. To estimate what the agents have cost (Settings → Budget), it
 reads the token counts Claude Code and Codex record in those session files. To show a
 workspace's history and changes (the code view's GIT LOG and DIFF tabs), it runs the git
-installed on your computer in that folder, which reads the folder's files. Nothing from them
+installed on your computer in that folder, which reads the folder's files. When you press *Import from agent-one*
+(Settings → Decision AI), it reads the Jev key that agent-one keeps in ~/.agent-one/credentials.json`n(only that key; the file is never written) and stores it encrypted like your other keys. Nothing from them
 leaves your computer — except, when you turn on the Discord remote, the answer an agent wrote
 at the end of a turn you sent from Discord, which goes to your Discord channel (below).
 
@@ -54,6 +55,7 @@ Only for features you use, and only to the service involved:
 | Plugins page — official list and install | api.github.com, raw.githubusercontent.com, github.com (or the address you paste) | A standard download request |
 | Plugins that play or describe YouTube videos | youtube.com | The video address (to embed the player and read its title) |
 | Discord remote (🛰 Discord page — off until you turn it on and enter your own bot token) | Discord (discord.com, its gateway and API), as **your** bot | The terminal list (workspace and tab names), the screen text of terminals you open in a thread, the answers agents write in those terminals, alerts ("waiting for you", "finished"). It receives the messages the owner you set writes in those threads and types them into the terminal. Your bot token is encrypted at rest; Discord's own privacy policy applies to what is in your server |
+| Decision AI with Jev (Settings → Decision AI — off until you choose Jev and give your own TypeSafe key) | api.typesafe.ai, with **your** API key | The situation, the question and the short list of options to judge. The on-device engine (Mica) sends nothing — its model is a standard download from huggingface.co |
 | Code view — a Markdown file shown rendered | The web addresses of pictures written in that file (for example a badge in a README) | A standard image request; the file's text itself stays on your computer |
 
 Programs you run inside the app's terminal tabs (for example Claude Code, Codex,

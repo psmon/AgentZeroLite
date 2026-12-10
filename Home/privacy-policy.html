@@ -30,7 +30,7 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
 <body>
 <main>
   <h1>AgentZero Lite — Privacy Policy</h1>
-  <p class="updated">Last updated: 2026-12-09</p>
+  <p class="updated">Last updated: 2026-12-11</p>
 
   <p>AgentZero Lite (“the app”) is a desktop shell for command-line AI tools. It is open source:
     <a href="https://github.com/psmon/AgentZeroLite">github.com/psmon/AgentZeroLite</a>.</p>
@@ -58,7 +58,9 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
     folder; and the code view’s GIT LOG tab runs your installed <code>git</code> program in the workspace folder
     (<code>git log</code>, read-only, no network) to list its recent commits — subject, message, author and date;
     the DIFF tab runs it the same way (<code>git diff</code>, <code>git ls-files</code>) to show the folder’s changes
-    and new files. To estimate what the agents have cost (Settings → Budget), the app reads the token counts
+    and new files. When you press <em>Import from agent-one</em> (Settings → Decision AI), the app reads the Jev key
+    agent-one keeps in <code>~/.agent-one/credentials.json</code> (only that key; the file is never written) and stores it
+    encrypted like your other keys. To estimate what the agents have cost (Settings → Budget), the app reads the token counts
     Claude Code and Codex record in their session files.
     Nothing from them leaves your computer — except, when you turn on the Discord remote, the answer an agent wrote at
     the end of a turn you sent from Discord, which goes to your Discord channel (below).</p>
@@ -94,6 +96,7 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
       <tr><td>Plugins page — official list and install</td><td>api.github.com, raw.githubusercontent.com, github.com (or the address you paste)</td><td>A standard download request</td></tr>
       <tr><td>Plugins that play or describe YouTube videos</td><td>youtube.com</td><td>The video address (to embed the player and read its title)</td></tr>
 <tr><td>Discord remote (🛰 Discord page — off until you turn it on and enter your own bot token)</td><td>Discord (discord.com, its gateway and API), as <strong>your</strong> bot</td><td>The terminal list (workspace and tab names), the screen text of terminals you open in a thread, the answers agents write in those terminals, alerts (“waiting for you”, “finished”). It receives the messages the owner you set writes in those threads and types them into the terminal. Your bot token is encrypted at rest; Discord’s own privacy policy applies to what is in your server</td></tr>
+<tr><td>Decision AI with Jev (Settings → Decision AI — off until you choose Jev and give your own TypeSafe key)</td><td>api.typesafe.ai, with <strong>your</strong> API key</td><td>The situation, the question and the short list of options to judge. The on-device engine (Mica) sends nothing — its model is a standard download from huggingface.co</td></tr>
 <tr><td>Code view — a Markdown file shown rendered</td><td>The web addresses of pictures written in that file (for example a badge in a README)</td><td>A standard image request; the file’s text itself stays on your computer</td></tr>
     </tbody>
   </table>
