@@ -92,6 +92,7 @@ internal static class CliMain
             "capture" => Capture(client, rest),
             "cost" => Cost(rest),
             "webview2" => WebView2(rest),
+            "decide" => DecideVerbs.Run(rest),
             _ => Unknown(command),
         };
     }
@@ -515,6 +516,7 @@ internal static class CliMain
         Console.WriteLine("  discord status|start|stop|open       Discord: the terminals from a Discord channel (not in the Mac App Store build)");
         Console.WriteLine("  cost [--all] [--json]                Agent spend this month by model / project vs the cap (no GUI needed)");
         Console.WriteLine("  webview2 status | install            The WebView2 runtime terminals need on Windows (no GUI needed)");
+        Console.WriteLine("  decide status|import-key|set|test|ask|bench|download   Decision AI (Jev / on-device) — no GUI needed");
         Console.WriteLine("  code open [path] | close | status    The code view (bottom panel): the active workspace's files");
         Console.WriteLine("  worktree list | open | close <path|branch>   Git worktrees detected under each workspace (sidebar nesting)");
         Console.WriteLine("  layout [status|split-right|split-down|close-tab|close-pane|add|next-tab|prev-tab|move-tab|focus-<dir>]");

@@ -63,6 +63,7 @@
                 <Button Classes="nav" Classes.selected="{Binding IsCli}" Content="CLI definitions" Command="{Binding ShowCliCommand}" />
                 <Button Classes="nav" Classes.selected="{Binding IsShortcuts}" Content="Shortcuts" Command="{Binding ShowShortcutsCommand}" />
                 <Button Classes="nav" Classes.selected="{Binding IsLlm}" Content="LLM" Command="{Binding ShowLlmCommand}" />
+                <Button Classes="nav" Classes.selected="{Binding IsDecision}" Content="Decision AI" Command="{Binding ShowDecisionCommand}" />
                 <Button Classes="nav" Classes.selected="{Binding IsMcp}" Content="MCP" Command="{Binding ShowMcpCommand}" />
                 <Button Classes="nav" Classes.selected="{Binding IsVoice}" Content="Voice" Command="{Binding ShowVoiceCommand}" />
                 <Button Classes="nav" Classes.selected="{Binding IsModels}" Content="Models" Command="{Binding ShowModelsCommand}" />
@@ -514,6 +515,69 @@
                         <Button Content="+ Add price" Command="{Binding AddPriceCommand}" />
                         <Button Content="Save" Command="{Binding SaveCommand}" />
                     </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- ═══ DECISION AI ═══ -->
+                <StackPanel IsVisible="{Binding IsDecision}" MaxWidth="760" HorizontalAlignment="Left">
+                  <StackPanel DataContext="{Binding Decision}" x:DataType="vm:DecisionSettingsViewModel" Spacing="4">
+                    <TextBlock Classes="h1" Text="Decision AI" />
+                    <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextDim}"
+                               Text="A judgement engine, not a chat model: it is handed a situation and a short list of options and answers with one option and how sure it is (the full distribution). Separate from the LLM page on purpose — the chat model talks, this one judges. Stored in decision-settings.json; the key is sealed on this machine." />
+
+                    <TextBlock Classes="h2" Text="ENGINE" Margin="0,8,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <RadioButton Content="Off" IsChecked="{Binding UseOff}" GroupName="decisionEngine" />
+                        <RadioButton Content="Jev (TypeSafe, hosted)" IsChecked="{Binding UseJev}" GroupName="decisionEngine" />
+                        <RadioButton Content="On-device (open weights)" IsChecked="{Binding UseLocal}" GroupName="decisionEngine"
+                                     IsEnabled="{Binding LocalSupported}" />
+                    </StackPanel>
+
+                    <TextBlock Classes="h2" Text="JEV" Margin="0,10,0,0" />
+                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                        <TextBlock Classes="lbl" Grid.Row="0" Text="Base URL" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding JevBaseUrl}" Watermark="https://api.typesafe.ai/v1" />
+                        <TextBlock Classes="lbl" Grid.Row="1" Text="Model" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding JevModel}" Watermark="jev-latest" />
+                        <TextBlock Classes="lbl" Grid.Row="2" Text="API key" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <TextBox Text="{Binding JevApiKey}" PasswordChar="●" Width="320" Watermark="TypeSafe key" />
+                            <Button Content="Import from agent-one" Command="{Binding ImportAgentOneKeyCommand}"
+                                    ToolTip.Tip="Copies jevApiKey from ~/.agent-one/credentials.json and saves it sealed" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding KeySource}" FontSize="11" Foreground="{DynamicResource TextDim}" />
+                    </Grid>
+
+                    <TextBlock Classes="h2" Text="ON-DEVICE" Margin="0,10,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox ItemsSource="{Binding LocalModels}" SelectedItem="{Binding SelectedLocalModel}" Width="420" />
+                        <Button Content="Download" Command="{Binding DownloadCommand}" IsEnabled="{Binding CanDownload}" />
+                        <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding Downloading}" />
+                        <CheckBox Content="GPU when available" IsChecked="{Binding LocalGpu}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadPercent}" Height="4" IsVisible="{Binding Downloading}" />
+                    <TextBlock Text="{Binding SelectedNotes}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextDim}" />
+
+                    <TextBlock Classes="h2" Text="WHEN TO ACT" Margin="0,10,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="lbl" Text="Confidence floor" VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding Floor}" Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00" Width="130" />
+                        <TextBlock FontSize="11" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center"
+                                   Text="below it a decision is shown, not acted on" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                        <Button Content="Save" Command="{Binding SaveCommand}" />
+                        <Button Content="Test" Command="{Binding TestCommand}" IsEnabled="{Binding !Busy}" />
+                    </StackPanel>
+                    <TextBlock Classes="status" Text="{Binding Status}" TextWrapping="Wrap" />
+
+                    <TextBlock Classes="h2" Text="TRY A QUESTION" Margin="0,12,0,0" />
+                    <TextBox Text="{Binding TryState}" Watermark="Situation (state)" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
+                    <TextBox Text="{Binding TryQuestion}" Watermark="Question" />
+                    <TextBox Text="{Binding TryOptions}" Watermark="name=description; name=description" />
+                    <Button Content="Ask" Command="{Binding TryCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left" />
+                    <SelectableTextBlock Text="{Binding TryResult}" FontFamily="{DynamicResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
                   </StackPanel>
                 </StackPanel>
 

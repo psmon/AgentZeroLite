@@ -19,7 +19,7 @@ namespace AgentZeroAvalonia.ViewModels;
 
 /// <summary>Declared in the order the page lists them (the palette walks this enum): the terminal
 /// settings first, because the terminal is what the app is for.</summary>
-public enum SettingsSection { Terminal, Cli, Shortcuts, Llm, Mcp, Voice, Models, Notifications, Budget }
+public enum SettingsSection { Terminal, Cli, Shortcuts, Llm, Decision, Mcp, Voice, Models, Notifications, Budget }
 
 /// <summary>A catalog model for the local-LLM combo.</summary>
 public sealed record ModelChoice(LlmModelCatalogEntry Entry)
@@ -161,6 +161,11 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Settings → MCP: the servers (and per-tool permissions) the bot's AI mode may use — mcp-settings.json.</summary>
     public McpSettingsViewModel Mcp { get; } = new();
 
+    /// <summary>Settings → Decision AI: the judgement engine (Jev or on-device) — decision-settings.json.</summary>
+    public DecisionSettingsViewModel Decision { get; } = new();
+
+    public bool IsDecision => Section == SettingsSection.Decision;
+
     /// <summary>Settings → Voice: its own view-model, the same voice-settings.json the WPF host and the wearable host read.</summary>
     public VoiceSettingsViewModel Voice { get; } = new();
 
@@ -198,6 +203,7 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsModels));
         if (value == SettingsSection.Models) OnDeviceModels.RefreshCommand.Execute(null);
         OnPropertyChanged(nameof(IsMcp));
+        OnPropertyChanged(nameof(IsDecision));
     }
 
     [RelayCommand] private void ShowLlm() => Section = SettingsSection.Llm;
@@ -205,6 +211,7 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand] private void ShowTerminal() => Section = SettingsSection.Terminal;
     [RelayCommand] private void ShowVoice() => Section = SettingsSection.Voice;
     [RelayCommand] private void ShowMcp() => Section = SettingsSection.Mcp;
+    [RelayCommand] private void ShowDecision() => Section = SettingsSection.Decision;
     [RelayCommand] private void ShowModels() => Section = SettingsSection.Models;
     [RelayCommand] private void ShowNotifications() => Section = SettingsSection.Notifications;
     [RelayCommand] private void ShowBudget() => Section = SettingsSection.Budget;

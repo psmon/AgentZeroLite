@@ -14,6 +14,7 @@ namespace ZeroCommon.Tests;
 /// The real DPAPI implementation (AgentZeroWpf.Security.DpapiSettingsProtector)
 /// honours the same marker contract asserted here.
 /// </summary>
+[Collection(nameof(SecretProtectionTests))]
 public sealed class SecretProtectionTests : IDisposable
 {
     // A stand-in for DpapiSettingsProtector using the same marker scheme, but
