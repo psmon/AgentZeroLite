@@ -667,6 +667,23 @@ certification", Pre-processing.
 - `page.goto`/`connectOverCDP` 뒤 `browser.close()`를 기다리다 프로세스가 끝나지 않는 경우가 있었다 — 스크립트 끝은 `process.exit(0)`.
 - Pages 주소는 저장소 루트를 게시하므로 홈은 `https://psmon.github.io/AgentZeroLite/Home/`이다(루트의 `readme/…`는 404).
 
+### 30차 제출 (1.32.0.0, 2026-12-11)
+
+내용: **Settings → Decision AI** — 상황·질문·짧은 선택지를 받아 하나를 고르고 확신도(분포)를 돌려주는 판단 엔진. 호스팅 Jev(사용자
+자신의 TypeSafe 키, agent-one에서 가져오기 가능, DPAPI 봉인)와 이 PC의 Mica v0.5 4B(Apache-2.0, 2.5 GB 다운로드). 기본 꺼짐.
+Partner Center는 Submission 27(ID `1152921505702672433`). GitHub 릴리스 `v0.32.0`과 같은 커밋(`bfc9804`)에서 빌드, 패키지
+153.3 MB(160,698,463바이트), stage에 `Discord.Net.WebSocket.dll` 있음·`Wasm\remote` 없음·`CaptureViewModel` 없음 확인.
+
+**개인정보 처리방침을 바꿨다**(기기 밖으로 나가는 새 흐름): 인터넷 연결 표에 "Decision AI with Jev" 행(Jev를 고르고 자기 키를
+넣었을 때만; 보내는 것 = 판단할 상황·질문·선택지, 대상 api.typesafe.ai; 온디바이스 Mica는 아무것도 보내지 않음)과, 다른 프로그램
+파일 단락에 agent-one 키 가져오기(`~/.agent-one/credentials.json`에서 키 하나만 읽고 쓰지 않음). 페이지와 Markdown 원본을 같이,
+`doc-v1.68.0`으로 게시하고 라이브 페이지에서 행을 확인한 뒤 제출. **인증 메모**에 Decision AI 단락 추가(3,266 → 3,832자): 기본
+꺼짐, 계정 없이 Mica로 시험하는 방법, Jev만 외부 연결, 키 DPAPI, agent-one 파일은 읽기만.
+
+진행: 9333 Edge가 꺼져 있어 다시 띄웠고 로그인이 풀려 있어 운영자가 로그인했다. Start update → 개요 "In draft (Submission 27)" →
+업로드 55초 만에 `v1.32.0.0, X64` 행, Save 후 Validated → What's new(956자) 저장 뒤 다시 열어 일치 → Submit for certification
+첫 클릭에 "Update in certification", Pre-processing. 이번 스크립트는 버전을 변수 하나(`VERSION`)로 두고 업로드 대기 정규식도
+그 변수로 만들었다(29차의 함정).
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>

@@ -24,8 +24,16 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.31.0.0 — submission 29)
+## What's new in this version (1.32.0.0 — submission 30)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- New: Settings → Decision AI. A judgement engine that sits beside the chat model. Give it a situation, a question and a short list of options, and it answers with one option and how sure it is (the full distribution). The chat model talks; this one judges.
+- Two engines. Jev is TypeSafe's hosted engine, used with your own API key. If agent-one is installed, its key can be imported. The key is stored encrypted on this PC and only its last four characters are ever shown.
+- Or run it on this PC: Mica 4B, an open model (Apache-2.0) that handles Korean and English, downloaded once (2.5 GB). It runs on the GPU in about 0.2 s, or on the CPU. On our 38 test questions (28 in Korean) it chose like the hosted engine on 37.
+- A confidence floor decides when the answer is sure enough to act on and when a person should decide. Try a question on the page before you rely on it.
+- Off by default. Nothing is sent anywhere until you choose Jev and enter a key.
+
+## What's new in version 1.31.0.0 (submission 29)
 
 - Agent Stage has pages. Page 2, Monitor, shows the progress of long jobs and the machine's load. A render, an analysis, a backup or a wait on a generator appears as a card when it writes .local/progress/<id>.json in a workspace or one of its worktrees. Each card shows a progress bar, the current step and the time left. Jobs from every terminal session appear together.
 - Pinned to the bottom of the page: CPU, GPU and memory gauges with a three-minute trace, and each internal drive's free space and activity. Network and USB drives are left out.
