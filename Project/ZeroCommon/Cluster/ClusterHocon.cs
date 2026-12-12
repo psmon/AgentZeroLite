@@ -46,6 +46,18 @@ public static class ClusterHocon
                 }
                 remote {
                     log-remote-lifecycle-events = off
+                    # A peer on the LAN may not deploy actors here (DaemonMsgCreate names a type to build), send
+                    # PossiblyHarmful system messages, or select actors other than these: the two cluster actors and
+                    # what Akka.Cluster itself selects across nodes.
+                    untrusted-mode = on
+                    trusted-selection-paths = [
+                        "/user/{{ServerActorName}}",
+                        "/user/{{ClientActorName}}",
+                        "/system/cluster/core/daemon",
+                        "/system/cluster/heartbeatReceiver",
+                        "/system/cluster/core/daemon/heartbeatSender",
+                        "/system/cluster/core/daemon/crossDcHeartbeatSender"
+                    ]
                     dot-netty.tcp {
                         hostname = "{{bindHost}}"
                         port = {{port}}

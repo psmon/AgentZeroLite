@@ -410,7 +410,9 @@ code holds:
   after the refusal so the refusal arrives (measured: downed at once, the client counted it as a lost connection).
 - **No type-named deserialization from the LAN**: the cluster system's `json` slot (Akka's Newtonsoft with type
   names, id 1) is `RefusingJsonSerializer`; our messages are `IClusterWire` through `ClusterWireSerializer`, a closed
-  manifest table.
+  manifest table. And Akka.Remote runs in **`untrusted-mode`** with `trusted-selection-paths` = the two cluster actors +
+  Akka.Cluster's own: a LAN peer cannot deploy an actor here or select any other (release gate 2026-12-12 — the default
+  accepted both; `ClusterUntrustedTests`). A new actor a peer must reach goes into that list.
 - **Editions**: every one but the Mac App Store's (`IncludeCluster`, `AGENT_CLUSTER`); the **Microsoft Store MSIX
   keeps it** (operator, 2026-12-12; manifest `privateNetworkClientServer`; `build-msix.ps1` fails a stage *without*
   the page). Starting a server on a LAN address raises the Windows Firewall prompt (TCP 25520, UDP 25521); a
