@@ -18,6 +18,9 @@
     <PackageReference Include="Akka" Version="1.5.67" />
     <PackageReference Include="Akka.DependencyInjection" Version="1.5.67" />
     <PackageReference Include="Akka.Streams" Version="1.5.67" />
+    <!-- AgentZero Cluster (Cluster/): one server node is the only seed, clients on the same LAN join it.
+         Same version as Akka itself; Akka.Remote comes with it (the wearable host already ships 1.5.67). -->
+    <PackageReference Include="Akka.Cluster" Version="1.5.67" />
     <PackageReference Include="Markdig" Version="1.4.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0-preview.3.25171.6" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0-preview.3.25171.6">

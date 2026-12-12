@@ -179,6 +179,7 @@ public partial class MainWindowViewModel
     /// </summary>
     private void ActivateWorkspaceRow(WorkspaceViewModel ws)
     {
+        if (Page == AppPage.RemoteTerminal) Page = AppPage.Terminals;   // a local workspace leaves the remote view
         if (ReferenceEquals(ActiveWorkspace, ws) && ws.ActiveTab is { IsAway: true }
             && ws.Tabs.FirstOrDefault(t => !t.IsAway) is { } home)
         {

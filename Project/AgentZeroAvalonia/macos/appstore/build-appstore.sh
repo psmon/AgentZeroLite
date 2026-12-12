@@ -4,7 +4,7 @@
 # Usage: build-appstore.sh <publish-dir> <out-dir> [version] [build-number]
 #   e.g. build-appstore.sh publish-avalonia/osx-arm64-mas publish-avalonia/appstore 0.25.8 1
 #   The publish must leave Remote and the Discord remote out:
-#   dotnet publish … -r osx-arm64 -p:IncludeRemote=false -p:IncludeChatGateway=false
+#   dotnet publish … -r osx-arm64 -p:IncludeRemote=false -p:IncludeChatGateway=false -p:IncludeCluster=false
 #
 # Environment:
 #   MAS_SIGN_ID     "Apple Distribution: <Team> (<TEAMID>)"            (required)
@@ -42,6 +42,12 @@ fi
 # -p:IncludeChatGateway=false. Its library is the tell.
 if [ -f "$src/Discord.Net.WebSocket.dll" ]; then
   echo "error: $src was published with the Discord remote — publish again with -p:IncludeChatGateway=false" >&2
+  exit 1
+fi
+
+# AgentZero Cluster listens on the LAN like Remote — publish with -p:IncludeCluster=false.
+if grep -q ClusterViewModel "$src/AgentZeroLite.dll" 2>/dev/null; then
+  echo "error: $src was published with the Cluster page — publish again with -p:IncludeCluster=false" >&2
   exit 1
 fi
 

@@ -101,10 +101,13 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 # leaves it out - the page, its server and its web client are not compiled or packaged.
 # IncludeDesktopControl=false: the Chat capture page and AI mode's desktop tools read and drive other
 # programs' windows (UI Automation, mouse, keyboard); the Store edition leaves both out.
+# AgentZero Cluster stays IN (operator, 2026-12-12): it is a general feature, internal network only, and the
+# manifest declares privateNetworkClientServer for it.
 dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeWearableHost=false -p:IncludeRemote=false -p:IncludeDesktopControl=false -o $stage
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 if (Test-Path (Join-Path $stage 'Wasm\remote')) { throw "Wasm\remote is in the Store stage - Remote must be compiled out (-p:IncludeRemote=false)" }
 if (Select-String -Path (Join-Path $stage 'AgentZeroLite.dll') -Pattern 'CaptureViewModel' -SimpleMatch -Quiet) { throw "the Chat capture page is in the Store stage - desktop control must be compiled out (-p:IncludeDesktopControl=false)" }
+if (-not (Select-String -Path (Join-Path $stage 'AgentZeroLite.dll') -Pattern 'ClusterViewModel' -SimpleMatch -Quiet)) { throw "the Cluster page is missing from the Store stage - it is part of every Windows edition" }
 
 Copy-Item (Join-Path $here "Assets") (Join-Path $stage "Assets") -Recurse -Force
 Remove-Item (Join-Path $stage "Assets\StoreListing*.png") -ErrorAction SilentlyContinue   # listing art, not package content

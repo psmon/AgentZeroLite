@@ -28,6 +28,9 @@ public enum AppPage
     Remote,
     Capture,
     ChatGateway,
+    Cluster,
+    /// <summary>A cluster client's terminal, opened from REMOTESPACE (<c>MainWindowViewModel.RemoteSpace.cs</c>).</summary>
+    RemoteTerminal,
 }
 
 /// <summary>
@@ -176,6 +179,7 @@ public partial class MainWindowViewModel : ObservableObject
         InitRemote();
         InitCapture();
         InitChatGateway();
+        InitCluster();
 
         Settings = new SettingsViewModel();
         Settings.CliDefinitionsChanged += ReloadCliDefinitions;
@@ -231,6 +235,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsRemotePage => Page == AppPage.Remote;
     public bool IsCapturePage => Page == AppPage.Capture;
     public bool IsChatGatewayPage => Page == AppPage.ChatGateway;
+    public bool IsClusterPage => Page == AppPage.Cluster;
 
     /// <summary>
     /// The Discord page (the terminals from a Discord channel) — in every edition but the Mac App Store's
@@ -278,6 +283,55 @@ public partial class MainWindowViewModel : ObservableObject
     public bool RemoteSupported => false;
 #endif
 
+    /// <summary>
+    /// AgentZero Cluster (🔗) — server / client on the internal network. Every edition but the Mac App Store's, which
+    /// compiles it out (<c>-p:IncludeCluster=false</c>); the Microsoft Store MSIX keeps it. See
+    /// <c>MainWindowViewModel.Cluster.cs</c>.
+    /// </summary>
+#if AGENT_CLUSTER
+    public bool ClusterSupported => true;
+#else
+    public bool ClusterSupported => false;
+#endif
+
+    /// <summary>
+    /// The client's mini form: admitted by a server (or reconnecting to it), this window is driven from there — only
+    /// the terminals and a strip saying so. The view shrinks the window and gives its size back when this goes off.
+    /// </summary>
+    [ObservableProperty] private bool _clusterMini;
+
+    /// <summary>The mini form's strip: who drives this window, and the last thing done.</summary>
+    [ObservableProperty] private string _clusterMiniText = "";
+
+    /// <summary>The full shell (activity bar, sidebar) — everything the mini form hides.</summary>
+    public bool ShowFullShell => !ClusterMini;
+
+    partial void OnClusterMiniChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowFullShell));
+        if (value)
+        {
+            Page = AppPage.Terminals;
+            BotVisible = false;
+            CodeVisible = false;
+        }
+        RaiseSidebar();
+    }
+
+    /// <summary>Builds the Cluster page where it is compiled in (<c>MainWindowViewModel.Cluster.cs</c>).</summary>
+    partial void InitCluster();
+
+    /// <summary>The mini strip's ■ Leave: stop joining (the client's own choice — final, not woken).</summary>
+    [RelayCommand] private void LeaveCluster() => ClusterLeave();
+
+    partial void ClusterLeave();
+
+    /// <summary>The last thing the server did in this window — the mini strip's second line.</summary>
+    [ObservableProperty] private string _clusterMiniActivity = "";
+
+    /// <summary>Tells the Cluster page whether it is on screen (it refreshes the node list only then).</summary>
+    partial void ClusterPageShown(bool visible);
+
     /// <summary>Builds the Remote page where it is compiled in (<c>MainWindowViewModel.Remote.cs</c>).</summary>
     partial void InitRemote();
 
@@ -313,6 +367,9 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRemotePage));
         OnPropertyChanged(nameof(IsCapturePage));
         OnPropertyChanged(nameof(IsChatGatewayPage));
+        OnPropertyChanged(nameof(IsClusterPage));
+        ClusterPageShown(value == AppPage.Cluster);
+        RemotePageChanged(value);
         RemotePageShown(value == AppPage.Remote);
         RaiseSidebar();
         if (value == AppPage.Plugins) Plugins.NotifyShown();
@@ -343,6 +400,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private void ShowPlugins() => Page = Page == AppPage.Plugins ? AppPage.Terminals : AppPage.Plugins;
     [RelayCommand] private void ShowCapture() => Page = Page == AppPage.Capture || !CaptureSupported ? AppPage.Terminals : AppPage.Capture;
     [RelayCommand] private void ShowChatGateway() => Page = Page == AppPage.ChatGateway || !ChatGatewaySupported ? AppPage.Terminals : AppPage.ChatGateway;
+    [RelayCommand] private void ShowCluster() => Page = Page == AppPage.Cluster || !ClusterSupported || ClusterMini ? AppPage.Terminals : AppPage.Cluster;
     [RelayCommand] private void ShowRemote() => Page = Page == AppPage.Remote || !RemoteSupported ? AppPage.Terminals : AppPage.Remote;
     [RelayCommand] private void ToggleSidebar() => SidebarExpanded = !SidebarExpanded;
 
@@ -352,10 +410,10 @@ public partial class MainWindowViewModel : ObservableObject
     /// whole width right of the activity bar instead of sitting beside a workspace list.
     /// <see cref="SidebarExpanded"/> is the person's choice for the Terminals page and is kept.
     /// </summary>
-    public bool WorkspaceSidebarVisible => IsTerminalsPage && SidebarExpanded;
+    public bool WorkspaceSidebarVisible => (IsTerminalsPage || Page == AppPage.RemoteTerminal) && SidebarExpanded && !ClusterMini;
 
     /// <summary>The slim "›" strip that brings the sidebar back — Terminals page only, like the sidebar.</summary>
-    public bool WorkspaceSidebarStripVisible => IsTerminalsPage && !SidebarExpanded;
+    public bool WorkspaceSidebarStripVisible => (IsTerminalsPage || Page == AppPage.RemoteTerminal) && !SidebarExpanded && !ClusterMini;
 
     partial void OnSidebarExpandedChanged(bool value) => RaiseSidebar();
 
@@ -647,6 +705,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void SelectTab(TerminalTabViewModel tab)
     {
+        if (Page == AppPage.RemoteTerminal) Page = AppPage.Terminals;   // a local tab leaves the remote view
         var ws = Workspaces.FirstOrDefault(w => w.Tabs.Contains(tab));
         if (ws is null) return;
         if (!ReferenceEquals(ActiveWorkspace, ws)) ActiveWorkspace = ws;

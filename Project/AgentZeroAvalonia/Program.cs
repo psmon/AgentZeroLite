@@ -17,8 +17,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // A Debug build gets its own data profile before anything reads a path (BuildFlavor).
-        BuildFlavor.ApplyProfile();
+        // A Debug build gets its own data profile before anything reads a path (BuildFlavor) — per --instance, so two
+        // Debug GUIs can run on one machine for tests; a release ignores it.
+        args = BuildFlavor.ApplyProfile(args);
 
         // Credentials at rest are protected for both modes — the CLI's `web`/`bot-chat`
         // paths load settings too — so the protector is chosen before the fork.

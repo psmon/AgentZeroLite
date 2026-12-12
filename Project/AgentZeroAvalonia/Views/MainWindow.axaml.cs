@@ -44,6 +44,12 @@ public partial class MainWindow : Window
             CapturePageHost.Children.Clear();
             if (Vm?.Capture is { } capture) CapturePageHost.Children.Add(new CaptureView { DataContext = capture });
 #endif
+#if AGENT_CLUSTER
+            // Every edition but the Mac App Store's, which compiles the page out.
+            ClusterPageHost.Children.Clear();
+            if (Vm?.Cluster is { } cluster) ClusterPageHost.Children.Add(new ClusterView { DataContext = cluster });
+#endif
+            AttachClusterMini(Vm);
         };
         BotSplitter.DragCompleted += (_, _) => RememberBotPaneHeight();
         SidebarSplitter.DragCompleted += (_, _) => RememberSidebarWidth();
@@ -61,6 +67,65 @@ public partial class MainWindow : Window
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
+
+    // ── AgentZero Cluster: the client's mini form ────────────────────────────
+
+    private const double MiniWidth = 640;
+    private const double MiniHeight = 460;
+
+    private MainWindowViewModel? _miniVm;
+    private (WindowState State, double Width, double Height, Avalonia.PixelPoint Position)? _beforeMini;
+    private (double Width, double Height) _minBeforeMini;
+
+    private void AttachClusterMini(MainWindowViewModel? vm)
+    {
+        if (ReferenceEquals(vm, _miniVm)) return;
+        if (_miniVm is not null) _miniVm.PropertyChanged -= OnMiniPropertyChanged;
+        _miniVm = vm;
+        if (vm is null) return;
+        vm.PropertyChanged += OnMiniPropertyChanged;
+        ApplyClusterMini(vm.ClusterMini);
+    }
+
+    private void OnMiniPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.ClusterMini) && _miniVm is { } vm) ApplyClusterMini(vm.ClusterMini);
+    }
+
+    /// <summary>
+    /// Admitted as a cluster client, the window shrinks to the terminals and the strip (the activity bar's column
+    /// goes to 0, the sidebar and docks are hidden by the view model); leaving gives back the size, place and state
+    /// it had.
+    /// </summary>
+    private void ApplyClusterMini(bool mini)
+    {
+        ShellGrid.ColumnDefinitions[0].Width = new GridLength(mini ? 0 : 48);
+        if (mini)
+        {
+            if (_beforeMini is not null) return;
+            var (width, height) = (Bounds.Width, Bounds.Height);
+            // The real client size, not the Width property: a window sized from outside (a drag, a script) keeps
+            // the property it was created with.
+            _beforeMini = (WindowState, width, height, Position);
+            _minBeforeMini = (MinWidth, MinHeight);
+            // The shell's minimum (820×520) is for the full window; measured, it held the mini form at full size.
+            MinWidth = 360;
+            MinHeight = 280;
+            WindowState = WindowState.Normal;
+            // Small, but never larger than it was (a test puts the client on half a screen).
+            Width = Math.Min(MiniWidth, width > 0 ? width : MiniWidth);
+            Height = Math.Min(MiniHeight, height > 0 ? height : MiniHeight);
+        }
+        else if (_beforeMini is { } before)
+        {
+            _beforeMini = null;
+            (MinWidth, MinHeight) = _minBeforeMini;
+            Width = before.Width;
+            Height = before.Height;
+            Position = before.Position;
+            WindowState = before.State;
+        }
+    }
 
     // ── M0041: the bot pane and its floating window ──────────────────────────
 

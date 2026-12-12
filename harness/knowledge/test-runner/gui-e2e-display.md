@@ -32,6 +32,33 @@
 복사돼 있다)에 테스트 탭을 남기거나 그 탭들을 깨우지 않는다. 스크립트는 `workspace-list` 에서 이름으로 찾고
 (`terminal-new zero-test <정의>`), 없으면 다른 워크스페이스로 대신하지 말고 멈춘다. 만든 탭은 끝에 닫는다.
 
+## GUI 두 대가 필요한 E2E — Debug `--instance`, 서버 왼쪽 · 클라이언트 오른쪽 (2026-12-12, 운영자 지침)
+
+AgentZero Cluster처럼 한 PC에 AgentZero 두 대가 필요한 테스트는 **Debug 빌드의 인스턴스 슬롯**으로 띄운다:
+`AgentZeroLite.exe --instance srv`, `--instance cli` — 인스턴스마다 프로필(`AgentZeroLite-Debug-<이름>`), 뮤텍스, CLI
+파이프, 창 제목(`-DEBUG [<이름>]`)이 따로다. 조작은 `-cli --instance <이름> …`. **Release는 하나로 고정**(파싱 코드가
+`#if DEBUG` 안에만 있다).
+
+- **배치는 2분할**: 보조 모니터 왼쪽에 서버, 오른쪽에 클라이언트 — 운영자가 둘을 같이 본다.
+  `place-on-secondary-monitor.ps1 -ProcessId <pid> -Side Left|Right`. 스크립트는 모니터별 DPI 좌표(PMv2)로 계산한다 —
+  실측: 주 모니터 200 %, 보조 150 %에서 시스템 DPI 좌표로 나누면 두 "반쪽"이 ~300px 겹쳤다. AgentZero 최소 폭
+  820 DIP가 150 %에서 1230px라 1920px 모니터의 반(960px)보다 크다 → 서버는 왼쪽 끝, 클라이언트는 오른쪽 끝에 붙이고
+  겹친 폭을 출력한다. 클라이언트가 미니 모드(640×460 DIP)로 줄면 다시 오른쪽 끝에 붙인다.
+- **프로필은 빈 것으로**: 인스턴스 프로필을 미리 만들어 두면(폴더 존재) 릴리즈 데이터 시드가 일어나지 않는다 —
+  운영자의 워크스페이스·에이전트 탭을 깨우지 않는다. 클라이언트에는 임시 폴더의 `zero-test` 워크스페이스 하나
+  (`ClusterLiveTests.Prepares_a_test_profile_with_a_zero_test_workspace`를 `AGENTZEROLITE_PROFILE=Debug-cli`로)와 CMD 탭.
+  끝나면 두 GUI와 두 프로필을 지운다.
+- **루프백(127.0.0.1)으로**: 노드가 루프백이면 UDP도 루프백에 묶여 방화벽 프롬프트가 뜨지 않는다.
+- **창 크기·캡처는 모니터별 DPI 인식으로 잰다**(`SetThreadDpiAwarenessContext(-4)` + `GetWindowRect` + 화면 복사).
+  앱 안의 `window capture`는 DPI가 다른 모니터에서 그림이 어긋났다(창 960px인데 1256px 그림에 레이아웃이 잘린 듯 보임).
+- PowerShell에서 헬퍼 함수 이름을 `Cli`로 짓지 말 것 — `cli`는 `Clear-Item` 별칭이라 별칭이 이긴다(실측: 모든 단계가
+  "위치 매개 변수를 찾을 수 없습니다"로 실패). `Invoke-AzCli`처럼 동사-명사로.
+- `window list`의 JSON은 비ASCII를 이스케이프한다(`■` → `■`) — 버튼 텍스트 검사는 그걸 감안한다.
+
+스크립트: `Docs/scripts/cluster-two-gui-e2e.ps1`(pwsh). 실측 2026-12-12: 19/19 통과 — 입장, 미니 창 1256×851 →
+982×746px, ■ Leave(UIA), 서버가 클라이언트의 실제 CMD 탭에 입력·화면 읽기, 서버 중지 → reconnecting → 재시작 →
+자동 재연결, Leave 뒤 창 원래 크기, 재입장 → release.
+
 ## 모든 E2E는 agent-desk-test와 함께 (2026-12-06, 운영자 지침)
 
 GUI를 띄우는 E2E는 **헤드리스(CLI)든 실제 마우스든 예외 없이** `agent-desk-test` 패널을 함께 돌린다 — 운영자가

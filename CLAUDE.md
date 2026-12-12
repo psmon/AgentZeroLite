@@ -376,6 +376,50 @@ ComboBox style is a full re-template (toggle + popup + item). That is Pitfall 6 
 `harness/knowledge/code-coach/wpf-xaml-resource-and-window-pitfalls.md` — `Background` /
 `Foreground` setters alone leave the chrome and the popup drawn from `SystemColors`.
 
+### AgentZero Cluster — AgentZeros on one internal network (2026-12-12, M0043)
+
+ZeroCommon `Cluster/` + Avalonia 🔗 page (`ClusterViewModel`, `MainWindowViewModel.Cluster.cs`) + `-cli cluster …`.
+A **server** is the controller and the **only Akka seed**; **clients** join it and, once admitted, their window turns
+into a **mini form** (`MainWindowViewModel.ClusterMini`: terminals only + a "Driven by …" strip with ■ Leave; the
+view lowers the shell's 820×520 minimum while mini and gives the real client size back on leaving). The server sees
+and drives a client's tabs through the same `IChatTerminals` adapter the Discord gateway uses
+(`MainWindowViewModel.GuiTerminals.cs`, moved out of the Discord-only file so both can use it). On the server the
+clients are also in the **Terminals view itself**: **REMOTESPACE** in the sidebar under WORKSPACES (node ▸ workspace ▸
+tab, each foldable, ＋ per node for a new terminal) and remote rows in **ACTIVE SESSIONS** (`🔗 node · workspace`, the
+state the client's own tracker detected — Claude / Codex working, blocked, done); a click opens the tab in
+**`RemoteTerminalView`** in place of the local terminals (AppPage `RemoteTerminal`, a 🔗 REMOTE banner, the screen read
+every second, a line to send, keys, approval 1/2/3, ＋ New terminal, ✕ Close). `RemoteSpaceViewModel` polls every 2 s
+while serving; it is compiled in every edition (bindings) and stays empty until a node is attached. The screen is the
+client's rendered text, read — not a live xterm stream. Remote **new / close** are commands too (`newtab` with
+`NewTabArg`, `close` → `IChatTerminals.CloseTabAsync`, a default-implemented member Discord does not use). Rules the
+code holds:
+
+- **Internal networks only** (`LanAddress.IsInternal`: 10/8, 172.16/12, 192.168/16, 169.254/16, 127/8; no IPv6) —
+  bind, join, discovery answers and wake calls all check it. External networks come after the feature is stable.
+- **Its own actor system, one per join attempt** (`ClusterHocon.SystemName` = `AgentZeroCluster`, never the app's
+  `AgentZero` system): a node that left or was downed cannot rejoin in the same system, and stopping the cluster must
+  not touch the terminals' actors. Split brain: static-quorum on role `server`, size 1 — a side without the server
+  downs itself (the client then retries), the server downs a client it cannot reach.
+- **Retry window = 10 min, then pause** (`ClusterNode.RetryWindow`, operator's rule). Paused, only the UDP wake port
+  is open; the server's ⏰ Wake (or Wake on start for every known node) sends a signed call (`LanBeacon.SendWakeAsync`,
+  HMAC + time + nonce, replay-guarded) and a new window starts. Stop is the person's choice and final: a stopped
+  client does not listen for wake calls.
+- **Trust = the cluster key** (12 chars, typed on each client, sealed at rest): the client's hello is an HMAC bound to
+  its unique address, the server's welcome is signed back, every command carries an HMAC and a rising sequence; a
+  member with no valid hello is downed after 15 s (`ClusterServerActor.AdmissionTimeout`), a wrong key is downed 2 s
+  after the refusal so the refusal arrives (measured: downed at once, the client counted it as a lost connection).
+- **No type-named deserialization from the LAN**: the cluster system's `json` slot (Akka's Newtonsoft with type
+  names, id 1) is `RefusingJsonSerializer`; our messages are `IClusterWire` through `ClusterWireSerializer`, a closed
+  manifest table.
+- **Editions**: every one but the Mac App Store's (`IncludeCluster`, `AGENT_CLUSTER`); the **Microsoft Store MSIX
+  keeps it** (operator, 2026-12-12; manifest `privateNetworkClientServer`; `build-msix.ps1` fails a stage *without*
+  the page). Starting a server on a LAN address raises the Windows Firewall prompt (TCP 25520, UDP 25521); a
+  loopback-only node binds its UDP on loopback and raises none.
+- Tests: `ZeroCommon.Tests/Cluster` (rules, wire, wake, and a real two-node cluster on loopback: admission, driving,
+  wrong key, release, lost → retry → pause → wake); `ClusterLiveTests` (skipped unless `AGENTZERO_CLUSTER_LIVE_*`)
+  against a real GUI. E2E with two Debug GUIs (`--instance srv` / `cli`, server on the left of the secondary
+  monitor, client on the right): `harness/knowledge/test-runner/gui-e2e-display.md`.
+
 ### Decision AI — a judgement engine beside the chat model (2026-12-11)
 
 ZeroCommon `Decisions/` + Avalonia Settings → **Decision AI** + `-cli decide status|import-key|set-key|set|test|ask|bench|download`
@@ -634,6 +678,12 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   `avares://AgentZeroLite/Assets/agentzero.ico` window icon; macOS gets `macos/AgentZeroLite.icns`, generated
   from the same file, which `build-app.sh` and `Info.plist` already expected.
 - **Both GUIs share the SQLite file and the settings files** and refuse to run side by side (same single-instance mutex on Windows). Secrets: DPAPI on Windows, AES-GCM (`aesg:v1:`) elsewhere.
+- **A second Debug GUI on one machine: `--instance <name>`** (or `AGENTZERO_DEBUG_INSTANCE`; Debug builds only — the
+  parsing is inside `#if DEBUG`, so a release stays one instance whatever it is given). Own profile
+  `AgentZeroLite-Debug-<name>`, mutex, CLI pipe (`AgentZeroLite.cli.debug.<name>`) and window title `-DEBUG [<name>]`;
+  `-cli --instance <name> …` drives it. Made for AgentZero Cluster's E2E (server and client on one PC). The seed never
+  copies `cluster-*` files (a copied node id is the same node to a server) and a named instance does not take the
+  Discord bot.
 - **A Debug Avalonia build runs beside the release** (`BuildFlavor`, applied first in `Program.Main`): own mutex
   (`AgentZeroLite-Debug`), own CLI pipe (`AgentZeroLite.cli.debug`), `-DEBUG` in window titles, and its own data
   profile `%LOCALAPPDATA%\AgentZeroLite-Debug` via `AppPaths.UseProfile` — seeded once from the release (settings JSON

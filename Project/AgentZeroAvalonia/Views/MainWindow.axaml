@@ -185,9 +185,26 @@
     </Window.Styles>
 
     <!-- The WPF MainWindow's frame: activity bar (48) · sidebar · content · status bar. -->
-    <Grid RowDefinitions="*,24">
+    <Grid RowDefinitions="Auto,*,24">
 
-        <Grid Grid.Row="0" x:Name="ShellGrid">
+        <!-- AgentZero Cluster, client admitted: the mini form's strip — who drives this window, the last thing done,
+             and the way out. The rest of the shell (activity bar, sidebar, docks) is hidden meanwhile. -->
+        <Border Grid.Row="0" IsVisible="{Binding ClusterMini}" Background="#1B2A3A"
+                BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1" Padding="10,5">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="■ Leave" Command="{Binding LeaveClusterCommand}" VerticalAlignment="Center"
+                        ToolTip.Tip="Stop joining: leave the cluster and get the full window back (the server cannot wake it after this)" />
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding ClusterMiniText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ClusterMiniActivity}" FontSize="11" Foreground="{DynamicResource TextDim}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding ClusterMiniActivity, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" x:Name="ShellGrid">
             <!-- activity bar · sidebar (its width set from code-behind: the person's drag, kept in
                  ui-layout.json) · the sidebar's splitter · content -->
             <Grid.ColumnDefinitions>
@@ -206,7 +223,8 @@
 
             <!-- Activity bar -->
             <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="3" Background="{DynamicResource CyberBgPanel}"
-                    BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,1,0">
+                    BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,1,0"
+                    IsVisible="{Binding ShowFullShell}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
                         <Button Classes="activity" Classes.selected="{Binding IsTerminalsPage}"
@@ -227,6 +245,10 @@
                         <Button Classes="activity" Classes.selected="{Binding IsChatGatewayPage}"
                                 Content="🛰" ToolTip.Tip="Discord — the terminals from a Discord channel" Command="{Binding ShowChatGatewayCommand}"
                                 IsVisible="{Binding ChatGatewaySupported}" />
+                        <Button Classes="activity" Classes.selected="{Binding IsClusterPage}"
+                                Content="🔗" ToolTip.Tip="Cluster — AgentZeros on this network: a server drives the clients that join it"
+                                Command="{Binding ShowClusterCommand}"
+                                IsVisible="{Binding ClusterSupported}" />
                         <Button Classes="activity" Classes.selected="{Binding IsCapturePage}"
                                 Content="💬" ToolTip.Tip="Chat capture — Teams, Slack and KakaoTalk conversations to text" Command="{Binding ShowCaptureCommand}"
                                 IsVisible="{Binding CaptureSupported}" />
@@ -343,6 +365,90 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <!-- REMOTESPACE: a cluster server's clients — node ▸ workspace ▸ tab, each foldable. A tab
+                         opens in the main area like a local one, marked remote (MainWindowViewModel.RemoteSpace.cs). -->
+                    <StackPanel IsVisible="{Binding RemoteSpace.IsServing}" Margin="0,8,0,0">
+                        <Border Height="1" Background="{DynamicResource BorderColor}" Margin="10,0,10,6" />
+                        <Button Classes="side" Command="{Binding RemoteSpace.ToggleCommand}" Margin="6,0"
+                                ToolTip.Tip="AgentZero Cluster: the clients connected to this server">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding RemoteSpace.Glyph}" FontSize="10" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                <TextBlock Text="🔗" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding RemoteSpace.Header}" FontSize="10" FontWeight="Bold"
+                                           Foreground="{DynamicResource CyberTealBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel IsVisible="{Binding RemoteSpace.IsExpanded}">
+                            <TextBlock IsVisible="{Binding RemoteSpace.HasNoNodes}" Text="No client connected yet."
+                                       FontSize="11" Foreground="{DynamicResource TextDim}" Margin="14,2" />
+                            <ItemsControl ItemsSource="{Binding RemoteSpace.Nodes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RemoteNodeItem">
+                                        <StackPanel>
+                                            <Border Classes="ws wsrow">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="sidex" Content="＋" FontSize="14"
+                                                            ToolTip.Tip="New terminal on this PC (CMD, PowerShell, Claude, Codex…)"
+                                                            Command="{Binding NewTerminalCommand}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='new terminal on {0}'}" />
+                                                    <Button Classes="side" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Host}"
+                                                            HorizontalContentAlignment="Stretch">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontSize="10" Margin="0,0,5,0"
+                                                                       Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" FontSize="9" Margin="6,0,0,0"
+                                                                       Foreground="{DynamicResource CyberTealBrush}" VerticalAlignment="Center" />
+                                                            <TextBlock Classes="wsname" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource CyberTealBrush}" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DockPanel>
+                                            </Border>
+                                            <ItemsControl ItemsSource="{Binding Workspaces}" IsVisible="{Binding IsExpanded}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:RemoteWorkspaceItem">
+                                                        <StackPanel Margin="14,0,0,0">
+                                                            <Button Classes="side" Command="{Binding ToggleCommand}" HorizontalContentAlignment="Stretch">
+                                                                <DockPanel>
+                                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontSize="10" Margin="0,0,5,0"
+                                                                               Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                                                                </DockPanel>
+                                                            </Button>
+                                                            <ItemsControl ItemsSource="{Binding Tabs}" IsVisible="{Binding IsExpanded}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="vm:RemoteTabItem">
+                                                                        <Border Classes="ws session" Classes.selected="{Binding IsActive}" Margin="12,0,6,0">
+                                                                            <Button Classes="side" Command="{Binding GoCommand}" ToolTip.Tip="{Binding Tip}"
+                                                                                    HorizontalContentAlignment="Stretch"
+                                                                                    AutomationProperties.Name="{Binding Title, StringFormat='remote {0}'}">
+                                                                                <DockPanel>
+                                                                                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Margin="0,0,7,0"
+                                                                                             VerticalAlignment="Center" Fill="{Binding StateBrush}" />
+                                                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateLabel}" FontSize="9"
+                                                                                               FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                                                                                               Foreground="{Binding StateBrush}" VerticalAlignment="Center"
+                                                                                               Margin="6,0,0,0" IsVisible="{Binding HasStateLabel}" />
+                                                                                    <TextBlock Classes="title" Text="{Binding Title}" FontSize="12"
+                                                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                                </DockPanel>
+                                                                            </Button>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
                     </StackPanel>
                     </ScrollViewer>
                     <!-- Drag to share the height between the workspaces and the sessions. -->
@@ -357,9 +463,11 @@
                          Placed right under the workspaces: it is the list used most. -->
                     <TextBlock Text="{Binding ActiveSessionsHeader}" FontSize="10" FontWeight="Bold"
                                Foreground="{DynamicResource TextDim}" Margin="12,4" />
-                    <TextBlock IsVisible="{Binding HasNoActiveSessions}"
-                               Text="No terminal is running yet." FontSize="11"
-                               Foreground="{DynamicResource TextDim}" Margin="12,2" />
+                    <Panel IsVisible="{Binding !RemoteSpace.HasSessions}">
+                        <TextBlock IsVisible="{Binding HasNoActiveSessions}"
+                                   Text="No terminal is running yet." FontSize="11"
+                                   Foreground="{DynamicResource TextDim}" Margin="12,2" />
+                    </Panel>
                         <ItemsControl ItemsSource="{Binding ActiveSessions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ActiveSessionItem">
@@ -380,6 +488,34 @@
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding Where}" FontSize="9" Opacity="0.7" Margin="14,0,0,0"
                                                            Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- The same list's remote rows: a cluster client's started tabs, with the state its own tracker
+                             detected (Claude / Codex working, blocked, done). "🔗 node · workspace" marks them. -->
+                        <ItemsControl ItemsSource="{Binding RemoteSpace.Sessions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RemoteTabItem">
+                                    <Border Classes="ws session" Classes.selected="{Binding IsActive}">
+                                        <Button Classes="side" Command="{Binding GoCommand}" ToolTip.Tip="{Binding Tip}"
+                                                HorizontalContentAlignment="Stretch">
+                                            <StackPanel Spacing="1">
+                                                <DockPanel>
+                                                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Margin="0,0,7,0"
+                                                             VerticalAlignment="Center" Fill="{Binding StateBrush}" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateLabel}" FontSize="9"
+                                                               FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                                                               Foreground="{Binding StateBrush}" VerticalAlignment="Center"
+                                                               Margin="6,0,0,0" IsVisible="{Binding HasStateLabel}"
+                                                               FontWeight="{Binding NeedsAttention, Converter={x:Static vm:AttentionWeight.Instance}}" />
+                                                    <TextBlock Classes="title" Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Where}" FontSize="9" Margin="14,0,0,0"
+                                                           Foreground="{DynamicResource CyberTealBrush}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Button>
                                     </Border>
@@ -451,6 +587,10 @@
                  the app-wide pages hide it, so the Auto column collapses and they get its width. -->
             <Panel Grid.Column="3" Grid.Row="0">
                 <views:TerminalsView IsVisible="{Binding IsTerminalsPage}" />
+                <!-- A cluster client's terminal, opened from REMOTESPACE / ACTIVE SESSIONS — in place of the local ones. -->
+                <Panel IsVisible="{Binding IsRemoteTerminalPage}">
+                    <views:RemoteTerminalView DataContext="{Binding RemoteTerminal}" />
+                </Panel>
                 <Panel IsVisible="{Binding IsSettingsPage}">
                     <views:SettingsView DataContext="{Binding Settings}" />
                 </Panel>
@@ -466,6 +606,8 @@
                 <Panel x:Name="ChatGatewayPageHost" IsVisible="{Binding IsChatGatewayPage}" />
                 <!-- The Chat capture page is added from code-behind where it is compiled in (Windows download builds only). -->
                 <Panel x:Name="CapturePageHost" IsVisible="{Binding IsCapturePage}" />
+                <!-- The Cluster page is added from code-behind where it is compiled in (not the Mac App Store build). -->
+                <Panel x:Name="ClusterPageHost" IsVisible="{Binding IsClusterPage}" />
             </Panel>
 
             <!-- AgentBot: a sibling row spanning everything but the activity bar, as in the
@@ -520,7 +662,7 @@
         </Grid>
 
         <!-- Status bar -->
-        <Border Grid.Row="1" Background="{DynamicResource CyberBgToolbar}"
+        <Border Grid.Row="2" Background="{DynamicResource CyberBgToolbar}"
                 BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,0">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

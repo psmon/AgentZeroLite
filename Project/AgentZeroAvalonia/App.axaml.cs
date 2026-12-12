@@ -183,6 +183,9 @@ public partial class App : Application
                 CaptureCommand = (verb, arg, up, down, from, to, all) => Dispatcher.UIThread.InvokeAsync(
                     () => vm.CaptureCommand(verb, arg, up, down, from, to, all)).GetTask(),
 #endif
+#if AGENT_CLUSTER
+                ClusterCommand = (verb, node, uid, arg) => Dispatcher.UIThread.InvokeAsync(() => vm.ClusterCommandAsync(verb, node, uid, arg)),
+#endif
             };
             _cliServer = CliServer.Start(router);
 
@@ -216,6 +219,9 @@ public partial class App : Application
 #if CHAT_GATEWAY
             vm.ChatGateway?.AutoStart();
 #endif
+#if AGENT_CLUSTER
+            vm.Cluster?.AutoStartIfAsked();
+#endif
             vm.StartAgentStateMonitor();
             vm.StartWorktreeMonitor();
             vm.StartCostMonitor();
@@ -232,6 +238,10 @@ public partial class App : Application
 #if CHAT_GATEWAY
                 // Leave Discord cleanly (bounded: shutdown must not wait on the network).
                 try { vm.ChatGateway?.ShutdownAsync().Wait(TimeSpan.FromSeconds(3)); } catch { }
+#endif
+#if AGENT_CLUSTER
+                // Leave the cluster (a client says goodbye, a server lets its clients notice); bounded, off the UI thread.
+                try { Task.Run(() => vm.Cluster?.ShutdownAsync() ?? Task.CompletedTask).Wait(TimeSpan.FromSeconds(4)); } catch { }
 #endif
                 try { _cliServer?.Dispose(); } catch { }
                 StopTelemetryCollectors();

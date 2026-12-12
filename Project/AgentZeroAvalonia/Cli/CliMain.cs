@@ -89,6 +89,7 @@ internal static class CliMain
             "remote" => Remote(client, rest),
             "remote-pin" => Remote(client, ["pin"]),
             "discord" => Discord(client, rest),
+            "cluster" => Cluster(client, rest),
             "capture" => Capture(client, rest),
             "cost" => Cost(rest),
             "webview2" => WebView2(rest),
@@ -374,6 +375,53 @@ internal static class CliMain
         return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
     }
 
+    /// <summary><c>cluster …</c> — AgentZero Cluster: server / client on the internal network.</summary>
+    private static int Cluster(CliClient client, string[] args)
+    {
+        var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
+        if (verb is "help" or "--help" or "-h")
+        {
+            Console.WriteLine("Usage: AgentZeroLite -cli cluster <verb> ...");
+            Console.WriteLine("  status                         Mode, state (serving / joining / connected / reconnecting / paused), addresses");
+            Console.WriteLine("  start [server|client]          Start the saved mode (or switch to that mode first)");
+            Console.WriteLine("  join [host[:port]]             Become a client of that server (the key is set on the Cluster page)");
+            Console.WriteLine("  stop                           Stop serving / stop joining (a stopped client is not woken)");
+            Console.WriteLine("  discover                       Servers that answer on this network (UDP broadcast)");
+            Console.WriteLine("  nodes                          Server: its clients - connected, and known ones that can be woken");
+            Console.WriteLine("  tabs <node>                    Server: a client's workspaces and tabs (uid, state)");
+            Console.WriteLine("  screen <node> <uid>            Server: what that terminal shows");
+            Console.WriteLine("  send <node> <uid> <text...>    Server: type into that terminal, then Enter");
+            Console.WriteLine("  key <node> <uid> <key>         Server: press Enter|Escape|Interrupt|Tab|BackTab|UpArrow|DownArrow|...");
+            Console.WriteLine("  choose <node> <uid> <n>        Server: answer an approval menu with option n (0-based)");
+            Console.WriteLine("  ping <node>                    Server: round trip");
+            Console.WriteLine("  wake <node|*>                  Server: wake a client whose retries paused (signed UDP call)");
+            Console.WriteLine("  release <node>                 Server: let a client go (it leaves, it does not retry)");
+            Console.WriteLine("  defs <node>                    Server: what a new tab on that client can run (id, name)");
+            Console.WriteLine("  new <node> <workspace> <def>   Server: open a terminal there and start it (def = id or name: CMD, PW7, Claude…)");
+            Console.WriteLine("  close <node> <uid>             Server: close that terminal (it ends there)");
+            Console.WriteLine("  open                           Show the Cluster page");
+            Console.WriteLine("<node> is a node id or name. Internal networks only; the cluster key is never a CLI argument.");
+            return 0;
+        }
+        string At(int i) => args.Length > i ? args[i] : "";
+        var payload = new System.Text.Json.Nodes.JsonObject { ["command"] = "cluster", ["verb"] = verb };
+        switch (verb)
+        {
+            case "start": payload["arg"] = At(1).ToLowerInvariant(); break;
+            case "join": payload["arg"] = At(1); break;
+            case "tabs" or "ping" or "release" or "wake" or "defs": payload["node"] = At(1); break;
+            case "close": payload["node"] = At(1); payload["uid"] = At(2); break;
+            case "new": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = string.Join(' ', args.Skip(3)); break;
+            case "screen": payload["node"] = At(1); payload["uid"] = At(2); break;
+            case "send": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = string.Join(' ', args.Skip(3)); break;
+            case "key" or "choose": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = At(3); break;
+        }
+        var reply = client.Send(payload.ToJsonString());
+        if (reply is null) return client.NoWait ? 0 : 1;
+        Console.WriteLine(reply);
+        return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
+    }
+
     /// <summary><c>capture …</c> — drive the Chat capture page (Windows download builds).</summary>
     private static int Capture(CliClient client, string[] args)
     {
@@ -514,6 +562,7 @@ internal static class CliMain
         Console.WriteLine("  window status | desktop <name> | list | press <button> | capture [file]   Test on another virtual desktop");
         Console.WriteLine("  remote status|start|stop|pin|open    Remote: the terminals from a browser (download builds only)");
         Console.WriteLine("  discord status|start|stop|open       Discord: the terminals from a Discord channel (not in the Mac App Store build)");
+        Console.WriteLine("  cluster status|start|join|stop|discover|nodes|tabs|screen|send|key|new|close|wake|release|open   AgentZero Cluster on the LAN; 'cluster help'");
         Console.WriteLine("  cost [--all] [--json]                Agent spend this month by model / project vs the cap (no GUI needed)");
         Console.WriteLine("  webview2 status | install            The WebView2 runtime terminals need on Windows (no GUI needed)");
         Console.WriteLine("  decide status|import-key|set|test|ask|bench|download   Decision AI (Jev / on-device) — no GUI needed");

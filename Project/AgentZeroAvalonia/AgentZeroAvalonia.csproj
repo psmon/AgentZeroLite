@@ -145,6 +145,22 @@
     <Content Remove="Wasm\remote\**" />
   </ItemGroup>
 
+  <!-- AgentZero Cluster (🔗): AgentZeros on one internal network — a server (the controller, the only Akka
+       seed) and clients that join it and are driven by it (ZeroCommon/Cluster). A general feature: the downloads
+       AND the Microsoft Store MSIX carry it (operator, 2026-12-12 — internal network only, every command signed
+       with the cluster key; the MSIX manifest declares privateNetworkClientServer). Only the Mac App Store build
+       passes IncludeCluster=false (build-appstore.sh refuses a publish that has the page): a sandboxed app that
+       listens on the LAN is an App Review question that edition does not need. AGENT_CLUSTER fences the lines
+       outside these files. -->
+  <PropertyGroup>
+    <IncludeCluster Condition="'$(IncludeCluster)' == ''">true</IncludeCluster>
+    <DefineConstants Condition="'$(IncludeCluster)' == 'true'">$(DefineConstants);AGENT_CLUSTER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IncludeCluster)' != 'true'">
+    <Compile Remove="ViewModels\ClusterViewModel.cs;ViewModels\MainWindowViewModel.Cluster.cs;Views\ClusterView.axaml.cs" />
+    <AvaloniaXaml Remove="Views\ClusterView.axaml" />
+  </ItemGroup>
+
   <!-- Chat gateway: the terminals from a Discord channel (Docs/agent-hermes/01-discord-gateway-strategy.md).
        Unlike Remote it listens on nothing — one outbound WebSocket to Discord, sign-in left to Discord,
        only the configured owner may act — so the Microsoft Store MSIX keeps it (decided 2026-12-08).

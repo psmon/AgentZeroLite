@@ -100,6 +100,9 @@ internal sealed class CliCommandRouter
     /// <summary>The Discord page: <c>discord status|start|stop|open</c> (verb) → reply; null where it is compiled out (Mac App Store) and in tests.</summary>
     public Func<string, Task<string>>? DiscordCommand { get; set; }
 
+    /// <summary>The Cluster page: <c>cluster …</c> (verb, node, uid, arg) → reply; null where it is compiled out (Mac App Store) and in tests.</summary>
+    public Func<string, string, string, string, Task<string>>? ClusterCommand { get; set; }
+
     /// <summary>The Remote page: <c>remote status|start|stop|pin</c> (verb) → reply; null where it is compiled out (Store builds) and in tests.</summary>
     public Func<string, Task<string>>? RemoteCommand { get; set; }
 
@@ -247,6 +250,11 @@ internal sealed class CliCommandRouter
                         return DiscordCommand is null
                             ? Task.FromResult(CliIpcProtocol.ErrorJson("the Discord remote is not part of this edition"))
                             : DiscordCommand(Str(root, "verb").ToLowerInvariant());
+
+                    case "cluster":
+                        return ClusterCommand is null
+                            ? Task.FromResult(CliIpcProtocol.ErrorJson("AgentZero Cluster is not part of this edition (the Mac App Store build leaves it out)"))
+                            : ClusterCommand(Str(root, "verb").ToLowerInvariant(), Str(root, "node"), Str(root, "uid"), Str(root, "arg"));
 
                     case "capture":
                         return CaptureCommand is null

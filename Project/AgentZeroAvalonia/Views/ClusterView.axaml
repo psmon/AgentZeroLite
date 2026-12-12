@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentZeroAvalonia.ViewModels"
+             xmlns:cl="using:Agent.Common.Cluster"
+             x:Class="AgentZeroAvalonia.Views.ClusterView"
+             x:DataType="vm:ClusterViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+        <Style Selector="TextBlock.lbl">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Grid.form > TextBox, Grid.form > ComboBox, Grid.form > NumericUpDown, Grid.form > CheckBox, Grid.form > StackPanel, Grid.form > Grid, Grid.form > TextBlock.value">
+            <Setter Property="Margin" Value="0,3" />
+        </Style>
+        <Style Selector="Button.key">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer Padding="20,16" Background="{DynamicResource CyberBgDeep}">
+        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+            <TextBlock Classes="h1" Text="Cluster" />
+            <TextBlock Classes="note"
+                       Text="AgentZeros on this network as one: a server — the controller, the only seed of an Akka cluster — sees and drives the terminals of the clients that joined it. A client that is admitted turns into a small window driven from the server. Internal networks only (10.x, 172.16–31.x, 192.168.x, link-local): external networks are not supported. Both sides hold the same cluster key; the server checks it before a client is admitted, and every command is signed with it." />
+
+            <!-- ── status ── -->
+            <TextBlock Classes="h2" Text="STATUS" />
+            <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Classes="lbl" Grid.Row="0" Text="Now" />
+                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                             Fill="{DynamicResource CyberMintBrush}" IsVisible="{Binding IsRunning}" />
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                             Fill="{DynamicResource TextDim}" IsVisible="{Binding !IsRunning}" />
+                    <TextBlock Classes="value" Text="{Binding StatusText}" />
+                </StackPanel>
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="note" Text="{Binding DetailText}" Margin="0,2" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ErrorText}" IsVisible="{Binding HasError}"
+                           Foreground="#F48771" FontSize="11" TextWrapping="Wrap" Margin="0,3" />
+                <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="{Binding StartLabel}" Command="{Binding StartCommand}" Classes="accent" />
+                    <Button Content="■ Stop" Command="{Binding StopCommand}" IsEnabled="{Binding IsRunning}"
+                            ToolTip.Tip="A server stops serving; a client stops joining and leaves — it will not wait to be woken" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ── mode and this node ── -->
+            <TextBlock Classes="h2" Text="THIS AGENTZERO" />
+            <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Classes="lbl" Grid.Row="0" Text="Mode" />
+                <ComboBox Grid.Row="0" Grid.Column="1" SelectedIndex="{Binding ModeIndex}" MinWidth="320" HorizontalAlignment="Left">
+                    <ComboBoxItem Content="Off" />
+                    <ComboBoxItem Content="Server — the controller (seed); others join it" />
+                    <ComboBoxItem Content="Client — join a server and be driven by it" />
+                </ComboBox>
+                <TextBlock Classes="lbl" Grid.Row="1" Text="Name" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NodeName}" PlaceholderText="empty = this PC's name" MaxWidth="320" HorizontalAlignment="Left" MinWidth="320" />
+                <TextBlock Classes="lbl" Grid.Row="2" Text="Network address" />
+                <ComboBox Grid.Row="2" Grid.Column="1" IsEditable="True" ItemsSource="{Binding BindChoices}" Text="{Binding BindChoice, Mode=TwoWay}"
+                          MinWidth="320" HorizontalAlignment="Left"
+                          ToolTip.Tip="The internal address this AgentZero listens on. Auto: a server takes the first LAN address, a client the one that reaches its server." />
+                <TextBlock Classes="lbl" Grid.Row="3" Text="Cluster key" />
+                <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="320,Auto,Auto,Auto" HorizontalAlignment="Left">
+                    <TextBox Grid.Column="0" Text="{Binding ClusterKey}" PasswordChar="●" IsVisible="{Binding !ShowKey}"
+                             FontFamily="Consolas,Menlo,monospace" PlaceholderText="the server makes one; type it on each client" />
+                    <TextBox Grid.Column="0" Text="{Binding ClusterKey}" IsVisible="{Binding ShowKey}"
+                             FontFamily="Consolas,Menlo,monospace" PlaceholderText="the server makes one; type it on each client" />
+                    <CheckBox Grid.Column="1" Content="Show" IsChecked="{Binding ShowKey}" Margin="8,0,0,0" />
+                    <Button Grid.Column="2" Content="New key" Command="{Binding NewKeyCommand}" Margin="6,0,0,0" IsVisible="{Binding IsServerMode}" />
+                    <Button Grid.Column="3" Content="Copy" Command="{Binding CopyKeyCommand}" Margin="6,0,0,0" />
+                </Grid>
+                <TextBlock Classes="lbl" Grid.Row="4" Text="Ports" />
+                <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="lbl" Text="server (TCP)" Margin="0" />
+                    <NumericUpDown Value="{Binding ServerPort}" Minimum="1" Maximum="65535" FormatString="0" Width="130" />
+                    <TextBlock Classes="lbl" Text="discovery (UDP)" Margin="8,0,0,0" />
+                    <NumericUpDown Value="{Binding DiscoveryPort}" Minimum="1" Maximum="65535" FormatString="0" Width="130" />
+                    <TextBlock Classes="lbl" Text="wake (UDP)" Margin="8,0,0,0" />
+                    <NumericUpDown Value="{Binding WakePort}" Minimum="1" Maximum="65535" FormatString="0" Width="130" />
+                </StackPanel>
+                <TextBlock Classes="lbl" Grid.Row="5" Text="On start" />
+                <CheckBox Grid.Row="5" Grid.Column="1" IsChecked="{Binding AutoStart}" Content="Start this mode when AgentZero opens" />
+                <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Save" Command="{Binding SaveSettingsCommand}" ToolTip.Tip="Store the settings — it does not connect" />
+                    <TextBlock Text="{Binding SavedText}" IsVisible="{Binding HasSavedText}" Foreground="#F4C471"
+                               FontSize="11" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ── client ── -->
+            <StackPanel IsVisible="{Binding IsClientMode}">
+                <TextBlock Classes="h2" Text="SERVER TO JOIN" />
+                <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock Classes="lbl" Grid.Row="0" Text="Server address" />
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <TextBox Text="{Binding ServerHost}" Width="320" PlaceholderText="192.168.0.10  or  192.168.0.10:25520" FontFamily="Consolas,Menlo,monospace" />
+                        <Button Content="🔍 Find servers" Command="{Binding DiscoverCommand}" IsEnabled="{Binding !Discovering}" />
+                        <Button Content="▶ Join" Classes="accent" Command="{Binding StartCommand}"
+                                ToolTip.Tip="Save and join this server (the key above must be the server's)" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="note" Text="{Binding DiscoverText}" Margin="0,2" />
+                    <ListBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Discovered}" SelectedItem="{Binding SelectedDiscovered}"
+                             MaxHeight="140" MaxWidth="520" HorizontalAlignment="Left"
+                             IsVisible="{Binding HasDiscovered}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="cl:DiscoveredServer">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding Endpoint}" FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource TextDim}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+                <TextBlock Classes="note" Margin="0,6,0,0"
+                           Text="Once the server admits this PC, the window becomes a small one with only the terminals, driven from the server; ■ Leave in its strip (or Stop here) ends that. If the connection is lost it retries for 10 minutes, then pauses — the server can wake it again (it listens on the wake port while paused). Stopping on purpose is final: a stopped client is not woken." />
+            </StackPanel>
+
+            <!-- ── server ── -->
+            <StackPanel IsVisible="{Binding IsServerMode}">
+                <TextBlock Classes="h2" Text="CLIENTS" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                    <CheckBox IsChecked="{Binding WakeKnownOnStart}" Content="Wake known clients when this server starts" />
+                    <Button Content="⏰ Wake all" Command="{Binding WakeAllCommand}" IsEnabled="{Binding IsServing}" />
+                    <Button Content="↻" Command="{Binding RefreshNodesCommand}" ToolTip.Tip="Refresh the list" />
+                </StackPanel>
+                <TextBlock Classes="note" Text="No client yet. Start the server, then on another PC choose Client, find this server (or type its address) and enter the same key."
+                           IsVisible="{Binding !HasNodes}" />
+                <ListBox ItemsSource="{Binding Nodes}" SelectedItem="{Binding SelectedNode}" MaxHeight="220" IsVisible="{Binding HasNodes}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ClusterNodeRow">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                                    <Button Classes="key" Content="⏰ Wake" IsVisible="{Binding CanWake}"
+                                            Command="{Binding $parent[ListBox].((vm:ClusterViewModel)DataContext).WakeCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="Call this client: if its retries paused, it joins again" />
+                                    <Button Classes="key" Content="Forget" IsVisible="{Binding CanWake}"
+                                            Command="{Binding $parent[ListBox].((vm:ClusterViewModel)DataContext).ForgetCommand}" CommandParameter="{Binding}" />
+                                    <Button Classes="key" Content="Release" IsVisible="{Binding IsConnected}"
+                                            Command="{Binding $parent[ListBox].((vm:ClusterViewModel)DataContext).ReleaseCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="Let this client go: it leaves and returns to its full window (it does not retry)" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding Os}" Foreground="{DynamicResource TextDim}" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource TextDim}" FontSize="11" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- The picked client's terminals -->
+                <StackPanel IsVisible="{Binding SelectedNode.IsConnected, FallbackValue=False}">
+                    <TextBlock Classes="h2" Text="ITS TERMINALS" />
+                    <Grid ColumnDefinitions="260,*" Height="420">
+                        <DockPanel Grid.Column="0" Margin="0,0,8,0">
+                            <Button DockPanel.Dock="Top" Content="↻ Tabs" Command="{Binding ReloadTabsCommand}" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                            <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ClusterTabRow">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding StateLabel}" FontSize="11" Foreground="{DynamicResource TextDim}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                        <DockPanel Grid.Column="1" IsVisible="{Binding HasSelectedTab}">
+                            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,6,0,0">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox Grid.Column="0" Text="{Binding InputText}" PlaceholderText="type, then Send (Enter is pressed after the text)"
+                                             FontFamily="Consolas,Menlo,monospace" />
+                                    <Button Grid.Column="1" Content="Send ⏎" Command="{Binding SendInputCommand}" Classes="accent" Margin="6,0,0,0" IsDefault="True" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Button Classes="key" Content="Enter" Command="{Binding SendKeyCommand}" CommandParameter="Enter" />
+                                    <Button Classes="key" Content="Esc" Command="{Binding SendKeyCommand}" CommandParameter="Escape" />
+                                    <Button Classes="key" Content="Ctrl+C" Command="{Binding SendKeyCommand}" CommandParameter="Interrupt" />
+                                    <Button Classes="key" Content="Tab" Command="{Binding SendKeyCommand}" CommandParameter="Tab" />
+                                    <Button Classes="key" Content="⇧Tab" Command="{Binding SendKeyCommand}" CommandParameter="BackTab" />
+                                    <Button Classes="key" Content="↑" Command="{Binding SendKeyCommand}" CommandParameter="UpArrow" />
+                                    <Button Classes="key" Content="↓" Command="{Binding SendKeyCommand}" CommandParameter="DownArrow" />
+                                    <Button Classes="key" Content="↻ Screen" Command="{Binding RefreshScreenCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding DriveError}" IsVisible="{Binding HasDriveError}" Foreground="#F48771" FontSize="11" />
+                            </StackPanel>
+                            <Border Background="#0C0F14" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="3">
+                                <ScrollViewer x:Name="ScreenScroll" HorizontalScrollBarVisibility="Auto">
+                                    <SelectableTextBlock Text="{Binding ScreenText}" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="12"
+                                                         Foreground="#D8DEE9" Margin="8,6" />
+                                </ScrollViewer>
+                            </Border>
+                        </DockPanel>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Classes="h2" Text="ACTIVITY" />
+            <ItemsControl ItemsSource="{Binding ActivityLines}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="11"
+                                   Foreground="{DynamicResource TextDim}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

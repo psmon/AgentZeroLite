@@ -73,6 +73,8 @@
 
   <Capabilities>
     <Capability Name="internetClient" />
+    <!-- AgentZero Cluster: a server listens on the internal network (Akka TCP, UDP discovery), a client joins it. -->
+    <Capability Name="privateNetworkClientServer" />
     <rescap:Capability Name="runFullTrust" />
     <!-- Voice Note / Agent Band plugins capture the microphone (Plugins page). A packaged app
          needs the declaration to appear under Settings -> Privacy -> Microphone and be granted. -->

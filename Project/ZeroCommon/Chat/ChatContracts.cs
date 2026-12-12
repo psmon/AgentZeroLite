@@ -158,6 +158,12 @@ public interface IChatTerminals
     /// <summary>Start a tab that has not started, with <paramref name="resume"/>. Returns an error, or null.</summary>
     Task<string?> StartAsync(string uid, Agents.ResumeChoice resume);
 
+    /// <summary>
+    /// Close a tab (its terminal ends, as with the tab's ✕). Returns an error, or null. AgentZero Cluster's server uses
+    /// it; a host that does not let a remote close tabs keeps the default.
+    /// </summary>
+    Task<string?> CloseTabAsync(string uid) => Task.FromResult<string?>("closing a tab is not supported here");
+
     /// <summary>The conversations that tab's agent can reopen, newest first; empty when it has none.</summary>
     Task<IReadOnlyList<ChatSession>> SessionsAsync(string uid);
 
