@@ -684,6 +684,28 @@ Partner Center는 Submission 27(ID `1152921505702672433`). GitHub 릴리스 `v0.
 업로드 55초 만에 `v1.32.0.0, X64` 행, Save 후 Validated → What's new(956자) 저장 뒤 다시 열어 일치 → Submit for certification
 첫 클릭에 "Update in certification", Pre-processing. 이번 스크립트는 버전을 변수 하나(`VERSION`)로 두고 업로드 대기 정규식도
 그 변수로 만들었다(29차의 함정).
+
+### 31차 제출 (1.33.0.0, 2026-12-12)
+
+내용: **AgentZero Cluster(🔗)** — 같은 내부 네트워크의 AgentZero들. 서버(컨트롤러, 유일한 Akka 시드)가 입장한 클라이언트의 터미널을
+보고 조작(화면, 입력, 키, 승인, 새 터미널 열기·닫기)하고, 터미널 화면의 REMOTESPACE와 ACTIVE SESSIONS에 원격 탭과 에이전트 상태가
+나온다. 클라이언트는 입장하면 미니 창, 끊기면 10분 재시도 뒤 일시정지(서버가 깨움). Partner Center는 Submission 28(ID
+`1152921505702687288`). GitHub 릴리스 `v0.33.0`(태그 커밋 `4de9e8d`)과 같은 코드에서 빌드(빌드 시점 HEAD `4ca7f36`은 문서만 추가),
+패키지 154 MB(161,477,545바이트). stage에 `ClusterViewModel`·`Akka.Cluster.dll`·`Discord.Net.WebSocket.dll` 있음, `Wasm\remote`·
+`CaptureViewModel` 없음 확인.
+
+**스토어판에 클러스터를 넣었다**(operator 결정 2026-12-12 — 다운로드판 전용이 아닌 일반 기능): `build-msix.ps1`은 이제 클러스터가
+**없으면** 실패하고, 매니페스트에 `privateNetworkClientServer`(제한 기능 아님 — 사유 입력 불필요)를 선언했다. **처음으로 LAN에서
+듣는 기능**이라 개인정보 처리방침에 "On your own network — AgentZero Cluster" 절(기본 꺼짐, 내부 주소만, 서버·클라이언트가 주고받는 것,
+포트 TCP 25520·UDP 25521·25522, 키 DPAPI, `cluster-known-nodes.json`)을 넣어 `doc-v1.69.0`으로 게시하고 라이브 페이지를 확인한 뒤
+제출. **인증 메모**에 클러스터 단락 추가(3,832 → 4,773자): 기본 꺼짐, 한 PC에서 시험하는 법(Server · 127.0.0.1 · Start server →
+"Serving on 127.0.0.1:25520"), 내부 주소 밖은 거부, 키 서명. 릴리스 보안 게이트가 Akka.Remote 기본 설정(원격 배포·임의 selection)을
+잡아 `untrusted-mode`로 막은 뒤 빌드했다.
+
+진행: 9333 Edge 로그인 유지(운영자 개입 없음). Start update → 개요 "In draft (Submission 28)" → CDP 업로드 약 60초에
+`v1.33.0.0, X64` 행 → Save → Validated → What's new(1,093자) 저장 뒤 다시 읽어 일치 → 인증 메모 저장(**다시 읽을 때 값이 늦게
+채워져 처음엔 0자로 보였다** — 값이 생길 때까지 기다려 4,773자 확인) → Submit for certification 첫 클릭에 "Update in certification".
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
