@@ -1,6 +1,6 @@
 # AgentZero Lite — Privacy Policy
 
-_Last updated: 2026-12-11._
+_Last updated: 2026-12-12._
 
 Published page: <https://psmon.github.io/AgentZeroLite/Home/privacy-policy.html>
 (this Markdown file is its source — keep the two in step).
@@ -35,7 +35,7 @@ a workspace's `.git` folder. To estimate what the agents have cost (Settings →
 reads the token counts Claude Code and Codex record in those session files. To show a
 workspace's history and changes (the code view's GIT LOG and DIFF tabs), it runs the git
 installed on your computer in that folder, which reads the folder's files. When you press *Import from agent-one*
-(Settings → Decision AI), it reads the Jev key that agent-one keeps in ~/.agent-one/credentials.json`n(only that key; the file is never written) and stores it encrypted like your other keys. Nothing from them
+(Settings → Decision AI), it reads the Jev key that agent-one keeps in `~/.agent-one/credentials.json` (only that key; the file is never written) and stores it encrypted like your other keys. Nothing from them
 leaves your computer — except, when you turn on the Discord remote, the answer an agent wrote
 at the end of a turn you sent from Discord, which goes to your Discord channel (below).
 
@@ -62,6 +62,24 @@ Programs you run inside the app's terminal tabs (for example Claude Code, Codex,
 agent-one, netclaw or Hermes) are separate software with their own privacy policies; the app
 does not see or forward their traffic — except what the Discord remote, when you turn it on, sends
 to your channel: the screens and answers of the terminals you open there.
+
+## On your own network — AgentZero Cluster
+
+The Cluster page (🔗) connects AgentZeros **on your own internal network** (addresses such as 10.x, 172.16–31.x,
+192.168.x, link-local, or this computer) — never to the internet, and nothing reaches the developer. It is **off until
+you choose Server or Client and start it**.
+
+- **Server**: listens on your network (TCP 25520 for the connection, UDP 25521 to answer "is there a server here?").
+  It receives, from each client that joined with your cluster key, that computer's name, workspace and tab names, the
+  state of its terminals, and the screen text of a terminal you open; it sends the text and keys you type, and requests
+  to open or close a terminal there.
+- **Client**: joins a server you pick or type, and sends it the information above; while joined its window shows who is
+  driving it and the last thing done, with a button to leave. A paused client listens on UDP 25522 for the server's wake
+  call.
+- **The cluster key** you set is encrypted at rest with Windows DPAPI; admission, the server's reply and every command
+  are signed with it. The server keeps a list of clients it has admitted (name, address, last seen) in
+  `cluster-known-nodes.json`, on your computer only. Windows may ask you to allow the app through the firewall when a
+  server starts.
 
 ## Microphone and system audio
 

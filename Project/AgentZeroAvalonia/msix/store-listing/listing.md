@@ -24,7 +24,16 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.32.0.0 — submission 30)
+## What's new in this version (1.33.0.0 — submission 31)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- New: Cluster (link icon in the left bar). AgentZeros on your own network work as one: one PC is the server and the others join it as clients. The server sees each client's workspaces and terminals and can read a screen, type, press keys, answer an approval, and open or close a terminal there (CMD, PowerShell, Claude, Codex...).
+- On the server the clients appear in the Terminals view itself: REMOTESPACE under the workspaces (PC, workspace, tab, each foldable) and remote rows in Active Sessions with the agent's state (working, waiting for you, done). A remote terminal opens in the main area under a REMOTE banner.
+- A client finds servers on the network or takes an address, and joins with the cluster key the server made. Once admitted its window turns into a small one that shows who is driving it, with a Leave button.
+- If the connection is lost a client retries for 10 minutes, then pauses until the server wakes it.
+- Internal networks only (10.x, 172.16-31.x, 192.168.x); nothing goes to the internet. Every command is signed with the key. Off until you choose Server or Client.
+
+## What's new in version 1.32.0.0 (submission 30)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - New: Settings → Decision AI. A judgement engine that sits beside the chat model. Give it a situation, a question and a short list of options, and it answers with one option and how sure it is (the full distribution). The chat model talks; this one judges.
@@ -287,6 +296,18 @@ app opens one outgoing WebSocket to Discord's gateway (discord.com) and listens 
 Only the owner account the user entered may operate terminals from Discord; other members
 of that channel only see what is posted. The bot token is encrypted at rest (DPAPI). What
 is sent is described in the privacy policy.
+
+About AgentZero Cluster (new in 1.33.0.0) and the privateNetworkClientServer capability:
+the link icon in the left bar opens the Cluster page. It is off by default; nothing listens
+until the user picks Server or Client and presses Start server / Join. A server listens on
+the user's internal network only (TCP 25520, UDP 25521 for discovery; a paused client listens
+on UDP 25522 for a wake call) — addresses outside 10.x / 172.16-31.x / 192.168.x / link-local
+/ loopback are refused, and nothing goes to the internet. Clients must hold the cluster key
+the server generated; admission and every command are signed with it. To try it on one PC:
+Cluster → Mode: Server → Network address: 127.0.0.1 → Start server; the page shows
+"Serving on 127.0.0.1:25520". (A second PC on the same network, set to Client with the same
+key, joins it and appears under REMOTESPACE in the Terminals view.) What is exchanged is
+described in the privacy policy.
 
 About write virtualization: this package does not declare unvirtualizedResources. The
 app's own new files under AppData stay in the package's private store. Terminal tabs and
