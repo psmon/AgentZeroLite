@@ -4,6 +4,10 @@
 > 목적: orca(병렬 에이전틱 개발 IDE)의 개발자 지원(ADE) 기능을 AgentZero Lite에
 > 선별 영입하기 위한 분석 + 단계별 구현 로드맵.
 
+> **2026-12-14 갱신**: Avalonia 정식 호스트 기준의 ADE 시장 재조사와 다음 착수 후보(ADE-1~10)는
+> [`Docs/agent-ade/README.md`](../agent-ade/README.md)에 있다. 이 문서는 2026-08 WPF 시절 1차 영입 기록이다.
+> (참조 클론 `E:\git-other\orca`는 2026-12-14 현재 이 PC에 없다 — 재조회는 GitHub 원본으로.)
+
 ## 참조 클론 위치 (지속 분석용)
 
 - **`E:\git-other\orca`** — shallow clone. 소스 재조회/심층 분석 전용 참조본.
