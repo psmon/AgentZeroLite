@@ -603,6 +603,13 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   activates, refused; UI Automation `Invoke` → activates first, so tests press in-process). A new path logs
   `[Desktop] … was activated while on a hidden desktop` with its stack. Hidden windows are captured with PrintWindow
   (`WindowsOsControl.Capture` on a cloaked window). Test procedure: `harness/knowledge/test-runner/gui-e2e-display.md`.
+- **Turn checkpoints (⏱ Turn history, `-cli turns`, ADE-4, 2026-12-15)** — ZeroCommon `Workspace/Turns/`: each agent
+  turn that changed files is snapshotted into a **shadow git repository** (`<DataRoot>/checkpoints/<hash>.git`, run as
+  `--git-dir`/`--work-tree` with the inherited `GIT_*` variables removed), so the folder's own HEAD, refs, index and
+  stash are never touched and a folder without git works. Restore writes the snapshot's exact bytes
+  (`* -text -filter -ident`) and refuses — writing nothing — when any file changed after the turn (`--force` /
+  *Revert anyway*). **Working starts a turn; Blocked only continues one** (measured: a dead Claude's leftover
+  approval text left a phantom running turn). Rules, limits and the real-Claude E2E: `harness/knowledge/_shared/turn-checkpoints.md`.
 - **Plugin development without a restart**: `-cli plugin sync <folder>` makes the installed copy match a source
   folder in place (`WebDevPluginInstaller.SyncFromFolder`: changed files written, dropped ones removed, the
   folder never deleted) and reloads the open page; `-cli plugin reload <id>` reloads only. Plugin files are
@@ -1550,6 +1557,7 @@ topic is not covered — then update the doc so the next session inherits the an
 | Mentioned as | Doc set | Clone (read-only, never copied into the repo) |
 |---|---|---|
 | orca, ADE, 병렬 에이전틱 IDE | `Docs/agent-orca/` | `E:\git-other\orca` |
+| ADE landscape, 턴 기록, 체크포인트 | `Docs/agent-ade/` (ADE-4 as built: `harness/knowledge/_shared/turn-checkpoints.md`) | — (survey of many tools, no single clone) |
 | herdr | `Docs/agent-herdr/` | — |
 | netclaw, Termina, TUI, AOT TUI | `Docs/agent-netclaw/` | `C:\code\psmon\research\netclaw` |
 | hermes, 게이트웨이, Discord/디스코드 연동 | `Docs/agent-hermes/` | `C:\code\psmon\research\hermes-agent` (NousResearch/hermes-agent; source only — never the installed `%LOCALAPPDATA%\hermes`, which holds credentials) |
