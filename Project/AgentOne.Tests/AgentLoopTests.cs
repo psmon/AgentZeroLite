@@ -79,6 +79,36 @@ public class AgentLoopTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailingCallGetsThreeCorrectionTriesBeforeTheRepeatGuardEndsIt()
+    {
+        // A malformed write_file (no path) resent identically: the model should be coached, not
+        // killed at the first repeat. Measured (2026-12-16) it died at once; now it gets 3 tries.
+        const string bad = """{"tool":"write_file","args":{"content":"{","name":"x"}}""";
+        var provider = new ScriptedChatProvider(bad, bad, bad, bad, bad);
+        var run = await new AgentLoop(provider, new LocalFileToolbelt(_root), maxSteps: 12).RunAsync("make it");
+
+        Assert.Equal(StopReason.Repeat, run.Reason);
+        Assert.Contains("after 3 tries", run.Text);
+        // Three correction nudges went out (the last call's transcript carries all three, cumulatively).
+        var transcript = provider.Calls[^1].Where(m => m.Role == "user").Select(m => m.Content);
+        Assert.Contains(transcript, c => c.Contains("Correction attempt 1 of 3"));
+        Assert.Contains(transcript, c => c.Contains("Correction attempt 3 of 3"));
+    }
+
+    [Fact]
+    public async Task ACorrectedCallAfterAFailureRunsAndDoesNotCountAsARepeat()
+    {
+        var provider = new ScriptedChatProvider(
+            """{"tool":"write_file","args":{"content":"hi","name":"x"}}""",   // no path → fails
+            """{"tool":"write_file","args":{"path":"out.txt","content":"hi"}}""",  // corrected → runs
+            """{"tool":"final","args":{"text":"done"}}""");
+        var run = await new AgentLoop(provider, new LocalFileToolbelt(_root), maxSteps: 8).RunAsync("make it");
+
+        Assert.Equal(StopReason.Final, run.Reason);
+        Assert.True(File.Exists(Path.Combine(_root, "out.txt")));
+    }
+
+    [Fact]
     public async Task StopsWhenTheModelNeverEmitsAnEnvelope()
     {
         var run = await Loop(8, "I am just chatting, no JSON here.").RunAsync("hi");

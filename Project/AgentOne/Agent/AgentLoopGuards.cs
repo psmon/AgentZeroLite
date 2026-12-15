@@ -17,6 +17,25 @@ public sealed class AgentLoopGuards(int repeatNudgeBudget = 1, int parseNudgeBud
 
     public int RepeatNudgesLeft { get; private set; } = repeatNudgeBudget;
     public int ParseNudgesLeft { get; private set; } = parseNudgeBudget;
+
+    /// <summary>
+    /// Correction attempts for resending an identical call whose last result FAILED. Measured
+    /// (2026-12-16): a malformed write_file was resent identically and the single repeat nudge let the
+    /// turn die at the first retry. A fixable failure (bad args, broken JSON, shell quoting) is exactly
+    /// the self-recovery case, so it gets its own budget with escalating, specific coaching.
+    /// </summary>
+    public int FixNudgesLeft { get; private set; } = 3;
+
+    /// <summary>Consumes one fix nudge for a repeated call that failed last time. False = budget gone.</summary>
+    public bool TryConsumeFixNudge()
+    {
+        if (FixNudgesLeft <= 0) return false;
+        FixNudgesLeft--;
+        return true;
+    }
+
+    /// <summary>Which correction attempt this is (1-based), read right after <see cref="TryConsumeFixNudge"/>.</summary>
+    public int FixAttempt => 3 - FixNudgesLeft;
     /// <summary>How many files were on disk when the last unwritten nudge went out; -1 before the first.</summary>
     private int _writesAtLastNudge = -1;
 

@@ -34,6 +34,21 @@ public class LocalFileToolbeltTests : IDisposable
     }
 
     [Fact]
+    public void WriteFileWithoutPathNamesTheFieldsAndShowsTheEnvelope()
+    {
+        // The model dumped package.json fields as arguments with no path (measured 2026-12-16).
+        var call = new ToolCall { Tool = "write_file", Args =
+            { ["content"] = "{", ["name"] = "webchat", ["version"] = "1.0.0", ["dependencies"] = "{}" } };
+        var result = new LocalFileToolbelt(_root).InvokeAsync(call, CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.False(result.Ok);
+        Assert.Contains("name", result.Text);                 // the stray fields are named
+        Assert.Contains("version", result.Text);
+        Assert.Contains("\"path\"", result.Text);            // the envelope is shown
+        Assert.Contains("\"content\"", result.Text);
+    }
+
+    [Fact]
     public void ReadsFileInsideRoot()
     {
         var result = Invoke(new LocalFileToolbelt(_root), "read_file", "README.md");

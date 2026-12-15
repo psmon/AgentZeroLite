@@ -526,9 +526,10 @@ public class DevSessionTests : IDisposable
         await session.SubmitAsync("run it", CancellationToken.None);
 
         var nudge = provider.Calls[2].Last(m => m.Role == "user").Content;
-        Assert.Contains("it FAILED", nudge);
+        Assert.Contains("Correction attempt 1 of 3", nudge);
+        Assert.Contains("FAILED", nudge);
         Assert.Contains("exit code 7", nudge);
-        Assert.Contains("Never report it as done", nudge);
+        Assert.Contains("never report it as done", nudge);
     }
 
     [Fact]

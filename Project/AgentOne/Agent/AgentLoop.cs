@@ -427,19 +427,34 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             if (guards.IsRepeat(call))
             {
                 Emit(steps, step, call.Tool, "repeated call", ok: false, stepClock.ElapsedMilliseconds);
+                var earlier = steps.LastOrDefault(s => s.Tool == call.Tool && s.Detail != "repeated call");
+
+                // A resend of a call that FAILED when it RAN is the self-recovery case: coach it toward a
+                // corrected call (not an identical resend) up to three times before the repeat guard ends the
+                // turn. Measured (2026-12-16): a malformed write_file resent identically died at the first
+                // repeat. A call that was HELD (never ran — a script not read, a file absent) is excluded:
+                // it has its own forget-once leash and a held call resent is meant to die fast (the 27× bug).
+                if (earlier is { Ok: false } failedStep && !heldOnce.Contains(call.Signature()))
+                {
+                    if (!guards.TryConsumeFixNudge())
+                        return Finish(StopReason.Repeat, $"model could not correct {call.Signature()} after 3 tries", steps, sw);
+
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(
+                        $"[error] Correction attempt {guards.FixAttempt} of 3. That exact call FAILED: "
+                        + Services.WorkspaceStore.FirstLine(failedStep.Detail, 400)
+                        + "\nResending the identical call will fail the same way. Read the error, change EXACTLY the one"
+                        + " thing it names, and send a corrected call. If you cannot, answer with \"final\" and tell the"
+                        + " user plainly what failed and why — never report it as done."));
+                    continue;
+                }
+
                 if (!guards.TryConsumeRepeatNudge())
                     return Finish(StopReason.Repeat, $"model repeated {call.Signature()} with nothing new to add", steps, sw);
 
                 _messages.Add(ChatMessage.Assistant(raw));
-                // Measured: a command failed, the model changed an unrelated
-                // file, repeated the command, was told "use the result", and
-                // then reported success. The nudge has to say what the result was.
-                var earlier = steps.LastOrDefault(s => s.Tool == call.Tool && s.Detail != "repeated call");
-                _messages.Add(ChatMessage.User(earlier is { Ok: false }
-                    ? "[error] You already made that exact call and it FAILED: " + Services.WorkspaceStore.FirstLine(earlier.Detail, 300)
-                      + "\nIt did not work and repeating it will not change that. Do something different, or tell the user"
-                      + " plainly in \"final\" that it failed and why. Never report it as done."
-                    : Building
+                _messages.Add(ChatMessage.User(
+                    Building
                         ? "[error] You already made that exact call — its result is above in this conversation, and asking " +
                           "again returns nothing new. Do not read it again. Carry on with the design (or, with none, the work " +
                           "you were asked for): take its next step that is not done yet — write that step's file with " +

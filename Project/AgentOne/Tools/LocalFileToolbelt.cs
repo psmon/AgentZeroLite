@@ -75,7 +75,7 @@ public sealed class LocalFileToolbelt : IToolbelt
             "read_file" => ReadFile(call.Arg("path")),
             "find_files" => FindFiles(call.Arg("pattern"), call.Arg("path", ".")),
             "grep" => Grep(call.Arg("text"), call.Arg("path", "."), call.Arg("glob", "*")),
-            "write_file" => WriteFile(call.Arg("path"), call.Arg("content")),
+            "write_file" => WriteFile(call),
             _ => ToolResult.Failure(
                 $"unknown tool '{call.Tool}'. Available: {string.Join(", ", ToolCatalog.All.Select(t => t.Name))}")
         };
@@ -119,9 +119,11 @@ public sealed class LocalFileToolbelt : IToolbelt
     /// quote the exact old text, which small models get wrong more often than
     /// they get right; rewriting the file is dumber and works.
     /// </summary>
-    private ToolResult WriteFile(string relative, string content)
+    private ToolResult WriteFile(ToolCall call)
     {
-        if (relative.Length == 0) return ToolResult.Failure("write_file needs a 'path' argument");
+        var relative = call.Arg("path");
+        var content = call.Arg("content");
+        if (relative.Length == 0) return ToolResult.Failure(MissingPathHint(call));
         if (content.Length > MaxWriteChars) return ToolResult.Failure($"write_file: content is {content.Length} chars; the limit is {MaxWriteChars}");
         if (!TryResolve(relative, out var full, out var error, forWrite: true)) return ToolResult.Failure(error);
         if (Directory.Exists(full)) return ToolResult.Failure($"write_file: {Display(full)} is a directory");
@@ -138,6 +140,25 @@ public sealed class LocalFileToolbelt : IToolbelt
         {
             return ToolResult.Failure($"write_file: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Measured (2026-12-16, gemma-4-26b on LM Studio): instead of {path, content} the model dumped the
+    /// file's own fields as arguments (name, version, dependencies…) with no path, and resent the same
+    /// broken shape until the run died on the repeat guard. Name the shape and show the one envelope, so
+    /// the correction is a rewrite, not another guess.
+    /// </summary>
+    private static string MissingPathHint(ToolCall call)
+    {
+        var extras = call.Args.Keys.Where(k =>
+            !k.Equals("path", StringComparison.OrdinalIgnoreCase) &&
+            !k.Equals("content", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var diag = extras.Length > 0
+            ? " You put the file's fields (" + string.Join(", ", extras.Take(6)) + (extras.Length > 6 ? ", …" : "") +
+              ") as arguments. write_file takes exactly two: 'path' and 'content'. The whole file goes in 'content' as ONE JSON string."
+            : "";
+        return "write_file needs a 'path' argument." + diag +
+            " Resend it as {\"tool\":\"write_file\",\"args\":{\"path\":\"folder/file.ext\",\"content\":\"<the whole file>\"}}.";
     }
 
     private ToolResult ReadFile(string relative)

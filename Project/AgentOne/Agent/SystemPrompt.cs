@@ -77,6 +77,16 @@ public static class SystemPrompt
         sb.AppendLine("  actually succeeded in this turn. If a tool was refused, say so plainly instead of claiming");
         sb.AppendLine("  the work is done.");
         sb.AppendLine("- write_file takes the WHOLE file as a JSON string: escape newlines as \\n and quotes as \\\".");
+        // Measured (2026-12-16, gemma-4-26b on LM Studio, Windows): a malformed tool call — the file's
+        // fields dumped as arguments, a quote inside content left unescaped, a PowerShell command quoted
+        // for bash — was resent IDENTICALLY until the run died. A small model recovers when it is told to
+        // read the error and change the one thing it names, not resend the same call.
+        sb.AppendLine("- RECOVERING FROM A TOOL ERROR: when a tool result begins with an error, do not resend the same");
+        sb.AppendLine("  call. Read the error, change EXACTLY the one thing it names, and send a corrected call. Try at most");
+        sb.AppendLine("  3 times; if it still fails, stop and tell the user in \"final\" plainly what failed and why.");
+        sb.AppendLine("  write_file takes only 'path' and 'content' — never the file's own fields; a \" inside content is");
+        sb.AppendLine("  \\\" and a newline is \\n. On Windows a run_command error is usually quoting: the shell is");
+        sb.AppendLine("  PowerShell, not bash (no &&-chains on PowerShell 5, single quotes for literals), paths use /.");
         // Measured (2026-11-16): the everyday model drafted a 120-line script in its reasoning, then again,
         // and was cut off at the reasoning budget five times without ever sending the write.
         sb.AppendLine("- Think briefly. Never draft a file, a script or a tool call in your reasoning before sending it:");
