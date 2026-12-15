@@ -612,6 +612,7 @@ public partial class MainWindowViewModel : ObservableObject
             RemoveRequested = RemoveWorkspace,
             OpenFolderRequested = OpenFolder,
             CopyTextRequested = CopyText,
+            OpenTurnsRequested = w => OpenTurnHistory(w),
         };
         ws.PropertyChanged += OnWorkspacePropertyChanged;
         ws.LayoutChanged += () =>

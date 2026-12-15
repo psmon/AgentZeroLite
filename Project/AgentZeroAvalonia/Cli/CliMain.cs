@@ -83,6 +83,7 @@ internal static class CliMain
             "plugin" => PluginVerbs.Run(client, rest),
             "code" => Code(client, rest),
             "worktree" => Worktree(client, rest),
+            "turns" => Turns(client, rest),
             "agent-state" => AgentState(client),
             "attention" => Attention(client, rest),
             "window" => Window(client, rest),
@@ -269,6 +270,34 @@ internal static class CliMain
             ["command"] = "worktree",
             ["verb"] = verb,
             ["arg"] = args.Length > 1 ? string.Join(" ", args.Skip(1)) : "",
+        };
+        var reply = client.Send(payload.ToJsonString());
+        if (reply is null) return client.NoWait ? 0 : 1;
+        Console.WriteLine(reply);
+        return CliClient.Ok(CliClient.Parse(reply)) ? 0 : 1;
+    }
+
+    /// <summary><c>turns list|show|open|revert</c> — agent turns recorded as folder snapshots (ADE-4).</summary>
+    private static int Turns(CliClient client, string[] args)
+    {
+        var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
+        if (verb is "help" or "--help" or "-h")
+        {
+            Console.WriteLine("Usage: AgentZeroLite -cli turns list [workspace] | show <id> | open [workspace] [--tab <uid>] [--tree <path>]");
+            Console.WriteLine("                                | revert <id> [path ...] [--force]");
+            Console.WriteLine("  list [workspace]   Turns that changed files (newest first): tab, tree, time, files, overlaps");
+            Console.WriteLine("  show <id>          One turn with its changed files (start -> end, or -> now while running)");
+            Console.WriteLine("  open [workspace]   Open the Turn history window (narrowed to a tab / tree if given)");
+            Console.WriteLine("  revert <id> [path] Put the turn's files (or the named ones) back as they were before it;");
+            Console.WriteLine("                     refuses, writing nothing, when a file changed after the turn — --force overwrites");
+            Console.WriteLine("Snapshots live in a shadow git repository under the data root; the folder's own repository is never touched.");
+            return 0;
+        }
+        var payload = new System.Text.Json.Nodes.JsonObject
+        {
+            ["command"] = "turns",
+            ["verb"] = verb,
+            ["args"] = new System.Text.Json.Nodes.JsonArray(args.Skip(1).Select(a => (System.Text.Json.Nodes.JsonNode)a).ToArray()),
         };
         var reply = client.Send(payload.ToJsonString());
         if (reply is null) return client.NoWait ? 0 : 1;
@@ -568,6 +597,7 @@ internal static class CliMain
         Console.WriteLine("  decide status|import-key|set|test|ask|bench|download   Decision AI (Jev / on-device) — no GUI needed");
         Console.WriteLine("  code open [path] | close | status    The code view (bottom panel): the active workspace's files");
         Console.WriteLine("  worktree list | open | close <path|branch>   Git worktrees detected under each workspace (sidebar nesting)");
+        Console.WriteLine("  turns list | show <id> | open | revert <id>  Agent turns as folder snapshots: diff and put files back");
         Console.WriteLine("  layout [status|split-right|split-down|close-tab|close-pane|add|next-tab|prev-tab|move-tab|focus-<dir>]");
         Console.WriteLine("  layout smart [plan] [main tab] | gather   Recommended split for the tab count (list without a plan) / all tabs into one pane");
         Console.WriteLine("  bot-chat <message> [--from <name>]   Deliver a message to AgentBot (DONE(...) is the peer envelope)");

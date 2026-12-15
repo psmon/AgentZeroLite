@@ -151,6 +151,8 @@ public partial class MainWindow : Window
         {
             _botVm.BotFloatRequested -= OnBotFloatRequested;
             _botVm.CodeFloatRequested -= OnCodeFloatRequested;
+            _botVm.TurnWindowRequested -= OnTurnWindowRequested;
+            _botVm.MainWindowRaiseRequested -= RaiseFromTurnWindow;
             _botVm.PropertyChanged -= OnBotVmPropertyChanged;
         }
         _botVm = vm;
@@ -158,6 +160,8 @@ public partial class MainWindow : Window
 
         _botVm.BotFloatRequested += OnBotFloatRequested;
         _botVm.CodeFloatRequested += OnCodeFloatRequested;
+        _botVm.TurnWindowRequested += OnTurnWindowRequested;
+        _botVm.MainWindowRaiseRequested += RaiseFromTurnWindow;
         _botVm.PropertyChanged += OnBotVmPropertyChanged;
         ApplyBotDockRows();
         ApplySidebarColumn();
@@ -166,6 +170,38 @@ public partial class MainWindow : Window
     }
 
     private CodeWindow? _codeWindow;
+
+    // ── ⏱ Turn history: one window per workspace (ADE-4) ─────────────────────
+
+    private readonly Dictionary<string, TurnHistoryWindow> _turnWindows = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Open the workspace's turn window, or bring it forward and apply the new filter.</summary>
+    private void OnTurnWindowRequested(TurnWindowRequest request)
+    {
+        if (_botVm is null) return;
+        var key = request.Workspace.DirectoryPath;
+        if (_turnWindows.TryGetValue(key, out var open) && open.DataContext is TurnHistoryViewModel known)
+        {
+            known.Filter(request.TreeFolder, request.TabUid);
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            Services.DesktopPin.Activate(open);
+            return;
+        }
+        var vm = new TurnHistoryViewModel(_botVm.Turns, _botVm, key, request.Workspace.DisplayName);
+        var window = new TurnHistoryWindow { DataContext = vm };
+        window.Closed += (_, _) => _turnWindows.Remove(key);
+        _turnWindows[key] = window;
+        vm.Filter(request.TreeFolder, request.TabUid);
+        window.PlaceNear(this);
+        window.Show();
+        AppLogger.Log($"[Turns] window opened for {request.Workspace.DisplayName}");
+    }
+
+    private void RaiseFromTurnWindow()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Services.DesktopPin.Activate(this);
+    }
 
     /// <summary>
     /// The code view's own window (⧉ on its tab). Unowned, like a detached terminal or plugin,

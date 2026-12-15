@@ -34,6 +34,7 @@ public partial class WorkspaceViewModel : ObservableObject, ICliGroupInfo
     public Action<WorkspaceViewModel>? RemoveRequested { get; set; }
     public Action<string>? OpenFolderRequested { get; set; }
     public Action<string>? CopyTextRequested { get; set; }
+    public Action<WorkspaceViewModel>? OpenTurnsRequested { get; set; }
 
     // Context menu "copy path": a workspace has no parent of its own, so its relative form is
     // the home-relative one (~/code/x) — shown only when the folder is under home.
@@ -118,6 +119,7 @@ public partial class WorkspaceViewModel : ObservableObject, ICliGroupInfo
 
     [RelayCommand] private void Activate() => ActivateRequested?.Invoke(this);    [RelayCommand] private void Remove() => RemoveRequested?.Invoke(this);
     [RelayCommand] private void OpenFolder() => OpenFolderRequested?.Invoke(DirectoryPath);
+    [RelayCommand] private void OpenTurns() => OpenTurnsRequested?.Invoke(this);
     [RelayCommand] private void CopyAbsolutePath() { if (AbsolutePathText is { } t) CopyTextRequested?.Invoke(t); }
     [RelayCommand] private void CopyRelativePath() { if (RelativePathText is { } t) CopyTextRequested?.Invoke(t); }
 }

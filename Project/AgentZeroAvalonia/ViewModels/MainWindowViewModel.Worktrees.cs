@@ -129,6 +129,10 @@ public sealed partial class WorktreeEntryViewModel : ObservableObject
     [RelayCommand] private void OpenAsWorkspace() => _openAsWorkspace(this);
     [RelayCommand] private void Close() { if (Workspace is { } ws) _close(ws); }
     [RelayCommand] private void OpenFolder() => _openFolder(Path);
+
+    /// <summary>⏱ Turn history of this worktree — set by the shell.</summary>
+    public Action<WorktreeEntryViewModel>? OpenTurnsRequested { get; set; }
+    [RelayCommand] private void OpenTurns() => OpenTurnsRequested?.Invoke(this);
     [RelayCommand] private void CopyAbsolutePath() { if (AbsolutePathText is { } t) _copyText(t); }
     [RelayCommand] private void CopyRelativePath() { if (RelativePathText is { } t) _copyText(t); }
 }
@@ -255,7 +259,8 @@ public partial class MainWindowViewModel
         var before = host.Worktrees.Count;
         host.Worktrees.Clear();
         foreach (var t in trees)
-            host.Worktrees.Add(new WorktreeEntryViewModel(t, Opened(t), GoToWorktree, OpenWorktree, RemoveWorkspace, OpenFolder, CopyText, host.DirectoryPath));
+            host.Worktrees.Add(new WorktreeEntryViewModel(t, Opened(t), GoToWorktree, OpenWorktree, RemoveWorkspace, OpenFolder, CopyText, host.DirectoryPath)
+                { OpenTurnsRequested = OpenWorktreeTurns });
         host.RaiseWorktreesChanged();
         if (trees.Count != before)
             AppLogger.Log($"[Worktrees] '{host.DisplayName}': {trees.Count} other worktree(s) — {string.Join(", ", trees.Select(t => t.Label))}");

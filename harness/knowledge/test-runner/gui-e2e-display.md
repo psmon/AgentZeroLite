@@ -148,3 +148,9 @@ Stop-Process -Id $p.Id
 
 - 2026-11-03: Windows 11, 주 모니터 + `\\.\DISPLAY2`(주 모니터 왼쪽, 3840×2464 작업 영역, X = -3840).
   스크립트가 Debug GUI(pid 40320)를 옮겨 최대화했다. 출력: `maximized on \\.\DISPLAY2 at -3840,0 3840x2464`.
+- 2026-12-15 (ADE-4 턴 기록 E2E, `Docs/scripts/turns-gui-e2e.ps1`, 16/16): **실제 Claude 탭을 쓰는 E2E의 함정 셋.**
+  ① Claude Code 2.1의 폴더 신뢰 질문은 새 폴더에서 기본값이 `> No, exit` — Enter만 보내면 Claude가 끝나고 탭은 셸로
+  돌아간다(프롬프트가 PowerShell 명령으로 실행됨). `terminal-key down` → 화면에서 `> Yes, I trust` 확인 → `enter`.
+  ② `terminal-read --last N`의 N은 줄이 아니라 **문자** 수 — 질문 문구를 찾을 때는 화면 전체를 읽는다.
+  ③ PowerShell 헬퍼를 `Git`으로 지으면 `git.exe`를 가려 자기 자신을 무한 호출한다(이름은 대소문자 무시, `Cli` 함정과 같은 종류)
+  — `Invoke-RepoGit`처럼 동사-명사로. 보조 모니터 `\\.\DISPLAY2`(1920×1232 작업 영역, X = -1920)에 최대화.

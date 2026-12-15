@@ -79,6 +79,9 @@ internal sealed class CliCommandRouter
     /// <summary>The sidebar's git worktrees: <c>worktree list|open</c> (verb, arg) → reply; null in tests.</summary>
     public Func<string, string, Task<string>>? WorktreeCommand { get; set; }
 
+    /// <summary>Turn checkpoints: <c>turns list|show|open|revert</c> (verb, args) → reply; null in tests.</summary>
+    public Func<string, IReadOnlyList<string>, Task<string>>? TurnsCommand { get; set; }
+
     /// <summary>Agent-needs-you notifications: <c>attention status|test</c> (verb) → reply; null in tests.</summary>
     public Func<string, Task<string>>? AttentionCommand { get; set; }
 
@@ -229,6 +232,15 @@ internal sealed class CliCommandRouter
                         return WorktreeCommand is null
                             ? Task.FromResult(CliIpcProtocol.ErrorJson("worktrees are not available in this host"))
                             : WorktreeCommand(Str(root, "verb").ToLowerInvariant(), Str(root, "arg"));
+
+                    case "turns":
+                    {
+                        if (TurnsCommand is null) return Task.FromResult(CliIpcProtocol.ErrorJson("turn checkpoints are not available in this host"));
+                        var args = root.TryGetProperty("args", out var a) && a.ValueKind == JsonValueKind.Array
+                            ? a.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? "").ToList()
+                            : new List<string>();
+                        return TurnsCommand(Str(root, "verb").ToLowerInvariant(), args);
+                    }
 
                     case "attention":
                         return AttentionCommand is null

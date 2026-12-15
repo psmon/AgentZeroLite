@@ -148,6 +148,7 @@ Full, version-matched listing: `-cli help`. Grouped here by what they touch:
 | Bot (AI mode) | `bot-ask <text…>` | yes | Avalonia |
 | Worktrees | `worktree list\|open\|close` (Avalonia: the sidebar's worktrees) · `worktree list\|add\|remove` (WPF: in-process git) | Avalonia: yes · WPF: no | both, different verbs |
 | Code panel | `code open [path]\|close\|view\|tab files\|gitlog\|diff\|ai\|status` | yes | Avalonia |
+| Turn checkpoints | `turns list [ws]\|show <id>\|open [ws] [--tab <uid>] [--tree <path>]\|revert <id> [path…] [--force]` | yes | Avalonia |
 | Notifications | `attention status\|test` | yes | Avalonia |
 | Hidden-desktop testing | `window status\|desktop <name>\|list\|press <button>\|capture [file]` (`--title`), launch with `--desktop <name>` | yes | Avalonia (Windows) |
 | Cost | `cost` (Avalonia: `[--all] [--json]`, by model + project vs the cap) | no (reads local DB) | both |

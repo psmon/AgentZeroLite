@@ -306,6 +306,8 @@
                                     <Border Classes="ws wsrow" Classes.selected="{Binding IsCurrentTree}" Classes.holds="{Binding HoldsActiveWorktree}">
                                         <Border.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem Header="⏱ Turn history…" Command="{Binding OpenTurnsCommand}" />
+                                                <Separator />
                                                 <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding CopyAbsoluteHeader}" Command="{Binding CopyAbsolutePathCommand}" />
@@ -334,6 +336,8 @@
                                                 <Border Classes="ws wsrow" Classes.selected="{Binding IsCurrent}" Margin="20,1,6,1">
                                                     <Border.ContextMenu>
                                                         <ContextMenu>
+                                                            <MenuItem Header="⏱ Turn history of this worktree…" Command="{Binding OpenTurnsCommand}" />
+                                                            <Separator />
                                                             <MenuItem Header="Open as its own workspace" Command="{Binding OpenAsWorkspaceCommand}"
                                                                       IsVisible="{Binding CanOpenAsWorkspace}" />
                                                             <MenuItem Header="Open worktree folder" Command="{Binding OpenFolderCommand}" />

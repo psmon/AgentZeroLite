@@ -98,6 +98,19 @@ The **Avalonia host**'s `worktree` is about the sidebar instead (GUI required):
 `worktree open <path|branch>` (switch to it, opening it as a workspace the first
 time), `worktree close <path|branch>` (close that workspace; the folder stays).
 
+## Turn checkpoints (Avalonia host, GUI required)
+
+Every agent turn (a tab going Working/Blocked → done) that changed files is kept as two snapshots of
+the tab's tree in a shadow git repository under the data root — the folder's own repository is never
+touched, and folders that are not repositories work too (git binary needed).
+
+| Command | Notes |
+|---------|-------|
+| `turns list [workspace]` | Turns newest first: `id`, tab, tree, start/end, files, `+adds −dels`, `overlaps` (another tab in the same tree at the same time), reverted paths. |
+| `turns show <id>` | The turn's changed files (start → end, or → now while running). |
+| `turns open [workspace] [--tab <uid>] [--tree <path>]` | Open the ⏱ Turn history window (one per workspace; reopening re-filters it). |
+| `turns revert <id> [path…] [--force]` | Put files back as they were before the turn (created files are deleted). Writes nothing and lists `conflicts` when a file changed after the turn; `--force` overwrites. |
+
 ## Orchestration (supervised multi-agent DAG) — (WPF host)
 
 | Command | GUI? | Notes |

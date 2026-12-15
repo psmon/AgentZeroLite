@@ -494,6 +494,8 @@ public partial class TerminalsView : UserControl
     private MenuFlyout BuildTabMenu(WorkspaceViewModel ws, TerminalTabViewModel tab)
     {
         var menu = new MenuFlyout();
+        var turns = new MenuItem { Header = "⏱ Turn history of this tab…" };
+        turns.Click += (_, _) => _vm?.OpenTabTurns(tab);
         var rename = new MenuItem { Header = "Rename" };
         rename.Click += (_, _) => ShowRenameFlyout(ws, tab);
         var splitRight = new MenuItem { Header = "Split right" };
@@ -547,6 +549,8 @@ public partial class TerminalsView : UserControl
         };
         menu.Items.Add(tree);
         menu.Items.Add(treeRule);
+        menu.Items.Add(turns);
+        menu.Items.Add(new Separator());
         menu.Items.Add(rename);
         menu.Items.Add(new Separator());
         menu.Items.Add(splitRight);

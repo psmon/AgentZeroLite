@@ -197,7 +197,21 @@ public sealed partial class DiffReviewViewModel : ObservableObject
 
     private void Apply(IReadOnlyList<(GitDiffReader.DiffFile File, string? FullPath)> files, string? empty, string? error, string tail = "")
     {
-        // Keep the notes whose line is still there.
+        var (adds, dels) = FillRows(Rows, files, NewNote);
+        NoteCount = Rows.Sum(r => r.Notes.Count);
+        Summary = error ?? empty ?? $"{files.Count} file{(files.Count == 1 ? "" : "s")} · +{adds} −{dels}{tail}";
+    }
+
+    /// <summary>
+    /// Rebuild <paramref name="rows"/> from parsed files — a header per file (with
+    /// <paramref name="files"/>' action key as <see cref="DiffRowViewModel.ChangePath"/>), hunk headers
+    /// and lines — keeping the notes whose line is still there. Shared with the turn window.
+    /// </summary>
+    internal static (int Adds, int Dels) FillRows(System.Collections.ObjectModel.ObservableCollection<DiffRowViewModel> rows,
+        IReadOnlyList<(GitDiffReader.DiffFile File, string? FullPath)> files,
+        Func<DiffRowViewModel, DiffReviewNote, DiffNoteViewModel> newNote)
+    {
+        var Rows = rows;
         var kept = Rows.Where(r => r.HasNotes).SelectMany(r => r.Notes.Select(n => n.Note)).ToList();
         Rows.Clear();
         int adds = 0, dels = 0;
@@ -229,10 +243,9 @@ public sealed partial class DiffReviewViewModel : ObservableObject
         foreach (var note in kept)
         {
             var row = Rows.FirstOrDefault(r => r.IsLine && r.FilePath == note.FilePath && r.Anchor == (note.LineNumber, note.Side));
-            if (row is not null) row.Notes.Add(NewNote(row, note));
+            if (row is not null) row.Notes.Add(newNote(row, note));
         }
-        NoteCount = Rows.Sum(r => r.Notes.Count);
-        Summary = error ?? empty ?? $"{files.Count} file{(files.Count == 1 ? "" : "s")} · +{adds} −{dels}{tail}";
+        return (adds, dels);
     }
 
     // ── notes ───────────────────────────────────────────────────────────────

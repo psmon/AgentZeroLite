@@ -170,6 +170,7 @@ public partial class App : Application
                 FloatingCount = () => vm.FloatingCount,
                 CodeCommand = vm.CodeCommandAsync,
                 WorktreeCommand = vm.WorktreeCommandAsync,
+                TurnsCommand = (verb, args) => Dispatcher.UIThread.InvokeAsync(() => vm.TurnsCommandAsync(verb, args)),
                 AttentionCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.AttentionCommand(verb)).GetTask(),
                 WindowCommand = (verb, arg, title) => Dispatcher.UIThread.InvokeAsync(() =>
                     desktop.MainWindow is { } main ? DesktopPin.Command(main, verb, arg, title) : CliIpcProtocol.ErrorJson("the main window is not up")).GetTask(),

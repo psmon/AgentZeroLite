@@ -337,6 +337,8 @@ public partial class MainWindowViewModel
             var stateChanged = _agentTracker.Update(Groups, active);
             // The agent's reported cwd came with that pass: a tab whose agent moved to a worktree changes trees here.
             if (UpdateTabTrees()) RefreshTreeMarks();
+            // Turn checkpoints (ADE-4): a tab going into / out of Working starts / ends a turn.
+            try { ObserveTurns(); } catch (Exception tex) { AppLogger.Log($"[Turns] observe failed: {tex.Message}"); }
             RaiseAttention();
 
             // Which rows exist: started terminals, in workspace then tab order.

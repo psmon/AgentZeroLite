@@ -1,0 +1,290 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AgentZeroAvalonia.ViewModels"
+        x:Class="AgentZeroAvalonia.Views.TurnHistoryWindow"
+        x:Name="Root"
+        x:DataType="vm:TurnHistoryViewModel"
+        Title="{Binding Title}"
+        Icon="avares://AgentZeroLite/Assets/agentzero.ico"
+        Width="1180" Height="720" MinWidth="640" MinHeight="320"
+        Background="#1E1E1E"
+        WindowStartupLocation="Manual">
+
+    <!-- ⏱ Turn history — a side window like the code window: no owner, 📌 for always-on-top,
+         one per workspace. Left: filters (tabs, trees); middle: turns; right: the turn's diff. -->
+    <Window.Styles>
+        <Style Selector="Button.bar">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+        </Style>
+        <Style Selector="Button.bar:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource CyberCyanBrush}" />
+        </Style>
+        <Style Selector="Button.bar:disabled">
+            <Setter Property="Opacity" Value="0.35" />
+        </Style>
+        <Style Selector="Button.filter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2,0,0,0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+        </Style>
+        <Style Selector="Button.filter.on">
+            <Setter Property="BorderBrush" Value="{DynamicResource CyberCyanBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        </Style>
+        <Style Selector="TextBlock.head">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="Margin" Value="10,10,0,4" />
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#D4D4D4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.num">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#6E7681" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style Selector="Border.add">
+            <Setter Property="Background" Value="#0C2A12" />
+        </Style>
+        <Style Selector="Border.del">
+            <Setter Property="Background" Value="#341414" />
+        </Style>
+        <Style Selector="Button.note">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource CyberCyanBrush}" />
+        </Style>
+        <Style Selector="Border.line:pointerover Button.note">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="ListBox.diff ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="ListBox.diff ListBoxItem:selected /template/ ContentPresenter, ListBox.diff ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.turns ListBoxItem">
+            <Setter Property="Padding" Value="8,5" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Top strip: what the window is for, and the turn-level actions. -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource CyberBgToolbar}"
+                BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1" Padding="8,3">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button Classes="bar" Content="↶ Revert turn" IsEnabled="{Binding CanRevertTurn}" Command="{Binding RevertTurnCommand}"
+                            ToolTip.Tip="Put every file of the selected turn back as it was before it (files it created are deleted). Asks first when a file changed after the turn." />
+                    <Button Classes="bar" Content="⇢ Go to tab" IsEnabled="{Binding HasSelection}" Command="{Binding GoToTabCommand}"
+                            ToolTip.Tip="Show the tab that took this turn in the main window" />
+                    <TextBlock Text="loading…" IsVisible="{Binding IsLoading}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}" />
+                    <Button Classes="bar" Content="⟳" ToolTip.Tip="Read the turns again" Command="{Binding RefreshCommand}" />
+                    <ToggleButton x:Name="PinButton" Content="📌" Padding="6,2" FontSize="11"
+                                  ToolTip.Tip="Always on top — keep it beside your terminals" />
+                </StackPanel>
+                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextPrimary}" />
+            </DockPanel>
+        </Border>
+
+        <!-- The confirm bar of a revert that met files changed after the turn. -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding HasConflict}" Background="#3A2A10" Padding="10,5"
+                BorderBrush="#E5C07B" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                    <Button Content="Revert anyway" Command="{Binding RevertAnywayCommand}" />
+                    <Button Content="Cancel" Command="{Binding CancelRevertCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding ConflictText}" TextWrapping="Wrap" FontSize="12" Foreground="#E5C07B" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Status line: how many turns, where the snapshots are, why something is not recorded. -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource CyberBgToolbar}"
+                BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0" Padding="8,2">
+            <TextBlock Text="{Binding StatusLine}" FontSize="10" Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding StatusLine}" />
+        </Border>
+
+        <Grid ColumnDefinitions="180,4,320,4,*">
+            <!-- Filters -->
+            <ScrollViewer Grid.Column="0" Background="#181818">
+                <StackPanel>
+                    <TextBlock Classes="head" Text="TABS" />
+                    <ItemsControl ItemsSource="{Binding TabFilters}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TurnFilterItem">
+                                <Button Classes="filter" Classes.on="{Binding IsSelected}" ToolTip.Tip="{Binding Tip}" CommandParameter="{Binding}"
+                                        Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).SelectTabCommand}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="10" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="head" Text="TREES" />
+                    <ItemsControl ItemsSource="{Binding TreeFilters}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TurnFilterItem">
+                                <Button Classes="filter" Classes.on="{Binding IsSelected}" ToolTip.Tip="{Binding Tip}" CommandParameter="{Binding}"
+                                        Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).SelectTreeCommand}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="10" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+            <GridSplitter Grid.Column="1" Background="#2A2A2A" ResizeDirection="Columns" />
+
+            <!-- Turns, newest first -->
+            <Panel Grid.Column="2">
+                <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding HasNoTurns}" TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource TextDim}" Margin="14" />
+                <ListBox Classes="turns" ItemsSource="{Binding Turns}" SelectedItem="{Binding SelectedTurn}" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TurnItemViewModel">
+                            <StackPanel Spacing="2">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="⚠" IsVisible="{Binding HasOverlap}" Foreground="#E5C07B"
+                                               ToolTip.Tip="{Binding OverlapTip}" Margin="6,0,0,0" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding RevertText}" IsVisible="{Binding HasReverts}" FontSize="11"
+                                               Foreground="{DynamicResource CyberTealBrush}" Margin="6,0,0,0" ToolTip.Tip="Files put back from this turn" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Time}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12"
+                                                   Foreground="{DynamicResource TextPrimary}" />
+                                        <TextBlock Text="{Binding TabTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource CyberCyanBrush}"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                                        <TextBlock Text="{Binding DurationText}" FontSize="11" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,0">
+                                    <TextBlock Text="{Binding Tree, StringFormat='⎇ {0}'}" FontSize="11" Foreground="{DynamicResource CyberTealBrush}" />
+                                    <TextBlock Text="{Binding FilesText}" FontSize="11" Foreground="{DynamicResource TextDim}" />
+                                    <TextBlock Text="{Binding StatText}" FontSize="11" Foreground="{DynamicResource TextDim}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Panel>
+            <GridSplitter Grid.Column="3" Background="#2A2A2A" ResizeDirection="Columns" />
+
+            <!-- The selected turn's diff -->
+            <DockPanel Grid.Column="4">
+                <Border DockPanel.Dock="Top" IsVisible="{Binding HasOverlapBanner}" Background="#33E5C07B" Padding="10,4">
+                    <TextBlock Text="{Binding OverlapBanner}" TextWrapping="Wrap" FontSize="11" Foreground="#E5C07B" />
+                </Border>
+                <Border DockPanel.Dock="Top" Background="{DynamicResource CyberBgToolbar}"
+                        BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1" Padding="6,2">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                            <Button Classes="bar" Content="{Binding SendLabel}" IsVisible="{Binding HasNotes}" Command="{Binding SendNotesCommand}"
+                                    ToolTip.Tip="Type every note, as one line, into the terminal of the tab that made this turn" />
+                            <Button Classes="bar" Content="Clear notes" IsVisible="{Binding HasNotes}" Command="{Binding ClearNotesCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Summary}" FontSize="11" VerticalAlignment="Center" Margin="4,0"
+                                   Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Border>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" IsVisible="{Binding HasStatus}"
+                           FontSize="11" Foreground="{DynamicResource CyberTealBrush}" Margin="10,3" TextWrapping="Wrap" />
+
+                <ListBox Classes="diff" ItemsSource="{Binding Rows}" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiffRowViewModel">
+                            <StackPanel>
+                                <Border IsVisible="{Binding IsFile}" Background="#252526" BorderBrush="#333" BorderThickness="0,1,0,1"
+                                        Padding="10,4" Margin="0,6,0,0">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                                            <Button Classes="bar" Content="📄 Open in code" CommandParameter="{Binding}"
+                                                    Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).OpenInCodeCommand}"
+                                                    ToolTip.Tip="Open the file as it is now in the code view" />
+                                            <Button Classes="bar" Content="↶ Before this turn" CommandParameter="{Binding}" IsVisible="{Binding HasChangeActions}"
+                                                    Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).RevertFileCommand}"
+                                                    ToolTip.Tip="Put this file back as it was before the turn (a file the turn created is deleted)" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <TextBlock Text="{Binding Text}" FontWeight="Bold" Foreground="#4EC9B0" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Badge}" FontSize="11" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border IsVisible="{Binding IsHunk}" Background="#2D2D30" Padding="10,1">
+                                    <TextBlock Classes="mono" Text="{Binding Text}" Foreground="#569CD6" FontSize="11" />
+                                </Border>
+                                <Border IsVisible="{Binding IsLine}" Classes="line" Classes.add="{Binding IsAdd}" Classes.del="{Binding IsDelete}">
+                                    <Grid ColumnDefinitions="22,44,44,16,*">
+                                        <Button Grid.Column="0" Classes="note" Content="💬" CommandParameter="{Binding}"
+                                                Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).StartNoteCommand}"
+                                                ToolTip.Tip="Add a note on this line" />
+                                        <TextBlock Grid.Column="1" Classes="num" Text="{Binding OldNo}" />
+                                        <TextBlock Grid.Column="2" Classes="num" Text="{Binding NewNo}" />
+                                        <TextBlock Grid.Column="3" Classes="mono" Text="{Binding Marker}" Foreground="#6E7681" />
+                                        <TextBlock Grid.Column="4" Classes="mono" Text="{Binding Text}" TextWrapping="NoWrap" />
+                                    </Grid>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding HasNotes}" Margin="106,2,12,2">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DiffNoteViewModel">
+                                            <Border Background="#33FFC24D" CornerRadius="4" Padding="8,4" Margin="0,1">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="bar" Content="✕" CommandParameter="{Binding}"
+                                                            Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).RemoveNoteCommand}" />
+                                                    <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource TextPrimary}"
+                                                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border IsVisible="{Binding IsEditing}" Background="#252526" BorderBrush="{DynamicResource CyberCyanBrush}"
+                                        BorderThickness="1" CornerRadius="4" Padding="6" Margin="106,2,12,4">
+                                    <StackPanel Spacing="4">
+                                        <TextBox Text="{Binding Draft}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
+                                                 Watermark="What should change on this line?" FontSize="12" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                            <Button Content="Cancel" CommandParameter="{Binding}"
+                                                    Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).CancelNoteCommand}" />
+                                            <Button Content="Add note" Classes="accent" CommandParameter="{Binding}"
+                                                    Command="{Binding #Root.((vm:TurnHistoryViewModel)DataContext).SaveNoteCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>
