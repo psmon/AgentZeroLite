@@ -23,6 +23,8 @@ triggers:
   - "OnlineRecognizer"
   - "Nemotron ASR"
   - "Zipformer"
+  - "Cohere Transcribe"
+  - "오프라인 STT"
 description: On-device speech-side curator — owns the Sherpa-ONNX serving contracts (offline speaker diarization and, since 2026-10-30, the streaming OnlineRecognizer that shows text while the person speaks — Nemotron 3.5 ASR / Korean Zipformer, StreamingSttFlow in the voice actor), diarization model selection (pyannote-segmentation-3-0 + 3D-Speaker embedding), and the integration seam that lets transcripts grow Speaker A/B/C labels in Voice test + voice-note plugin. Consulted before adding new diarization or streaming STT models (pyannote v3 via subprocess, NeMo Sortformer, WhisperX, another streaming transducer), changing how Voice transcripts merge speaker time-spans, or acting on partial transcripts.
 ---
 

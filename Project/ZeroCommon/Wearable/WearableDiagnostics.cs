@@ -41,6 +41,10 @@ public static class WearableDiagnostics
                 ? WhisperModelStore.IsDownloaded(voice.SttWhisperModel)
                     ? $"ear whisper-{voice.SttWhisperModel}"
                     : $"ear whisper-{voice.SttWhisperModel} (model not installed → mic off)"
+                : string.Equals(voice.SttProvider, SttProviderNames.CohereTranscribe, StringComparison.OrdinalIgnoreCase)
+                    ? Voice.Offline.CohereTranscribeModel.IsInstalled
+                        ? "ear cohere-transcribe-2-nano"
+                        : "ear cohere-transcribe-2-nano (model not installed → mic off)"
                 : $"ear off (STT = {voice.SttProvider})";
 
             var brain = llm.ActiveBackend == LlmActiveBackend.Local

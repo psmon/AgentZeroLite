@@ -76,6 +76,20 @@ public class VoiceSettingsViewModelTests
     }
 
     [Fact]
+    public void Cohere_Transcribe_is_offered_second_and_shows_its_own_row()
+    {
+        var vm = new VoiceSettingsViewModel(new VoiceSettings { SttProvider = SttProviderNames.CohereTranscribe });
+
+        Assert.Equal(SttProviderNames.CohereTranscribe, vm.SttProviders[1]);
+        Assert.True(vm.ShowCohere);
+        Assert.False(vm.ShowStreaming);
+        Assert.False(vm.ShowWhisper);
+        Assert.True(vm.SttRunsHere);
+        Assert.False(string.IsNullOrEmpty(vm.CohereState));
+        Assert.Equal(SttProviderNames.CohereTranscribe, vm.ApplyTo(new VoiceSettings()).SttProvider);
+    }
+
+    [Fact]
     public void An_unknown_device_value_reads_as_auto() =>
         Assert.Equal(Kitten2Devices.Auto, new VoiceSettingsViewModel(new VoiceSettings { Kitten2Device = "npu" }).Kitten2Device);
 

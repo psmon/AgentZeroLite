@@ -5,6 +5,7 @@ using Agent.Common.Llm;
 using Agent.Common.Models;
 using Agent.Common.Voice;
 using Agent.Common.Voice.KittenTts2;
+using Agent.Common.Voice.Offline;
 using Agent.Common.Voice.Streaming;
 using AgentZeroAvalonia.Services;
 using Avalonia.Threading;
@@ -90,6 +91,7 @@ public partial class VoiceSettingsViewModel : ObservableObject
     [ObservableProperty] private string _heard = "";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _whisperState = "";
+    [ObservableProperty] private string _cohereState = "";
     [ObservableProperty] private string _supertonicState = "";
     [ObservableProperty] private string _kitten2State = "";
     [ObservableProperty] private string _voiceMemoryState = "";
@@ -115,6 +117,7 @@ public partial class VoiceSettingsViewModel : ObservableObject
     public bool ShowWhisper => SttProvider == SttProviderNames.WhisperLocal;
     public bool ShowSttKey => SttProvider == SttProviderNames.OpenAIWhisper;
     public bool ShowStreaming => SttProvider == SttProviderNames.SherpaStreaming;
+    public bool ShowCohere => SttProvider == SttProviderNames.CohereTranscribe;
     public bool MicSupported { get; } = Agent.Common.Audio.AudioCapture.Platform.SupportsMicrophone;
     public bool ShowSupertonic => TtsProvider == TtsProviderNames.Supertonic;
     public bool ShowKitten2 => TtsProvider == TtsProviderNames.KittenTts2;
@@ -140,6 +143,7 @@ public partial class VoiceSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowWhisper));
         OnPropertyChanged(nameof(ShowSttKey));
         OnPropertyChanged(nameof(ShowStreaming));
+        OnPropertyChanged(nameof(ShowCohere));
         OnPropertyChanged(nameof(ShowSupertonic));
         OnPropertyChanged(nameof(ShowKitten2));
         OnPropertyChanged(nameof(ShowOpenAiTts));
@@ -223,6 +227,9 @@ public partial class VoiceSettingsViewModel : ObservableObject
         StreamingState = StreamingSttModelCatalog.IsInstalled(model)
             ? $"installed · {StreamingSttModelCatalog.ModelDirectory(model)}"
             : $"not installed (~{model.ApproxMegabytes} MB) — Download";
+        CohereState = CohereTranscribeModel.IsInstalled
+            ? $"installed · {CohereTranscribeModel.ModelDirectory} · on-device, after each pause (not while you speak)"
+            : $"not installed (~{CohereTranscribeModel.ApproxMegabytes} MB) — Download";
         var dir = SuperTonicModelStore.DefaultModelDirectory;
         SupertonicState = SuperTonicModelStore.IsModelPresent(dir) ? $"installed · {dir}" : "not installed (~398 MB)";
         var k2 = KittenTts2ModelStore.DefaultDirectory;
@@ -304,6 +311,19 @@ public partial class VoiceSettingsViewModel : ObservableObject
             Status = $"{p.Caption} — {p.Detail}";
         }), ct);
         if (ok) Status = $"{model.Label} installed.";
+    });
+
+    /// <summary>Cohere Transcribe 2 Nano from k2-fsa's sherpa-onnx asr-models release (.tar.bz2, unpacked locally).</summary>
+    [RelayCommand]
+    private Task DownloadCohereAsync() => RunAsync("Cohere Transcribe", async ct =>
+    {
+        var ok = await CohereTranscribeDownloader.DownloadAsync(new Progress<ModelDownloadStatus>(p =>
+        {
+            ProgressKnown = p.PercentComplete is not null;
+            Progress = p.PercentComplete ?? 0;
+            Status = $"{p.Caption} — {p.Detail}";
+        }), ct);
+        if (ok) Status = $"{CohereTranscribeModel.Label} installed.";
     });
 
     private IStreamingSttSession? _liveSession;

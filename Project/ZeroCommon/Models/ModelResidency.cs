@@ -104,7 +104,7 @@ public static class ModelResidency
     });
 
     /// <summary>
-    /// Load the local ear (Whisper, or the streaming recognizer) if its model is on disk. Never downloads; a cloud
+    /// Load the local ear (Whisper, the streaming recognizer or Cohere Transcribe) if its model is on disk. Never downloads; a cloud
     /// ear needs nothing. The streaming recognizer is cached per process, so the mic path finds it loaded.
     /// </summary>
     public static async Task<bool> WarmVoiceInAsync(VoiceSettings voice, Action<string> log)
@@ -117,6 +117,8 @@ public static class ModelResidency
             else if (voice.SttProvider == SttProviderNames.SherpaStreaming
                      && StreamingSttModelCatalog.IsInstalled(StreamingSttModelCatalog.Resolve(voice.StreamingSttModel)))
                 name = $"streaming {StreamingSttModelCatalog.Resolve(voice.StreamingSttModel).Id}";
+            else if (voice.SttProvider == SttProviderNames.CohereTranscribe && Voice.Offline.CohereTranscribeModel.IsInstalled)
+                name = "cohere-transcribe-2-nano";
             else
                 return false;
             var stt = PortableVoiceRuntime.CreateStt(voice, out _);

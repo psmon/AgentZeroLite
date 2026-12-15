@@ -780,6 +780,13 @@
                             <Button Content="Download" Command="{Binding DownloadWhisperCommand}" IsEnabled="{Binding IsIdle}" />
                         </StackPanel>
                         <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" Foreground="{DynamicResource TextDim}" Text="{Binding WhisperState}" IsVisible="{Binding ShowWhisper}" TextWrapping="Wrap" />
+                        <!-- CohereTranscribe: Cohere Transcribe 2 Nano, a finished utterance at a time (ONNX, CPU) -->
+                        <TextBlock Classes="lbl" Grid.Row="2" Text="Cohere model" IsVisible="{Binding ShowCohere}" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowCohere}">
+                            <TextBlock VerticalAlignment="Center" Text="Cohere Transcribe 2 Nano · 14 languages, Korean included" />
+                            <Button Content="Download" Command="{Binding DownloadCohereCommand}" IsEnabled="{Binding IsIdle}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" Foreground="{DynamicResource TextDim}" Text="{Binding CohereState}" IsVisible="{Binding ShowCohere}" TextWrapping="Wrap" />
                         <!-- SherpaStreaming: text while the person speaks (Nemotron 3.5 ASR is the official model) -->
                         <TextBlock Classes="lbl" Grid.Row="2" Text="Streaming model" IsVisible="{Binding ShowStreaming}" />
                         <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowStreaming}">

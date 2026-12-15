@@ -30,6 +30,13 @@ public static class SttProviderNames
     /// is <see cref="VoiceSettings.StreamingSttModel"/> — see <see cref="Streaming.StreamingSttModelCatalog"/>.
     /// </summary>
     public const string SherpaStreaming = "SherpaStreaming";
+
+    /// <summary>
+    /// On-device Cohere Transcribe 2 Nano (450 M, 14 languages incl. Korean, punctuated) on the app's ONNX Runtime —
+    /// batch like <see cref="WhisperLocal"/>: it hears the utterance the VAD closed, then answers. See
+    /// <see cref="Offline.CohereTranscribeModel"/>.
+    /// </summary>
+    public const string CohereTranscribe = "CohereTranscribe";
 }
 
 /// <summary>Stable string identifiers for TTS (text-to-speech) providers.</summary>

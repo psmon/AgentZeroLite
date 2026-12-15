@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using Agent.Common.Llm;
 using Agent.Common.Voice;
+using Agent.Common.Voice.Offline;
 using Agent.Common.Wearable;
 using Whisper.net;
 using Whisper.net.LibraryLoader;
@@ -39,6 +40,7 @@ public sealed class WearableStt : IDisposable
     private readonly object _loadLock = new();
     private readonly GpuLoaderFallback<WhisperFactory> _fallback;
     private WhisperFactory? _factory;
+    private readonly CohereTranscribeStt? _cohere;
 
     public WearableStt(VoiceSettings voice, WearableSettings settings, Action<string, string> log)
     {
@@ -47,27 +49,39 @@ public sealed class WearableStt : IDisposable
         _log = log;
         _model = WhisperModelStore.Normalize(voice.SttWhisperModel);
         _fallback = new GpuLoaderFallback<WhisperFactory>(message => log("warn", $"whisper {message}"));
+        if (UsesCohere) _cohere = new CohereTranscribeStt();
     }
+
+    /// <summary>Settings → Voice chose Cohere Transcribe 2 Nano (on-device, ONNX) instead of Whisper.</summary>
+    private bool UsesCohere =>
+        string.Equals(_voice.SttProvider, SttProviderNames.CohereTranscribe, StringComparison.OrdinalIgnoreCase);
+
+    private bool UsesWhisper =>
+        string.Equals(_voice.SttProvider, SttProviderNames.WhisperLocal, StringComparison.OrdinalIgnoreCase);
 
     public string ModelPath => WhisperModelStore.ModelPath(_model);
 
     /// <summary>
-    /// The watch's microphone works only on the offline provider: the cloud ones
+    /// The watch's microphone works only on the offline providers (Whisper, Cohere Transcribe): the cloud ones
     /// (OpenAI Whisper, Webnori Gemma) would ship a stranger's room audio off the machine,
     /// which is not a decision this host makes on the user's behalf.
     /// </summary>
     public bool Available =>
-        string.Equals(_voice.SttProvider, SttProviderNames.WhisperLocal, StringComparison.OrdinalIgnoreCase) &&
-        WhisperModelStore.IsDownloaded(_model);
+        UsesCohere ? CohereTranscribeModel.IsInstalled
+        : UsesWhisper && WhisperModelStore.IsDownloaded(_model);
 
     public string Status =>
-        !string.Equals(_voice.SttProvider, SttProviderNames.WhisperLocal, StringComparison.OrdinalIgnoreCase)
-            ? $"Settings → Voice → STT is '{_voice.SttProvider}'; the watch mic needs WhisperLocal"
+        UsesCohere
+            ? Available
+                ? $"cohere-transcribe-2-nano ({CohereTranscribeModel.ModelDirectory})"
+                : $"{CohereTranscribeModel.Label} not installed at {CohereTranscribeModel.ModelDirectory} — Settings → Voice → Download"
+        : !UsesWhisper
+            ? $"Settings → Voice → STT is '{_voice.SttProvider}'; the watch mic needs WhisperLocal or CohereTranscribe"
             : Available
                 ? $"whisper-{_model} ({ModelPath})"
                 : $"model not installed at {ModelPath} — Settings → Voice → Download Model";
 
-    public string ProviderName => $"whisper-{_model}";
+    public string ProviderName => UsesCohere ? "cohere-transcribe-2-nano" : $"whisper-{_model}";
 
     /// <summary>Warm-up so the first utterance does not pay the model load.</summary>
     public void Preload()
@@ -77,7 +91,8 @@ public sealed class WearableStt : IDisposable
         {
             try
             {
-                EnsureLoaded();
+                if (_cohere is not null) _cohere.EnsureReadyAsync().GetAwaiter().GetResult();
+                else EnsureLoaded();
             }
             catch (Exception ex)
             {
@@ -112,13 +127,22 @@ public sealed class WearableStt : IDisposable
             return "";
         }
 
+        var lang = string.IsNullOrWhiteSpace(language) ? _voice.SttLanguage : language;
+        if (string.IsNullOrWhiteSpace(lang)) lang = "auto";
+
+        if (_cohere is not null)
+        {
+            var watch = Stopwatch.StartNew();
+            var heard = (await _cohere.TranscribeAsync(pcm16kMono, lang, ct)).Trim();
+            _log("info", $"transcribed {pcm16kMono.Length / 32000.0:F1} s in {watch.ElapsedMilliseconds} ms " +
+                         $"(cohere, lang {lang}, {_cohere.LastTiming}): {(heard.Length == 0 ? "(silence)" : heard)}");
+            return heard;
+        }
+
         var factory = EnsureLoaded();
         var samples = new float[pcm16kMono.Length / 2];
         for (var i = 0; i < samples.Length; i++)
             samples[i] = (short)(pcm16kMono[i * 2] | (pcm16kMono[i * 2 + 1] << 8)) / 32768f;
-
-        var lang = string.IsNullOrWhiteSpace(language) ? _voice.SttLanguage : language;
-        if (string.IsNullOrWhiteSpace(lang)) lang = "auto";
 
         await _gate.WaitAsync(ct);
         try

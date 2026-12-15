@@ -1,3 +1,4 @@
+using Agent.Common.Voice.Offline;
 using Agent.Common.Voice.Streaming;
 
 namespace Agent.Common.Voice;
@@ -5,7 +6,8 @@ namespace Agent.Common.Voice;
 /// <summary>
 /// Builds the TTS and STT that <see cref="VoiceSettings"/> names, out of the providers that
 /// run on every OS: Supertonic (ONNX), KittenTTS 2 (Windows: llama.cpp + ONNX), OpenAI TTS, Whisper.net, OpenAI Whisper and
-/// the streaming recognizer (sherpa-onnx, Nemotron 3.5 ASR by default — the official streaming ear). The WPF
+/// the streaming recognizer (sherpa-onnx, Nemotron 3.5 ASR by default — the official streaming ear) and Cohere Transcribe 2
+/// Nano (ONNX, a finished utterance at a time). The WPF
 /// host has its own factory because it also offers Windows SAPI and the LocalGemma stub;
 /// a provider this one cannot build comes back null with the reason, so a screen can say
 /// why instead of failing on first use.
@@ -18,7 +20,7 @@ public static class PortableVoiceRuntime
 
     /// <summary>The STT providers this runtime can build.</summary>
     public static readonly IReadOnlyList<string> SttProviders =
-        [SttProviderNames.SherpaStreaming, SttProviderNames.WhisperLocal, SttProviderNames.OpenAIWhisper];
+        [SttProviderNames.SherpaStreaming, SttProviderNames.CohereTranscribe, SttProviderNames.WhisperLocal, SttProviderNames.OpenAIWhisper];
 
     public static ITextToSpeech? CreateTts(VoiceSettings s, out string reason)
     {
@@ -83,6 +85,14 @@ public static class PortableVoiceRuntime
                 }
                 reason = "";
                 return new OpenAiWhisperStt(s.SttOpenAIApiKey);
+            case SttProviderNames.CohereTranscribe:
+                if (!CohereTranscribeModel.IsInstalled)
+                {
+                    reason = $"{CohereTranscribeModel.Label} is not installed — Settings → Voice → Download";
+                    return null;
+                }
+                reason = "";
+                return new CohereTranscribeStt();
             case SttProviderNames.SherpaStreaming:
                 // Callers that hand over a finished utterance (Round trip, voice notes, model preload) get the same
                 // model through the batch adapter; the mic path asks CreateStreamingStt for the live engine.

@@ -81,6 +81,7 @@ public static class Program
         var voiceSettings = VoiceSettingsStore.Load();
         // For this run only (never saved): try another engine without touching Settings → Voice.
         if (Arg(args, "--tts") is { } ttsProvider) voiceSettings.TtsProvider = ttsProvider;
+        if (Arg(args, "--stt") is { } sttProvider) voiceSettings.SttProvider = sttProvider;
         if (Arg(args, "--kitten2-dir") is { } kitten2Dir) voiceSettings.Kitten2ModelDir = kitten2Dir;
         if (Arg(args, "--kitten2-device") is { } kitten2Device) voiceSettings.Kitten2Device = Kitten2Devices.Normalize(kitten2Device);
         using var voice = new WearableVoice(voiceSettings, (level, message) => Log("voice", level, message));

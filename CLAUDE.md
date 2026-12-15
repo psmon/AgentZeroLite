@@ -222,7 +222,7 @@ loads the bundles the app already installed:
 | What | Comes from | Reused type |
 |------|-----------|-------------|
 | Voice | Settings → Voice (Supertonic or KittenTTS 2) | `IVoiceEngine` (`VoiceEngines.Create`) — the sample's 466-line copy and the host's per-engine copies were dropped |
-| Ear | Settings → Voice (WhisperLocal) | `WhisperModelStore` + Whisper.net, incl. the Vulkan→CPU probe |
+| Ear | Settings → Voice (WhisperLocal or CohereTranscribe) | `WhisperModelStore` + Whisper.net, incl. the Vulkan→CPU probe; or `CohereTranscribeStt` (ONNX, CPU) |
 | Brain | Settings → LLM | `IAgentLoop` (`LocalAgentLoop` / `ExternalAgentLoop`) over `WearableToolbelt` |
 
 **One voice interface for the desktop and the watch** (`Voice/IVoiceEngine`): `VoiceEngines.Create(settings)` gives
@@ -473,6 +473,22 @@ folder over Microsoft.ML.OnnxRuntime 1.23.2's** — the managed 1.23.2 API runs 
 decoder and the diarizer were re-run on it), but a future ORT pin below sherpa's would break sherpa instead.
 Shell check: `AgentZeroWearable.exe --download-stream-stt --stream-model <id>`, `--hear-stream clip.wav [--realtime]`.
 Design notes and the next step (acting on partials): `harness/knowledge/voice-curator/streaming-stt-models.md`.
+
+**Cohere Transcribe 2 Nano is the on-device ear for a finished utterance** (`SttProviderNames.CohereTranscribe`,
+ZeroCommon `Voice/Offline/`, 2026-12-13): CohereLabs' 450 M encoder–decoder (Apache-2.0, 14 languages with Korean,
+punctuated), batch like Whisper — it answers after the VAD closes an utterance; Nemotron stays the streaming ear. The
+files are k2-fsa's int8 export (`sherpa-onnx-cohere-transcribe-2.0-nano-int8`, ~492 MB, `models/offline-stt/`,
+installed through `SherpaModelArchive`, which the streaming downloader now uses too), but **sherpa-onnx does not run
+it**: support landed on 2026-12-12, after its last release (2.0.4) and far past the pinned 1.13.8. So
+`CohereTranscribeStt` runs the two graphs on the app's own ONNX Runtime, ported from k2-fsa's `test_onnx.py`:
+`NemoFbank` (kaldi-native-fbank with librosa mel — Slaney scale and norm, 0–7600 Hz because kaldi's `high_freq = -400`
+is an offset from Nyquist, periodic Hann, `log(x + 2^-24)`, NeMo per-feature normalisation) → encoder (cross K/V) →
+greedy decoder with its self-attention cache from `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|verbatim|>
+<|lang|>`. A feature change shows in every transcript, so `CohereTranscribeTests` holds it to the model card's own
+reference clips (Korean 25.8 s in ~0.95 s on CPU, equal to the reference but one space). Over 30 s is cut at the
+quietest 100 ms between 20 and 30 s; silent features skip the decoder. It is the AgentBot 🎙's ear (batch path) and the
+watch's (`WearableStt`, `AgentZeroWearable.exe --stt CohereTranscribe --hear clip.wav` for one run without touching
+the settings; the host's level gate still drops a quiet capture first). `harness/knowledge/voice-curator/offline-stt-cohere-transcribe.md`.
 
 ### Persistence
 EF Core + SQLite. DB file: `%LOCALAPPDATA%\AgentZeroLite\agentZeroLite.db`, created/migrated by `AppDbContext.InitializeDatabase()` on first run. **Migrations live in `Project/ZeroCommon/Data/Migrations/`** — the `AgentZeroWpf/Data/Migrations/` folder exists but is empty; don't scaffold into it. Seeded `CliDefinition` rows (CMD, PW5, PW7, Claude, Codex, AgentOne, Netclaw — POSIX hosts get zsh/bash instead of the three Windows shells) are marked `IsBuiltIn = true` and must not be deletable from the UI. The three Windows shells come from the migration's `HasData`; the **agent CLI profiles are seeded at runtime and checked one at a time** (`EnsureDefaultCliDefinitions` + `AgentCliTools.All`), because a single "already seeded?" guard would see the Claude row every existing database has and never add a newly shipped built-in. The agent profiles launch through **PowerShell 5** (`powershell.exe -NoExit -Command <tool>`) on Windows and zsh elsewhere — AgentOne as `agent-one chat` and Netclaw as `netclaw chat` (`AgentCliTool.LaunchArgs`), because their bare commands print help (or manage a daemon) instead of opening the agent — not the tool directly, so the tab survives the agent exiting. Whether the tool is actually installed is `AgentCliTools`' question, not the row's: see the Avalonia settings note below.
