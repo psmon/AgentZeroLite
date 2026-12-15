@@ -28,6 +28,15 @@ public sealed class ConfigTuiViewModel : ReactiveViewModel
         Input.OfType<IInputEvent, KeyPressed>()
             .Subscribe(HandleKey)
             .DisposeWith(Subscriptions);
+
+        // Where the terminal reports a paste as its own event rather than as keys.
+        Input.OfType<IInputEvent, PasteEvent>()
+            .Subscribe(paste =>
+            {
+                Model.HandlePaste(paste.Content);
+                Revision.Value++;
+            })
+            .DisposeWith(Subscriptions);
     }
 
     private void HandleKey(KeyPressed key)
@@ -61,7 +70,7 @@ public sealed class ConfigTuiViewModel : ReactiveViewModel
         string message;
         try
         {
-            message = await Model.SmartCheck(Model.Config, _cts.Token);
+            message = await Model.SmartCheck(Model.ProbeTarget, _cts.Token);
         }
         catch (Exception ex)
         {

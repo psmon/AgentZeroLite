@@ -114,7 +114,8 @@ public sealed class JevClient : IDecisionEngine, IDisposable
         _http.BaseAddress = new Uri(config.JevBaseUrl.TrimEnd('/') + "/");
         _http.Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds);
 
-        var key = CredentialStore.Load(CredentialStore.Slot.Jev)
+        var key = ApiKey.Unsaved(config, CredentialStore.Slot.Jev)
+                  ?? CredentialStore.Load(CredentialStore.Slot.Jev)
                   ?? Environment.GetEnvironmentVariable("TYPESAFE_API_KEY");
 
         _hasKey = !string.IsNullOrWhiteSpace(key);

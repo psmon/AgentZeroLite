@@ -25,9 +25,15 @@ public static class ApiKey
         // one gateway serving two model sizes needs.
         if (config.KeySlot == CredentialStore.Slot.Reasoning)
         {
+            if (Unsaved(config, CredentialStore.Slot.Reasoning) is { } typedOwn)
+                return new ResolvedApiKey(typedOwn, "this screen (reasoningApiKey, not saved yet)");
+
             var own = CredentialStore.Load(CredentialStore.Slot.Reasoning);
             if (!string.IsNullOrWhiteSpace(own)) return new ResolvedApiKey(own, "credentials.json (reasoning)");
         }
+
+        if (Unsaved(config, CredentialStore.Slot.Provider) is { } typed)
+            return new ResolvedApiKey(typed, "this screen (apiKey, not saved yet)");
 
         var stored = CredentialStore.Load();
         if (!string.IsNullOrWhiteSpace(stored)) return new ResolvedApiKey(stored, "credentials.json");
@@ -37,6 +43,10 @@ public static class ApiKey
 
         return new ResolvedApiKey(null, "none");
     }
+
+    /// <summary>A key typed on the settings screen but not stored yet, or null.</summary>
+    public static string? Unsaved(AgentConfig config, CredentialStore.Slot slot) =>
+        config.UnsavedKeys is { } keys && keys.TryGetValue(slot, out var key) && !string.IsNullOrWhiteSpace(key) ? key : null;
 
     /// <summary>Where a missing key could be put, phrased for an error line.</summary>
     public static string WhereToPutIt(AgentConfig config) =>

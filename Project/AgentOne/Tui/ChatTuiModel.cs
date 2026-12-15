@@ -193,6 +193,20 @@ public sealed class ChatTuiModel
         return ChatEffect.None;
     }
 
+    /// <summary>
+    /// Text pasted into the terminal, where it arrives as one event. Line breaks are
+    /// kept for the model to read (<see cref="InputViewport"/> draws them as ↵) and
+    /// never submit the line; only Enter does.
+    /// </summary>
+    public void HandlePaste(string text)
+    {
+        QuitArmed = false;
+
+        var clean = string.Concat(text.ReplaceLineEndings("\n").Where(c => c is '\n' or '\t' || !char.IsControl(c)));
+        _input.Insert(Cursor, clean);
+        Cursor += clean.Length;
+    }
+
     private ChatEffect ArmQuit()
     {
         if (QuitArmed) return ChatEffect.Quit;

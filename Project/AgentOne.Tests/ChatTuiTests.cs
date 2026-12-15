@@ -23,6 +23,19 @@ public class ChatTuiModelTests
     }
 
     [Fact]
+    public void APasteGoesInAtTheCursorKeepsItsLinesAndDoesNotSubmit()
+    {
+        var model = Type(new ChatTuiModel(false, true), "ab");
+        model.HandleKey(Key(ConsoleKey.LeftArrow));
+
+        model.HandlePaste("첫 줄\r\n둘째");
+
+        Assert.Equal("a첫 줄\n둘째b", model.Input);
+        Assert.Equal(7, model.Cursor);
+        Assert.DoesNotContain("\n", InputViewport.Render(model.Input, model.Cursor, 40));
+    }
+
+    [Fact]
     public void TypingBuildsTheLineAndMovesTheCursor()
     {
         var model = Type(new ChatTuiModel(false, true), "안녕 hi");

@@ -31,6 +31,68 @@ public class ConfigTuiModelTests : IDisposable
 
     private static ConfigTuiModel New() => new(new AgentConfig());
 
+    [Fact]
+    public void APastedKeyIsStoredWithoutTheNewlineThatCameWithIt()
+    {
+        var model = New();
+        SelectKey(model, ConfigTuiModel.ReasoningApiKeyField);
+        model.HandleKey(Key(ConsoleKey.Enter));
+
+        model.HandlePaste("sk-pasted-0123456789\r\n");
+        Assert.True(model.Editing);
+
+        model.HandleKey(Key(ConsoleKey.Enter));
+        model.Save();
+
+        Assert.Equal("sk-pasted-0123456789", CredentialStore.Load(CredentialStore.Slot.Reasoning));
+    }
+
+    [Fact]
+    public void AProbeUsesTheKeyOnScreenBeforeItIsSaved()
+    {
+        CredentialStore.Save("old-endpoint-key", CredentialStore.Slot.Reasoning);
+        CredentialStore.Save("everyday-key");
+
+        var model = New();
+        SelectKey(model, ConfigTuiModel.ReasoningApiKeyField);
+        Assert.Equal("old-endpoint-key", ApiKey.Resolve(model.ProbeTarget).Value);
+
+        model.HandleKey(Key(ConsoleKey.Enter));
+        Type(model, "new-endpoint-key");
+        model.HandleKey(Key(ConsoleKey.Enter));
+
+        Assert.Equal("new-endpoint-key", ApiKey.Resolve(model.ProbeTarget).Value);
+        Assert.Equal("old-endpoint-key", CredentialStore.Load(CredentialStore.Slot.Reasoning));   // nothing stored yet
+
+        // The everyday model's own probe is not handed the reasoning key.
+        model.JumpToStep(ConfigStep.Connection);
+        Assert.Equal("everyday-key", ApiKey.Resolve(model.ProbeTarget).Value);
+    }
+
+    [Fact]
+    public void AFailedListingOnTheReasoningStepNamesThatStepsFields()
+    {
+        var model = New();
+        model.JumpToStep(ConfigStep.Reasoning);
+
+        model.CompleteModelFetch(ModelCatalogResult.Failure("HTTP 401"));
+
+        Assert.Contains("reasoningApiKey", model.Status);
+        Assert.DoesNotContain("OPENAI_API_KEY", model.Status);
+    }
+
+    [Fact]
+    public void APasteOutsideAnEditChangesNothingAndSaysWhatToDo()
+    {
+        var model = New();
+        SelectKey(model, ConfigTuiModel.ReasoningApiKeyField);
+
+        model.HandlePaste("sqd");       // as keys these would save, quit and reset
+
+        Assert.False(model.Dirty);
+        Assert.Contains("press Enter", model.Status);
+    }
+
     private static ConsoleKeyInfo Key(ConsoleKey key) => new('\0', key, false, false, false);
     private static ConsoleKeyInfo Ch(char c) => new(c, ConsoleKey.NoName, false, false, false);
 

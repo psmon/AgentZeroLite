@@ -145,6 +145,21 @@ public sealed class AgentConfig
     [JsonIgnore]
     public CredentialStore.Slot KeySlot { get; private set; } = CredentialStore.Slot.Provider;
 
+    /// <summary>
+    /// Keys typed on the settings screen and not saved yet, by slot. They win over the
+    /// store, so a test or a model listing uses what is on screen. Not persisted.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<CredentialStore.Slot, string>? UnsavedKeys { get; private set; }
+
+    /// <summary>This config with keys that are typed but not stored.</summary>
+    public AgentConfig WithUnsavedKeys(IReadOnlyDictionary<CredentialStore.Slot, string> keys)
+    {
+        var derived = (AgentConfig)MemberwiseClone();
+        derived.UnsavedKeys = keys;
+        return derived;
+    }
+
     /// <summary>True when a reasoning model is configured to escalate to.</summary>
     [JsonIgnore]
     public bool HasReasoningModel => ReasoningModel.Length > 0;

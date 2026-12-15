@@ -192,6 +192,15 @@ public sealed class ChatTuiViewModel : ReactiveViewModel
             .Subscribe(HandleKey)
             .DisposeWith(Subscriptions);
 
+        // Where the terminal reports a paste as its own event rather than as keys.
+        Input.OfType<IInputEvent, PasteEvent>()
+            .Subscribe(paste =>
+            {
+                Model.HandlePaste(paste.Content);
+                Bump();
+            })
+            .DisposeWith(Subscriptions);
+
         // The wheel scrolls the transcript wherever the pointer is: there is
         // nothing else on this screen that could want it. A tick arrives as a
         // MouseScrollEvent from SGR mouse reporting, or as a MouseEvent with

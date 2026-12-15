@@ -111,8 +111,20 @@ public sealed class ConfigTuiModel
     /// The config a probe (`t`, `l`, Enter on a model row) should use: on the
     /// Reasoning step that is the derived config — its endpoint, its key, its
     /// model — so what is tested is exactly what a turn would escalate to.
+    /// Keys typed but not saved come along. Measured (2026-12-16): the probe read the
+    /// store, so a new endpoint with its right key on screen was asked with the old
+    /// endpoint's key, answered 401, and looked like an endpoint that does not work.
     /// </summary>
-    public AgentConfig ProbeTarget => Step == ConfigStep.Reasoning ? Config.ForReasoning() : Config;
+    public AgentConfig ProbeTarget
+    {
+        get
+        {
+            var target = Step == ConfigStep.Reasoning ? Config.ForReasoning() : Config;
+            return _pendingKeys.Count == 0
+                ? target
+                : target.WithUnsavedKeys(_pendingKeys.ToDictionary(k => CredentialFields[k.Key], k => k.Value));
+        }
+    }
 
     public bool Editing { get; private set; }
 
@@ -409,6 +421,28 @@ public sealed class ConfigTuiModel
         }
     }
 
+    /// <summary>
+    /// Text pasted into the terminal, where it arrives as one event (Termina turns
+    /// bracketed paste on). A Windows console delivers a paste as key presses instead
+    /// — measured (2026-12-16) — and that goes through <see cref="HandleEditKey"/>.
+    /// </summary>
+    public void HandlePaste(string text)
+    {
+        if (Busy) return;
+
+        if (!Editing)
+        {
+            Status = $"press Enter on {SelectedKey} first, then paste";
+            return;
+        }
+
+        // Every field here is one line: the newline that came along with a copied
+        // key must neither end the edit nor end up inside the value.
+        var clean = string.Concat(text.Where(c => !char.IsControl(c)));
+        EditBuffer += clean;
+        Status = $"pasted {clean.Length} characters into {SelectedKey} — Enter to accept, Esc to cancel";
+    }
+
     private TuiEffect HandleEditKey(ConsoleKeyInfo key)
     {
         switch (key.Key)
@@ -526,7 +560,9 @@ public sealed class ConfigTuiModel
         {
             Picking = false;
             PickOptions = [];
-            Status = $"✗ {result.Message} — check baseUrl and ${Config.ApiKeyEnv} · b to go back, e to type an id";
+            Status = Step == ConfigStep.Reasoning
+                ? $"✗ {result.Message} — check reasoningBaseUrl and reasoningApiKey above · e to type an id"
+                : $"✗ {result.Message} — check baseUrl and ${Config.ApiKeyEnv} · b to go back, e to type an id";
             return;
         }
 

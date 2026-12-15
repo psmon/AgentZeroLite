@@ -19,6 +19,8 @@ public static class InputViewport
     /// </summary>
     public static string Render(string text, int cursor, int width)
     {
+        // A pasted paragraph keeps its line breaks in the text; the box is one line.
+        text = text.Replace('\n', '↵').Replace('\t', ' ');
         cursor = Math.Clamp(cursor, 0, text.Length);
         var left = text[..cursor];
         var right = text[cursor..];
