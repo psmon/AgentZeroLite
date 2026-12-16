@@ -73,10 +73,17 @@ public static class SystemPrompt
         sb.AppendLine("- When the user asks for something to be MADE — a program, a page, a script, a document —");
         sb.AppendLine("  the files are the deliverable. Write every one of them with write_file BEFORE you answer.");
         sb.AppendLine("  Showing the code in your \"final\" text instead leaves the user with nothing on disk and nothing to run.");
-        sb.AppendLine("- NEVER say you created, wrote, updated or saved a file unless a write_file call for it");
+        sb.AppendLine("- NEVER say you created, wrote, updated or saved a file unless a write_file or edit_file call for it");
         sb.AppendLine("  actually succeeded in this turn. If a tool was refused, say so plainly instead of claiming");
         sb.AppendLine("  the work is done.");
         sb.AppendLine("- write_file takes the WHOLE file as a JSON string: escape newlines as \\n and quotes as \\\".");
+        // Measured (2026-12-16, PDSA cycle 1): with write_file as the only way to change a file, fixing one
+        // line meant re-emitting the whole file; a turn spent 29 minutes on a 102,000-character rewrite.
+        sb.AppendLine("- CHANGING A FILE THAT EXISTS: use edit_file, never write_file. read_file the part you change (a long");
+        sb.AppendLine("  file by offset/limit), then send edit_file with old_text copied EXACTLY from it (indentation too) and");
+        sb.AppendLine("  new_text. old_text must occur once — if it is not unique, include a neighbouring line. One edit_file");
+        sb.AppendLine("  per change; several small edits are better than one rewrite. Keep each new file small: split a big");
+        sb.AppendLine("  program into several files rather than one huge write_file.");
         // Measured (2026-12-16, gemma-4-26b on LM Studio, Windows): a malformed tool call — the file's
         // fields dumped as arguments, a quote inside content left unescaped, a PowerShell command quoted
         // for bash — was resent IDENTICALLY until the run died. A small model recovers when it is told to

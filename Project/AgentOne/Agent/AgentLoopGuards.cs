@@ -163,6 +163,24 @@ public sealed class AgentLoopGuards(int repeatNudgeBudget = 1, int parseNudgeBud
     }
 
     /// <summary>
+    /// A command ran: it may have written any file — a log, a report, an output — so every read and every
+    /// listing taken before it is a new look afterwards. The command itself stays recorded: running it again
+    /// with nothing changed in between is still a repeat.
+    ///
+    /// Measured (2026-12-16, PDSA cycle 2): the model read <c>server_e2e.log</c>, fixed the server, ran the
+    /// e2e test — which rewrote that log with the next error (<c>rooms.get is not a function</c>) — and read
+    /// the log again to find it. Both reads were answered "repeated call" and the turn ended on the repeat
+    /// guard one step from the cause.
+    /// </summary>
+    public void CommandRan()
+    {
+        foreach (var signature in _treeLooks) Unsee(signature);
+        _treeLooks.Clear();
+        foreach (var signature in _reads.Values) Unsee(signature);
+        _reads.Clear();
+    }
+
+    /// <summary>
     /// Un-records a call that never ran, so asking for it again is not counted
     /// as repetition. A call the route turned away produced no result for the
     /// model to use, and the repeat guard's whole premise — "you already have

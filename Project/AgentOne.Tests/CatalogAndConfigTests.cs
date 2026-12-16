@@ -68,11 +68,13 @@ public class ToolCatalogTests
         // The read-only days are over; what replaced them is a gate per family —
         // the path sandbox for edits, the command gate for exec. A verb that
         // writes or runs outside those families would bypass both.
-        var changing = ToolCatalog.All.Where(t => t.Name is "write_file" or "run_command").ToArray();
+        // edit_file joined in PDSA cycle 2 (2026-12-16): a partial change, same sandbox as write_file.
+        var changing = ToolCatalog.All.Where(t => t.Name is "write_file" or "edit_file" or "run_command").ToArray();
 
-        Assert.Equal(2, changing.Length);
+        Assert.Equal(3, changing.Length);
         Assert.All(changing, spec => Assert.Contains(spec.Family, ToolCatalog.GuardedFamilies));
-        Assert.DoesNotContain(ToolCatalog.All, t => t.Name is "delete_file" or "run_shell" or "edit_file");
+        Assert.DoesNotContain(ToolCatalog.All, t => t.Name is "delete_file" or "run_shell");
+        Assert.All(ToolCatalog.All.Where(t => ToolCatalog.IsFileWrite(t.Name)), spec => Assert.Equal(ToolCatalog.EditFamily, spec.Family));
     }
 
     [Fact]

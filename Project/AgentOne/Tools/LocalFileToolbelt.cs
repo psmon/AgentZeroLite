@@ -72,10 +72,11 @@ public sealed class LocalFileToolbelt : IToolbelt
         var result = call.Tool.ToLowerInvariant() switch
         {
             "list_files" => ListFiles(call.Arg("path", ".")),
-            "read_file" => ReadFile(call.Arg("path")),
+            "read_file" => ReadFile(call.Arg("path"), call.Arg("offset"), call.Arg("limit")),
             "find_files" => FindFiles(call.Arg("pattern"), call.Arg("path", ".")),
             "grep" => Grep(call.Arg("text"), call.Arg("path", "."), call.Arg("glob", "*")),
             "write_file" => WriteFile(call),
+            "edit_file" => EditFile(call.Arg("path"), call.Arg("old_text"), call.Arg("new_text")),
             _ => ToolResult.Failure(
                 $"unknown tool '{call.Tool}'. Available: {string.Join(", ", ToolCatalog.All.Select(t => t.Name))}")
         };
@@ -115,9 +116,10 @@ public sealed class LocalFileToolbelt : IToolbelt
     }
 
     /// <summary>
-    /// The whole file, every time. A partial edit verb would need the model to
-    /// quote the exact old text, which small models get wrong more often than
-    /// they get right; rewriting the file is dumber and works.
+    /// The whole file, every time — for a new file, or a rewrite meant as one.
+    /// A change to part of an existing file is <see cref="EditFile"/>: measured (2026-12-16, PDSA cycle 1,
+    /// gemma-4-26b building a web chat), whole-file rewrites were the only way to fix one line, and a turn
+    /// spent 29 minutes re-emitting a 102,000-character file with duplicate blocks.
     /// </summary>
     private ToolResult WriteFile(ToolCall call)
     {
@@ -161,11 +163,19 @@ public sealed class LocalFileToolbelt : IToolbelt
             " Resend it as {\"tool\":\"write_file\",\"args\":{\"path\":\"folder/file.ext\",\"content\":\"<the whole file>\"}}.";
     }
 
-    private ToolResult ReadFile(string relative)
+    /// <summary>Lines a ranged read returns when only 'offset' is given.</summary>
+    public const int DefaultReadLines = 400;
+
+    /// <summary>The largest file a ranged read or an edit loads whole.</summary>
+    public const int MaxRangedFileBytes = 8 * 1024 * 1024;
+
+    private ToolResult ReadFile(string relative, string offsetArg = "", string limitArg = "")
     {
         if (relative.Length == 0) return ToolResult.Failure("read_file needs a 'path' argument");
         if (!TryResolve(relative, out var full, out var error)) return ToolResult.Failure(error);
         if (!File.Exists(full)) return ToolResult.Failure($"no such file: {Display(full)}");
+
+        if (offsetArg.Length > 0 || limitArg.Length > 0) return ReadLines(full, offsetArg, limitArg);
 
         var info = new FileInfo(full);
         using var stream = File.OpenRead(full);
@@ -174,9 +184,143 @@ public sealed class LocalFileToolbelt : IToolbelt
 
         var text = Encoding.UTF8.GetString(buffer, 0, read);
         if (info.Length > MaxReadBytes)
-            text += $"\n... truncated ({info.Length} bytes total, {MaxReadBytes} shown)";
+        {
+            var shownLines = text.Count(c => c == '\n');
+            text += $"\n... truncated ({info.Length} bytes total, {MaxReadBytes} shown). " +
+                    $"Read the rest with offset/limit, e.g. {{\"path\":\"{Display(full)}\",\"offset\":\"{Math.Max(1, shownLines)}\",\"limit\":\"{DefaultReadLines}\"}}.";
+        }
 
         return ToolResult.Success(text);
+    }
+
+    /// <summary>
+    /// A window of a file by line: 'offset' is the first line (from 1), 'limit' how many. The text comes back
+    /// as it is in the file — no line-number prefixes, because the next step is often an edit_file whose
+    /// old_text is copied from it, and a small model copies a prefix along with the line.
+    /// </summary>
+    private ToolResult ReadLines(string full, string offsetArg, string limitArg)
+    {
+        if (offsetArg.Length > 0 && (!int.TryParse(offsetArg.Trim(), out var o) || o < 1))
+            return ToolResult.Failure($"read_file: offset must be a line number from 1, not '{offsetArg}'");
+        if (limitArg.Length > 0 && (!int.TryParse(limitArg.Trim(), out var l) || l < 1))
+            return ToolResult.Failure($"read_file: limit must be a number of lines from 1, not '{limitArg}'");
+        if (new FileInfo(full).Length > MaxRangedFileBytes)
+            return ToolResult.Failure($"read_file: {Display(full)} is over {MaxRangedFileBytes / (1024 * 1024)} MB; search it with grep instead");
+
+        var offset = offsetArg.Length > 0 ? int.Parse(offsetArg.Trim()) : 1;
+        var limit = limitArg.Length > 0 ? int.Parse(limitArg.Trim()) : DefaultReadLines;
+
+        string[] lines;
+        try { lines = SplitLines(File.ReadAllText(full)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ToolResult.Failure($"read_file: {ex.Message}"); }
+
+        if (offset > lines.Length)
+            return ToolResult.Failure($"read_file: {Display(full)} has {lines.Length} lines; offset {offset} is past the end");
+
+        var sb = new StringBuilder();
+        var last = offset - 1;
+        for (var i = offset - 1; i < lines.Length && i < offset - 1 + limit; i++)
+        {
+            if (sb.Length + lines[i].Length > MaxReadBytes) break;
+            sb.Append(lines[i]).Append('\n');
+            last = i + 1;
+        }
+
+        var header = $"[{Display(full)} lines {offset}-{last} of {lines.Length}]";
+        var footer = last < lines.Length ? $"[more from line {last + 1}: offset \"{last + 1}\"]" : "[end of file]";
+        return ToolResult.Success(header + "\n" + sb + footer);
+    }
+
+    private static string[] SplitLines(string text)
+    {
+        if (text.Length == 0) return [];
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        return text.EndsWith('\n') ? lines[..^1] : lines;
+    }
+
+    /// <summary>
+    /// str_replace: old_text must be in the file exactly once, and is replaced by new_text. A miss or an ambiguous
+    /// match writes nothing and says how to fix the call — the model's next step is a corrected call, not a guess.
+    /// A file with CRLF line ends accepts an old_text written with LF (the model never sees the CR), and new_text
+    /// keeps the file's own line ends.
+    /// </summary>
+    private ToolResult EditFile(string relative, string oldText, string newText)
+    {
+        if (relative.Length == 0)
+            return ToolResult.Failure("edit_file needs a 'path' argument: {\"tool\":\"edit_file\",\"args\":{\"path\":\"…\",\"old_text\":\"…\",\"new_text\":\"…\"}}");
+        if (oldText.Length == 0)
+            return ToolResult.Failure("edit_file needs 'old_text' — the exact text to replace, copied from the file. To create a file or replace all of it, use write_file.");
+        if (!TryResolve(relative, out var full, out var error, forWrite: true)) return ToolResult.Failure(error);
+        if (!File.Exists(full))
+            return ToolResult.Failure($"edit_file: no such file: {Display(full)}. edit_file changes a file that exists; create it with write_file.");
+        if (new FileInfo(full).Length > MaxRangedFileBytes)
+            return ToolResult.Failure($"edit_file: {Display(full)} is over {MaxRangedFileBytes / (1024 * 1024)} MB");
+        if (oldText == newText)
+            return ToolResult.Failure("edit_file: old_text and new_text are the same — nothing would change.");
+
+        string text;
+        try { text = File.ReadAllText(full); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ToolResult.Failure($"edit_file: {ex.Message}"); }
+
+        var crlf = text.Contains("\r\n");
+        var find = oldText;
+        var replace = newText;
+        var count = Occurrences(text, find);
+        if (count == 0 && crlf && !oldText.Contains("\r\n"))
+        {
+            find = oldText.Replace("\n", "\r\n");
+            replace = newText.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            count = Occurrences(text, find);
+        }
+
+        if (count == 0) return ToolResult.Failure(NotFoundHint(full, text, oldText));
+        if (count > 1)
+            return ToolResult.Failure($"edit_file: old_text occurs {count} times in {Display(full)}; nothing was changed. " +
+                                      "Add the line before or after it to old_text so it matches exactly one place.");
+
+        var at = text.IndexOf(find, StringComparison.Ordinal);
+        var result = string.Concat(text.AsSpan(0, at), replace, text.AsSpan(at + find.Length));
+        if (result.Length > MaxWriteChars)
+            return ToolResult.Failure($"edit_file: the file would be {result.Length} chars; the limit is {MaxWriteChars}");
+
+        try
+        {
+            File.WriteAllText(full, result, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ToolResult.Failure($"edit_file: {ex.Message}");
+        }
+
+        var line = text.AsSpan(0, at).Count('\n') + 1;
+        var removed = find.Split('\n').Length;
+        var added = replace.Length == 0 ? 0 : replace.Split('\n').Length;
+        return ToolResult.Success($"edited {Display(full)} at line {line}: {removed} line(s) replaced by {added} " +
+                                  $"({SplitLines(result).Length} lines now)");
+    }
+
+    private static int Occurrences(string text, string find)
+    {
+        var count = 0;
+        for (var i = text.IndexOf(find, StringComparison.Ordinal); i >= 0; i = text.IndexOf(find, i + find.Length, StringComparison.Ordinal))
+            count++;
+        return count;
+    }
+
+    /// <summary>
+    /// Why old_text was not found, in the form that fixes the next call: where its first line IS in the file
+    /// (usually the rest differs in indentation or a changed line), or that even that line is not there.
+    /// </summary>
+    private string NotFoundHint(string full, string text, string oldText)
+    {
+        var first = SplitLines(oldText).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+        var lines = SplitLines(text);
+        var near = first.Length == 0 ? -1 : Array.FindIndex(lines, l => l.Trim() == first);
+        var where = near >= 0
+            ? $" Its first line is at line {near + 1}, so the rest differs (indentation, spaces or a changed line). " +
+              $"read_file {{\"path\":\"{Display(full)}\",\"offset\":\"{Math.Max(1, near - 2)}\",\"limit\":\"{SplitLines(oldText).Length + 6}\"}} and copy the text exactly."
+            : " Even its first line is not in the file — the file may have changed. read_file it again before editing.";
+        return $"edit_file: old_text was not found in {Display(full)}; nothing was changed.{where}";
     }
 
     private ToolResult FindFiles(string pattern, string relative)

@@ -64,7 +64,8 @@ public static partial class ReasoningSubtask
     /// <param name="shellHints">What the everyday model gets wrong in that shell (<see cref="Tools.ShellInfo.Hints"/>).</param>
     public static string DesignSystemPrompt(string basicModel, string shell, string shellHints = "") =>
         "You are the stronger model designing work that a small, fast assistant " +
-        $"({basicModel}) will then carry out with these tools: read/list/find/grep files, write_file(path, content), " +
+        $"({basicModel}) will then carry out with these tools: read/list/find/grep files (read_file can read a range of lines), write_file(path, content) for a new file, " +
+        "edit_file(path, old_text, new_text) to change part of an existing one, " +
         $"and run_command (one {shell} command, in the project folder). " +
         (shellHints.Length > 0 ? $"Write every command for that shell. {shellHints} " : "") +
         // Measured (2026-09-30): asked for a worktree, the design put every file
@@ -212,7 +213,7 @@ public static partial class ReasoningSubtask
         $"[{DesignTag}:{reasoningModel}] " + design +
         (decision is { Length: > 0 } ? $"\n\nThe user decided: {decision}. Follow that choice wherever the design offered alternatives." : "") +
         "\n\nThat is the design for the request above. Implement it now, step by step: create each file with " +
-        "write_file, run the commands with run_command, and check the results before moving on. When it is " +
+        "write_file (fix one afterwards with edit_file, never by rewriting it whole), run the commands with run_command, and check the results before moving on. When it is " +
         "done, answer with what was created, what was verified, what is left, and the suggested next steps. " +
         "Do not mention the models or this hand-off.";
 }

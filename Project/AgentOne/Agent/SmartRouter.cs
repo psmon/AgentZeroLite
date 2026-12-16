@@ -484,7 +484,7 @@ public sealed class SmartRouter(IDecisionEngine engine, double confidenceFloor, 
             "does not present any change or run as done: it explains, analyses, reports what it read, proposes or plans."),
         new(UnbackedChange,
             "The answer presents a file or project as created, written, edited, fixed, applied or saved, but no " +
-            "successful write_file in the list shows it."),
+            "successful write_file or edit_file in the list shows it."),
         new(UnbackedRun,
             "The answer reports running a command, a build or tests, or states their results (passed, failed, output, " +
             "counts), but no successful run_command in the list shows it."),
@@ -604,7 +604,7 @@ public sealed class SmartRouter(IDecisionEngine engine, double confidenceFloor, 
             "Workspace tools are not available on this turn.",
         Route.Files =>
             "[route: workspace] This is about the project in the workspace. Look with list_files, find_files, grep and read_file; " +
-            "create or change files with write_file; run builds, tests and commands with run_command; " +
+            "create files with write_file and change part of an existing one with edit_file; run builds, tests and commands with run_command; " +
             "work on a web site in the browser with browser_*. " +
             "Web tools are not available on this turn.",
         _ =>

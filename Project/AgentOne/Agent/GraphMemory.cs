@@ -176,7 +176,7 @@ public sealed class GraphMemory : IDisposable
             "asked: " + WorkspaceStore.FirstLine(request, 200) + "\ndid: " + did + "\noutcome: " + WorkspaceStore.FirstLine(outcome, 300));
 
         var pathsFromSteps = run.Steps
-            .Where(s => s.Tool is "write_file" or "read_file")
+            .Where(s => s.Tool is "write_file" or "edit_file" or "read_file")
             .SelectMany(s => KnowledgeGraph.PathsIn(s.Detail));
 
         foreach (var item in items)

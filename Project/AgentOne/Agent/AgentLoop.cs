@@ -532,7 +532,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             // guard never seeing it; held a second time, the call counts like any other.
             if (result.NotRun && heldOnce.Add(call.Signature())) guards.Forget(call);
 
-            if (result.Ok && call.Tool == "write_file" && call.Arg("path") is { Length: > 0 } written)
+            if (result.Ok && ToolCatalog.IsFileWrite(call.Tool) && call.Arg("path") is { Length: > 0 } written)
             {
                 wrote.Add(Normalize(written));
                 _wrote.Add(Normalize(written));
@@ -540,6 +540,10 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             }
             else if (result.Ok)
                 NoteTouched(call, touched);
+            // A command that ran (whatever its exit code) may have rewritten any file: what was read before is new.
+            // A held or declined one ("not run: …") changed nothing.
+            if (call.Tool == "run_command" && !result.NotRun && !result.Text.StartsWith("not run:", StringComparison.Ordinal))
+                guards.CommandRan();
             if (result.Ok && call.Tool == "read_file" && call.Arg("path") is { Length: > 0 } readPath)
                 _read.Add(Normalize(readPath));
 
@@ -558,7 +562,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 && Tools.MediaCheck.Note(Root, rendered, DateTime.UtcNow - stepClock.Elapsed) is { } blank)
                 guessNote = guessNote is null ? blank : guessNote + "\n\n" + blank;
             // A file its own language cannot parse is said so with the write, not three runs later.
-            if (result.Ok && Root is not null && call.Tool == "write_file" && call.Arg("path") is { Length: > 0 } checkedPath
+            if (result.Ok && Root is not null && ToolCatalog.IsFileWrite(call.Tool) && call.Arg("path") is { Length: > 0 } checkedPath
                 && Tools.WriteCheck.Note(Root, checkedPath) is { } unparsable)
             {
                 guessNote = unparsable;
@@ -940,7 +944,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
     /// </summary>
     internal static bool ShowsUnwrittenCode(string answer, List<AgentStep> steps)
     {
-        if (steps.Any(s => s.Ok && s.Tool == "write_file")) return false;
+        if (steps.Any(s => s.Ok && ToolCatalog.IsFileWrite(s.Tool))) return false;
         return FencedChars(answer) >= UnwrittenCodeMinChars;
     }
 

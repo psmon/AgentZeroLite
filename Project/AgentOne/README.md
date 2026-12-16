@@ -25,7 +25,7 @@ not need AgentZero, a GUI, or Windows to run.
 What is in the box, one line each — the sections below go into each:
 
 - **Tools with a boundary** — `list_files` / `read_file` / `find_files` / `grep`,
-  `write_file` (workspace root only), `web_search` / `web_read` (GETs), and
+  `write_file` / `edit_file` (workspace root only), `web_search` / `web_read` (GETs), and
   `run_command` (PowerShell or bash in the root) behind a **gate**: risky
   patterns always ask a person, the decision engine clears the rest.
 - **Smart mode with Jev** — a small, fast model does the work; a decision
@@ -1116,7 +1116,7 @@ renderers hold. Inside the session, the turn is:
               ▼
           CompositeToolbelt
              ├── files  LocalFileToolbelt, sandboxed to --root (+ read grants)
-             ├── edit   the same belt: write_file, root only
+             ├── edit   the same belt: write_file, edit_file, root only
              ├── web    WebToolbelt, read-only GETs
              └── exec   ShellToolbelt: PowerShell / bash in --root, behind the gate
 ```
@@ -1125,19 +1125,20 @@ renderers hold. Inside the session, the turn is:
 
 Read-only verbs, two that only ask (a judgment, a tool's usage), a browser, and the verbs that
 change things — each family behind its own gate: the path sandbox for
-`write_file`, the command gate for `run_command` (its `process_*` companions
+`write_file` / `edit_file`, the command gate for `run_command` (its `process_*` companions
 only look at and stop what that gate already let run). A test keeps every verb that writes or runs
 inside those two families.
 
 | Verb | Does |
 |---|---|
 | `list_files(path)` | List a directory. Skips `.git`, `bin`, `obj`, `node_modules` and friends (not `.claude`). At the root it also names the Claude skills found for the workspace — see below. |
-| `read_file(path)` | Read a UTF-8 file, truncated at 64 KB. |
+| `read_file(path, offset, limit)` | Read a UTF-8 file, truncated at 64 KB (the truncation note says where to continue). With `offset` (first line, from 1) and/or `limit` (lines; 400 when only `offset` is given) it returns that window under a `[path lines a-b of n]` header and ends with where the rest starts or `[end of file]`. No line-number prefixes: the next step is often an `edit_file` whose `old_text` is copied from it. |
 | `find_files(pattern, path)` | Find by name pattern (`*.cs`) anywhere below a path. |
 | `grep(text, path, glob)` | Which files contain a piece of text, with line numbers. Case-insensitive **plain text, not a regex** — the pattern comes from a model, and a regex from an untrusted source is a way to hang the process, not a feature. |
 | `web_search(query, count)` | Search the web. Titles, URLs and snippets. |
 | `web_read(url)` | Fetch one page and return its readable text, truncated at 24 000 characters. |
-| `write_file(path, content)` | Create or overwrite a file **under the root only**, folders created as needed. Always the whole file: a partial-edit verb needs the model to quote the old text exactly, which small models get wrong. |
+| `write_file(path, content)` | Create or overwrite a file **under the root only**, folders created as needed. Always the whole file — for new files; the prompt sends every change to an existing file to `edit_file`. |
+| `edit_file(path, old_text, new_text)` | Change part of an existing file (str_replace), same sandbox as `write_file`. `old_text` must occur **exactly once**; a miss or an ambiguous match writes nothing and says how to fix the call — where the text's first line is, with the `read_file` window to copy it from, or "add a neighbouring line". A CRLF file accepts an LF `old_text` and keeps its own line ends; an empty `new_text` deletes. It counts as a file write everywhere the loop asks "did this turn write?" (`ToolCatalog.IsFileWrite`). Measured (2026-12-16, PDSA cycles 1–2, gemma-4-26b, a web chat): with `write_file` alone a one-line fix was a whole-file rewrite and one turn spent 29 min on a 102,000-char call; with `edit_file` the fixing turns made no whole rewrites, the largest call was 3,011–4,511 chars, and a failed edit was corrected by the next call from the hint. An earlier note here said small models cannot quote old text exactly; measured, the hint makes that a one-step recovery. |
 | `run_command(command, background)` | One shell command in the root — PowerShell on Windows, bash (or sh) elsewhere — output and exit code back. Runs only when the gate says so. Past `commandTimeoutSeconds` the person is asked: wait more, leave it in the background, or stop it. A server or watcher (`background: true`, or detected) is asked about **before** it starts — background, smoke run, or not at all — and returns once it says it is up. |
 | `process_status(id)` | What this session started: every process (no id), or one with its state, address and newest output. |
 | `process_stop(id)` | Stop a process this session started, and everything it started. |

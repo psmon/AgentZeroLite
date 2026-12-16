@@ -78,6 +78,14 @@ public static class ToolCatalog
         string.Equals(family, DecideFamily, StringComparison.OrdinalIgnoreCase)
         || string.Equals(family, GuideFamily, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The verbs that put a file's content on disk — a whole file (write_file) or a part of one (edit_file).
+    /// Everything that asks "did this turn write a file?" asks this, so a new writing verb is added once.
+    /// </summary>
+    public static bool IsFileWrite(string tool) =>
+        string.Equals(tool, "write_file", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(tool, "edit_file", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>How the repeat guard treats <paramref name="tool"/>; an unknown verb is <see cref="RepeatRule.Once"/>.</summary>
     public static RepeatRule RepeatOf(string tool) => Find(tool)?.Repeat ?? RepeatRule.Once;
 
@@ -97,9 +105,11 @@ public static class ToolCatalog
             """{"tool":"list_files","args":{"path":"src"}}"""),
 
         new("read_file", FilesFamily,
-            "Read a UTF-8 text file inside the workspace root. Truncated at 64 KB.",
-            ["path"],
-            """{"tool":"read_file","args":{"path":"README.md"}}"""),
+            "Read a UTF-8 text file inside the workspace root. Truncated at 64 KB. " +
+            "For a part of a long file give 'offset' (first line, from 1) and/or 'limit' (number of lines): " +
+            "the result says which lines it holds and where the rest starts.",
+            ["path", "offset", "limit"],
+            """{"tool":"read_file","args":{"path":"src/app.js","offset":"120","limit":"80"}}"""),
 
         new("find_files", FilesFamily,
             "Find files by name pattern (e.g. *.cs) anywhere under a path. From the root, Claude skills and the files they point to are searched first.",
@@ -125,6 +135,13 @@ public static class ToolCatalog
             "Create or overwrite a UTF-8 text file inside the workspace root, creating folders as needed. Always the whole file.",
             ["path", "content"],
             """{"tool":"write_file","args":{"path":"src/app.py","content":"print('hi')\n"}}"""),
+
+        new("edit_file", EditFamily,
+            "Change PART of an existing file: replace 'old_text' with 'new_text'. old_text is copied exactly from the " +
+            "file (read_file it first) and must occur exactly once — add a neighbouring line when it is not unique. " +
+            "Use it for every change to a file that exists; write_file is for new files.",
+            ["path", "old_text", "new_text"],
+            """{"tool":"edit_file","args":{"path":"server.js","old_text":"const port = 3000;","new_text":"const port = process.env.PORT || 3000;"}}"""),
 
         new("run_command", ExecFamily,
             "Run ONE shell command in the workspace root (the shell named in the rules above) and get its output and exit code. " +

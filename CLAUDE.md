@@ -1025,7 +1025,9 @@ Three things that are easy to break here:
 
 Tools come in five families routed by `CompositeToolbelt` from each `ToolSpec`'s
 `Family`: **files** (`list_files`, `read_file`, `find_files`, `grep`) and
-**edit** (`write_file`, whole file, folders created) — both on
+**edit** (`write_file`, whole file, folders created; `edit_file`, str_replace of a text that occurs exactly once —
+every change to an existing file goes there, and `read_file` takes `offset`/`limit` for a window of a long file;
+`ToolCatalog.IsFileWrite` is what "did this turn write?" asks; PDSA cycle 2, `PartialEditTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh
@@ -1482,7 +1484,8 @@ a checkout; each item below is one measured failure of that run.
   as passed on duration and size). No interpreter or ffmpeg means no check, never an install.
 - **Loop guards corrected**: a successful `write_file` makes earlier commands runnable again
   (`AgentLoopGuards.WorkspaceChanged` — fix-the-file-then-rerun was answered "you already made that call" and ended
-  two turns); `MissingMediaInputs` reads each statement of a chained command on its own (three renames with `;`
+  two turns), and a command that ran makes earlier reads and listings new looks (`CommandRan`, 2026-12-16: an e2e
+  run rewrote its log with the next error and both re-reads were refused as repeats); `MissingMediaInputs` reads each statement of a chained command on its own (three renames with `;`
   were refused); the hand-back question has a third option, `promises_later` ("next I will analyse and pick" with
   nothing made), with its own order; the everyday model's reasoning budget is 24 000 characters (was 60 000: ten
   minutes per runaway) and a cut-off reply records its last thoughts, an unparsed one its head and tail; a long tool

@@ -385,7 +385,7 @@ public sealed partial class ChatSession : IAgentSession
                     break;
                 case "step":
                     steps.Add(entry);
-                    if (entry.Tool == "write_file" && entry.Ok == true) NoteWorkFolder(entry.Text);
+                    if (ToolCatalog.IsFileWrite(entry.Tool) && entry.Ok == true) NoteWorkFolder(entry.Text);
                     break;
                 case "result":
                     if (pending is not null && entry.Ok == true) { _loop.Restore(pending, entry.Text); _unfinished = false; }
@@ -473,7 +473,7 @@ public sealed partial class ChatSession : IAgentSession
         var order = 0;
         foreach (var step in steps)
         {
-            if (!step.Ok || step.Tool is not ("list_files" or "read_file" or "find_files" or "grep" or "write_file")) continue;
+            if (!step.Ok || step.Tool is not ("list_files" or "read_file" or "find_files" or "grep" or "write_file" or "edit_file")) continue;
             var path = PathArgument(step.Detail);
             if (path is null || path is "." or "") continue;
             var probe = Directory.Exists(Path.Combine(root, path)) ? path.TrimEnd('/', '\\') + "/_" : path;
@@ -871,7 +871,7 @@ public sealed partial class ChatSession : IAgentSession
         // holds), and the strong model cannot redo the actions. Measured
         // (2026-11-07): a deevid generation report went to the strong model at 0.74
         // and came back 11 minutes later saying the same thing.
-        var acted = run.Steps.Any(s => s.Ok && (s.Tool is "write_file" or "run_command"
+        var acted = run.Steps.Any(s => s.Ok && (ToolCatalog.IsFileWrite(s.Tool) || s.Tool == "run_command"
                                                 || (ToolCatalog.FamilyOf(s.Tool) == ToolCatalog.BrowserFamily
                                                     && ToolCatalog.RepeatOf(s.Tool) == RepeatRule.Free)));
         if (smart && run.Succeeded && _reasoning is not null && !designed && !checkedClaims && !handedBack && !acted && run.Unverified is null)
@@ -883,7 +883,7 @@ public sealed partial class ChatSession : IAgentSession
             run = await WrapUpAsync(run, ct);
 
         foreach (var step in run.Steps)
-            if (step.Ok && step.Tool == "write_file") NoteWorkFolder(step.Detail);
+            if (step.Ok && ToolCatalog.IsFileWrite(step.Tool)) NoteWorkFolder(step.Detail);
         _log?.Result(run);
         Remember(line, run);
 
@@ -1406,7 +1406,7 @@ public sealed partial class ChatSession : IAgentSession
     /// <summary>What the answer claims that the record does not show, or null when nothing is missing or the engine cannot say.</summary>
     private async Task<(string Claim, string Tool)?> UnbackedClaimAsync(string request, AgentRun run, CancellationToken ct)
     {
-        var wrote = run.Steps.Any(s => s.Ok && s.Tool == "write_file");
+        var wrote = run.Steps.Any(s => s.Ok && ToolCatalog.IsFileWrite(s.Tool));
         // An action in the browser backs a report of one, and of what it made
         // (a download, a generated track) — like a command does.
         var ran = run.Steps.Any(s => s.Ok && (s.Tool == "run_command"
@@ -1432,7 +1432,7 @@ public sealed partial class ChatSession : IAgentSession
         // finished turn back. A change is unbacked only when nothing that could
         // have made it succeeded; the loop's own check still holds every file
         // the answer names against the disk.
-        (string, string)? contradiction = judged is { Ok: true, Choice: SmartRouter.UnbackedChange } && !wrote && !ran ? ("files created or changed", "write_file or run_command")
+        (string, string)? contradiction = judged is { Ok: true, Choice: SmartRouter.UnbackedChange } && !wrote && !ran ? ("files created or changed", "write_file, edit_file or run_command")
             : judged is { Ok: true, Choice: SmartRouter.UnbackedRun } && !ran ? ("commands, builds or tests run", "run_command")
             : judged is { Ok: true, Choice: SmartRouter.UnbackedReview } && !examined
                 ? ("a judgement of files or media it never examined", "run_command or browser action that examined them")
