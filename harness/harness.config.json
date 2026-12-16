@@ -15,7 +15,8 @@
     "voice-curator",
     "device-smith",
     "agent-loop-auditor",
-    "agentone-observer"
+    "agentone-observer",
+    "tech-writer"
   ],
   "engine": [
     "release-build-pipeline",
@@ -41,10 +42,11 @@
     "voice-curator",
     "device-smith",
     "agent-loop-auditor",
-    "agentone-observer"
+    "agentone-observer",
+    "tech-writer"
   ],
   "missions_dir": "harness/missions/",
   "missions_log_dir": "harness/logs/mission-records/",
   "created": "2026-04-25",
-  "lastUpdated": "2026-12-15"
+  "lastUpdated": "2026-12-16"
 }
