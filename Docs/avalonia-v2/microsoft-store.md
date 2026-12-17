@@ -706,6 +706,34 @@ Partner Center는 Submission 27(ID `1152921505702672433`). GitHub 릴리스 `v0.
 `v1.33.0.0, X64` 행 → Save → Validated → What's new(1,093자) 저장 뒤 다시 읽어 일치 → 인증 메모 저장(**다시 읽을 때 값이 늦게
 채워져 처음엔 0자로 보였다** — 값이 생길 때까지 기다려 4,773자 확인) → Submit for certification 첫 클릭에 "Update in certification".
 
+### 32차 제출 (1.34.0.0, 2026-12-18)
+
+내용: **⏱ Turn history(턴 체크포인트)** — 에이전트 턴이 바꾼 파일을 섀도 git 저장소(데이터 폴더의 `checkpoints`)에 스냅샷으로 남겨
+턴별 diff를 보고 파일·턴 단위로 되돌린다(워크스페이스·워크트리·탭 우클릭, 워크트리별, 턴 뒤에 바뀐 파일은 확인 없이 쓰지 않음).
+그리고 Settings → Voice의 온디바이스 귀 **Cohere Transcribe 2 Nano**(14개 언어, 문장 단위, 약 490 MB 다운로드). Partner Center
+표기는 Submission 29(ID `1152921505702726042`). GitHub 릴리스 `v0.34.0`(태그 커밋 `454901a`)과 같은 커밋에서 빌드, 패키지
+154.1 MB(161,562,414바이트). stage에 `TurnHistoryViewModel`·`Akka.Cluster.dll`·`Discord.Net.WebSocket.dll` 있음, `Wasm\remote`·
+`CaptureViewModel` 없음 확인. 릴리스 워크플로는 제출 전에 끝났다(windows·macos·linux 모두 성공, v0.34.0이 Latest).
+
+**개인정보 처리방침에 문장을 더했다**(새 네트워크 흐름은 없다 — 모델 다운로드는 이미 있는 github.com 행): Turn history가 같은
+git으로 워크스페이스 파일의 사본(턴 시작·끝)을 앱 데이터 폴더에 두고, `.gitignore`가 뺀 파일과 10 MB 넘는 파일은 복사하지 않으며,
+폴더 자신의 저장소는 바꾸지 않고, 터미널당 최근 50턴만 둔다는 것. `doc-v1.70.0`으로 게시하고 라이브 페이지를 확인한 뒤 제출.
+새 권한이 없어 인증 메모는 그대로.
+
+진행: 9333 Edge가 떠 있고 로그인도 유지(운영자 개입 없음). 31차(Submission 28)는 게시돼 있었고, **12/15에 열린 빈 초안
+(Submission 29, 모든 항목 Unchanged)이 이미 있어** Start update 없이 그 초안에 이어서 넣었다. CDP 업로드 한 번, 60초 뒤
+`v1.34.0.0, X64` 행 → Save → 개요 1.34.0.0 Validated, Updated → What's new(945자)와 기능 16줄을 `listing.md`에서 채우고(칸이
+15개라 "Add more" 한 번) 다시 열어 둘 다 일치 → Submit for certification 첫 클릭에 "In certification".
+
+이번에 확인한 것:
+
+- **Pages 배포(`doc-v1.70.0`)가 세 번 연달아 실패했다** — 태그 푸시 실행과 `gh workflow run pages.yml --ref …` 새 실행 두 번이
+  모두 "No artifacts named github-pages"(아티팩트는 올라가 있다: 업로드 완료 0.4초 뒤 조회에 0개). 네 번째 새 실행에서 성공.
+  28차 때의 "새 실행 한 번이면 된다"는 운이었고, 성공할 때까지 새 실행을 반복해야 한다. 제출은 라이브 페이지를 본 뒤에 눌렀다.
+- Playwright를 전역 설치로만 둔 PC에서 `.mjs`는 `NODE_PATH`를 보지 않는다 — `createRequire(<npm root -g>/x.js)('playwright')`로 불렀다.
+- 작업 트리에 다른 작업(agent-one)의 미커밋 변경이 있어도 릴리스에는 영향이 없다: 릴리스는 태그 커밋에서 CI가 빌드하고, MSIX는
+  로컬 빌드지만 `Project/AgentOne`은 Avalonia 호스트가 참조하지 않는다. 릴리스 커밋은 경로를 지정해 따로 만들었다.
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
