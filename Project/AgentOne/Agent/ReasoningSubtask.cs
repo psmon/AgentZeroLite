@@ -90,6 +90,12 @@ public static partial class ReasoningSubtask
         "The assistant reads files with read_file and searches with grep/find_files — name the files to read, never " +
         "a shell command (Get-Content, cat, Select-String) for reading. Keep the design under about 3 000 characters: " +
         "steps and paths, not prose. " +
+        // PDSA cycle 4/5 (2026-12-18): designs named a test library and its import as if the machine were known; four
+        // builds never got the test to start. A plan cannot know what is installed — the assistant can look.
+        "You cannot see what is installed on this machine, so do not name a tool, library, package or import line for " +
+        "work that needs one (testing, a browser, 3D, conversion, building): make the step \"survey_tools with keywords " +
+        "for <the job>, choose from what is already there, prove it with the smallest example, then build on it\", " +
+        "and put that step before the work that depends on it. " +
         "Plain prose or markdown — no JSON. Do not mention the assistant or this hand-off. " +
         $"If the design hinges on a choice only the user can make — a framework, a storage engine, a structure — begin " +
         $"with one line \"{DecisionMarker}:\" followed by the options as a numbered list, one per line, each a short " +

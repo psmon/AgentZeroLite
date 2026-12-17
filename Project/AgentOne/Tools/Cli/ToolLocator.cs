@@ -429,26 +429,21 @@ public sealed class NodePackageFinder : IToolFinder
     /// <c>import</c> (ERR_UNSUPPORTED_ESM_URL_SCHEME on Windows), the local install was refused as "already on this
     /// machine", and the turn ended without the test ever running; cycle 3's test had hard-coded
     /// <c>file:///C:/Users/…/playwright/index.js</c>. The global folder is asked of npm at run time, so the script
-    /// carries no machine's path. Both lines were run on this machine before they were written here.
+    /// carries no machine's path.
     /// Turn C then took the <c>npx playwright test</c> route, whose runner loads the config and the specs itself: no line
     /// inside a spec can fix that, and it ended the same way. <c>npm link</c> links the global copy into the project's
     /// node_modules with no download (2.5 s measured), after which <c>import 'playwright'</c> and the runner both work —
     /// but only in a folder with a package.json: without one npm took the user's home folder as the project and linked
     /// there (measured, and undone).
+    /// PDSA cycle 5 took those recipes back out of the card: the operator's rule is that the agent is not handed a tool's
+    /// usage — it is told what is true of the machine and finds the way itself (<see cref="ToolSurvey"/>). The card states
+    /// the fact that makes the by-name import fail, and stops.
     /// </summary>
     internal static string GlobalUse(string package) =>
-        "installed globally — node does not resolve it by name from a project, and nothing needs downloading. In a project " +
-        "(this is also what `npx playwright test` needs), link the global copy in, from the project folder:\n" +
-        "        npm init -y          (only when the folder has no package.json — without one npm links into a parent folder)\n" +
-        $"        npm link {package}\n" +
-        "      then import / require it by name. For one script outside a project, load it from the global folder instead:\n" +
-        "      in an ES module (.mjs / import):\n" +
-        "        import { createRequire } from 'node:module';\n" +
-        "        import { execSync } from 'node:child_process';\n" +
-        "        const require = createRequire(import.meta.url);\n" +
-        $"        const pkg = require(require.resolve('{package}', {{ paths: [execSync('npm root -g').toString().trim()] }}));\n" +
-        "      in CommonJS (.cjs / require):\n" +
-        $"        const pkg = require(require.resolve('{package}', {{ paths: [require('node:child_process').execSync('npm root -g').toString().trim()] }}));";
+        "installed GLOBALLY, not in this project. Fact: node finds a package by name only in a node_modules folder at or above " +
+        "the script, and the global folder is not one of those — so importing it by name from a project fails, and a second " +
+        "copy does not need downloading. How a global package is made usable from a project is for you to find out (npm help, " +
+        "the package's own docs, the web) and to prove with a one-line script before any real file depends on it.";
 
     /// <summary>How a script loads a package from the workspace's own node_modules: by name, from anywhere below it.</summary>
     internal static string WorkspaceUse(string package) =>

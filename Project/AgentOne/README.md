@@ -1207,6 +1207,34 @@ e2e test to start. Three fixes came from the turns themselves:
 The finding behind all three is the next cycle's subject: agent-one does not yet investigate its environment and
 prepare a tool for itself; it reacts to error text. A card that tells it the answer is the opposite of that ability.
 
+**The agent surveys the machine; it is not handed a tool's usage** (`Tools/Cli/ToolSurvey`, PDSA cycle 5, tests in
+`ToolSurveyTests`). The operator's rule after cycle 4: preparing a tool — understanding what the OS offers, finding
+what is already installed and what other agents on the machine already use, choosing what fits — is the ability to
+raise, and installing a second copy of something that is here is waste. So:
+- `survey_tools(keywords)` (family `guide`; `agent-one tools survey [keywords]` for a person, ~4 s) reports **facts**:
+  OS, shell and runtimes with versions; agent-one's own verbs; the commands on PATH by the folder that provides them
+  (what the user installed first, the OS's own folders left out); globally installed node packages with their
+  descriptions and commands; installed browsers and whether one listens for remote debugging; the skills and prompts
+  other agents keep (Claude project / user / plugin skills, Codex prompts and skills); and the MCP servers they are
+  configured with — **name and program only**: never an environment, a header, an argument after a flag or a URL's
+  query, which is where keys live. Keywords bring the matches first. It ends "these are facts, not instructions".
+- The prompt puts the survey before the choice (what is here wins → learn it from its own `--help`/docs → prove it
+  with the smallest example that can fail → propose an install only when nothing here can do it), and the design
+  prompt forbids naming a tool, library or import line for work that needs one: the plan cannot see the machine.
+- Cycle 4's `npm link` / `createRequire` recipes were taken back out of the global-package card; it states why a
+  by-name import fails and stops.
+- `Agent/RepeatedFailure`: the third failed run with the same error (paths, numbers and colour codes removed) gets
+  "what you changed is not the cause — find it" (step `same-error`), and every third after.
+- A reply past 48,000 characters is cut off and retried as one small step (`ReplyLimitChars`; 160,000 for the strong
+  model); the unparsed-reply budget is for replies in a row (`AgentLoopGuards.ReplyParsed`).
+Measured on "3D Tetris, checked in a real browser window" (gemma-4-26b): the turn surveyed before writing a file,
+tried no install, opened the page in a real window with its own browser verbs, and after three "Cannot find module
+'@playwright/test'" failures stopped rewording the import, surveyed again and changed course — cycle 4 repeated at
+that point 17 times. Two reasoning loops were cut at 8,009 and 10,013 characters (24,000 before). Not solved: it never
+found out how to use the global package (no `--help`, no docs, no web), skipped the small proof, reported "e2e
+complete" with no passing run — and the game, 10/11 by the pixel referee, draws every piece into a 25-pixel dot in
+the middle of the canvas, which agent-one has no verb to see (a snapshot is the element tree, not the pixels).
+
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the
 walk used to skip every dot-folder — `.claude/skills` was invisible and plugin

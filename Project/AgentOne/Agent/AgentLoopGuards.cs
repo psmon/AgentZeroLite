@@ -226,4 +226,13 @@ public sealed class AgentLoopGuards(int repeatNudgeBudget = 1, int parseNudgeBud
         ParseNudgesLeft--;
         return true;
     }
+
+    private readonly int _parseNudgeBudget = parseNudgeBudget;
+
+    /// <summary>
+    /// A reply parsed: the budget is for replies in a row, so it starts again. Measured (2026-12-18, PDSA cycle 5,
+    /// turn A): the model slipped into its native call syntax three times in a 16-step build, recovered on the
+    /// nudge the first two times, and the third ended the turn — the two recoveries had used the budget up.
+    /// </summary>
+    public void ReplyParsed() => ParseNudgesLeft = _parseNudgeBudget;
 }

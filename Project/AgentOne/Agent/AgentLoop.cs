@@ -51,6 +51,12 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
 
     private const string RunawayNudge = "[check] Your last reply was all reasoning and never produced an answer, so it was cut off.";
 
+    /// <summary>What a reply cut off for its size is retried with.</summary>
+    internal const string OverlongNudge =
+        "[check] Your last reply was cut off: it had passed the size any single step needs and was still going. No file or " +
+        "call here is that long. Reply with ONE JSON object for one small step: a file of ordinary size (split a big one " +
+        "into several files, one write_file each), an edit_file for a change to a file that exists, or \"final\" if you are stuck.";
+
     /// <summary>
     /// What a step cut off as a runaway is retried with. When the reasoning went round one sentence, that sentence is
     /// quoted: it is nearly always the action already decided on ("Let's rewrite main.js with …") or the one doubt
@@ -200,6 +206,10 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         var screenChecked = false;
         // The last command that ran and failed, until it runs again and passes: after a fix, it is the next step.
         string? lastFailedCommand = null;
+        // Failed commands by what their error said (RepeatedFailure.Signature): the same error a third time is not
+        // answered by another rewording.
+        var sameErrors = new Dictionary<string, int>(StringComparer.Ordinal);
+        string? sameErrorNote = null;
 
         for (int step = 1; step <= maxSteps; step++)
         {
@@ -281,9 +291,9 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     {
                         // A nudge already last is replaced, not stacked: measured (2026-12-17, PDSA cycle 3), three
                         // runaways in a row on one step, each circling a different sentence, got the first nudge only.
-                        if (_messages[^1].Content.StartsWith(RunawayNudge, StringComparison.Ordinal))
+                        if (_messages[^1].Content.StartsWith(RunawayNudge, StringComparison.Ordinal) || _messages[^1].Content == OverlongNudge)
                             _messages.RemoveAt(_messages.Count - 1);
-                        _messages.Add(ChatMessage.User(RunawayNudgeText(ex.Loop)));
+                        _messages.Add(ChatMessage.User(ex.Overlong ? OverlongNudge : RunawayNudgeText(ex.Loop)));
                     }
                 }
                 catch (ChatProviderException ex)
@@ -349,6 +359,8 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     continue;
                 }
             }
+
+            if (unwrapped is null) guards.ReplyParsed();
 
             if (unwrapped is not null || call!.IsFinal)
             {
@@ -665,6 +677,13 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             {
                 guards.CommandRan();
                 var ranCommand = call.Arg("command").Trim();
+                if (!result.Ok && RepeatedFailure.Signature(result.Text) is { } error)
+                {
+                    sameErrors[error] = sameErrors.GetValueOrDefault(error) + 1;
+                    sameErrorNote = RepeatedFailure.Note(error, sameErrors[error]);
+                    if (sameErrorNote is not null)
+                        Emit(steps, step, "same-error", $"{sameErrors[error]} failed runs: {error}", ok: false);
+                }
                 if (!result.Ok) lastFailedCommand = ranCommand;
                 else if (string.Equals(lastFailedCommand, ranCommand, StringComparison.Ordinal)) lastFailedCommand = null;
                 if (TestReport.LooksLikeTestOutput(result.Text))
@@ -730,6 +749,11 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 var next = $"[note] `{Trim(failedBefore, 160)}` failed before this change and has not run since — once your fix is " +
                            "complete, run it again to see whether it worked.";
                 guessNote = guessNote is null ? next : guessNote + "\n\n" + next;
+            }
+            if (call.Tool == "run_command" && sameErrorNote is { } sameError)
+            {
+                guessNote = guessNote is null ? sameError : guessNote + "\n\n" + sameError;
+                sameErrorNote = null;
             }
             // A test run whose script passes scenarios by printing PASS with no check: said with the run's result.
             if (call.Tool == "run_command" && uncheckedNote is { } unchecked_)

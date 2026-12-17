@@ -116,7 +116,8 @@ public class ToolLocatorTests : IDisposable
 
         Assert.Contains(ToolLocator.Find("ffmpeg", Search()), h => h.Kind == "path" && h.Exact);
         var node = Assert.Single(ToolLocator.Find("playwright", Search()), h => h.Kind == "node");
-        Assert.Contains("require('", node.Run);
+        // A global package's card states the fact (not on a project's search path) and no recipe — PDSA cycle 5.
+        Assert.Contains("installed GLOBALLY, not in this project", node.Run);
     }
 
     [Fact]

@@ -252,7 +252,7 @@ public sealed partial class ChatSession : IAgentSession
             (ToolCatalog.WebFamily, new WebToolbelt(TimeSpan.FromSeconds(config.WebTimeoutSeconds))),
             (ToolCatalog.ExecFamily, _shell),
             (ToolCatalog.BrowserFamily, _browser),
-            (ToolCatalog.GuideFamily, new KnownCliToolbelt(root: _root)),
+            (ToolCatalog.GuideFamily, new KnownCliToolbelt(root: _root, debuggingUrl: config.BrowserCdpUrl)),
             // Counted like smart mode's own questions, and judged against the person's words.
             (ToolCatalog.DecideFamily, new DecisionToolbelt(_smartAvailable ? _engine : null, config.JevConfidenceFloor)
             {

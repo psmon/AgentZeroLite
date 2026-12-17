@@ -378,32 +378,7 @@ public class ScreenAndRunawayTests : IDisposable
 
     // ---- a global node package from an ES module (turn B of cycle 4) ----------------------------------------------
 
-    [Fact]
-    public void AGlobalPackageIsLoadedFromTheGlobalFolderInBothModuleKinds()
-    {
-        var home = Path.Combine(_root, "home");
-        Write("home/AppData/Roaming/npm/node_modules/playwright/package.json", "{\"name\":\"playwright\"}");
-        var workspace = Path.Combine(_root, "ws");
-        Directory.CreateDirectory(workspace);
-        var search = new Tools.Cli.ToolSearch([workspace], home, "");
-
-        // Measured: ERR_MODULE_NOT_FOUND from an .mjs test's `import { chromium } from 'playwright'`.
-        var note = Tools.Cli.ToolLocator.NoteForFailure(
-            "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright' imported from C:\\code\\zero-test\\projects\\tetris5\\tests\\tetris.e2e.mjs", search);
-
-        Assert.NotNull(note);
-        Assert.Contains("node does not resolve it by name", note);
-        // A project links the global copy in (what the `npx playwright test` runner needs) — after a package.json exists.
-        Assert.Contains("npm init -y", note);
-        Assert.Contains("npm link playwright", note);
-        Assert.True(note!.IndexOf("npm init -y", StringComparison.Ordinal) < note.IndexOf("npm link playwright", StringComparison.Ordinal));
-        Assert.Empty(Tools.Cli.ToolLocator.InstallTargets("cd projects/tetris6; npm init -y; npm link playwright @playwright/test"));
-        Assert.Contains("const require = createRequire(import.meta.url);", note);
-        Assert.Contains("require.resolve('playwright', { paths: [execSync('npm root -g').toString().trim()] })", note);
-        Assert.Contains("in CommonJS (.cjs / require):", note);
-        // No machine's path goes into the script.
-        Assert.DoesNotContain("require('" + home.Replace('\\', '/'), note);
-    }
+    // (What a global package's card says is pinned in ToolSurveyTests: cycle 5 made it state the fact and no recipe.)
 
     [Fact]
     public void AWorkspacePackageIsLoadedByName()

@@ -155,6 +155,16 @@ public static class SystemPrompt
             sb.AppendLine("  instead of searching the web for how. cli_guide {\"name\":\"…\"} gives the exact commands:");
             sb.AppendLine(known);
         }
+        // PDSA cycle 4 (2026-12-18): four turns never got a browser test to start — nothing looked at what the machine had
+        // before choosing. The operator's rule: the agent is not handed a tool's usage; it surveys, chooses and prepares.
+        sb.AppendLine("- WORK THAT NEEDS A TOOL (a test runner, a browser driver, a converter, a build tool…) STARTS WITH A SURVEY:");
+        sb.AppendLine("  call survey_tools with keywords for the job before you choose, install or write anything. Then, in order:");
+        sb.AppendLine("  (1) what is already here wins — your own verbs, a command on PATH, a package someone installed, a skill file");
+        sb.AppendLine("  another agent wrote for this kind of job (read_file it); (2) learn the one you chose from its own --help or");
+        sb.AppendLine("  docs, not from memory; (3) PROVE it with the smallest example that can fail — one command, one three-line");
+        sb.AppendLine("  script — BEFORE writing the real thing on top of it; (4) only when nothing here can do the job, say what is");
+        sb.AppendLine("  missing and propose the install to the user. Say in your answer what you found and why you chose it.");
+        sb.AppendLine("  When the same error comes back after a change, stop changing wording: the cause is in the environment — find it.");
         sb.AppendLine("- NEVER install anything (pip, npm, winget, brew, apt…) before looking for it: find_tool {" + "\"name\":\"…\"" + "} searches");
         sb.AppendLine("  this machine — PATH, the Python environments the workspace and the user already have, node packages, the");
         sb.AppendLine("  workspace's own scripts — and returns the exact way to run what it finds. An install command for something");

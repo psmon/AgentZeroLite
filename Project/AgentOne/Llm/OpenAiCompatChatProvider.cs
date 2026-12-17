@@ -60,6 +60,7 @@ public sealed partial class OpenAiCompatChatProvider : IChatProvider, IModelCata
         if (config.KeySlot == CredentialStore.Slot.Reasoning)
         {
             ThinkingLimitChars = ReasoningThinkingLimitChars;
+            ReplyLimitChars = ReasoningReplyLimitChars;
             ThinkingLimitTime = ReasoningThinkingLimitTime;
             FirstFrameTimeout = ReasoningFirstFrameTimeout;
             // A server may hold the headers back until the prompt is read, too: the
@@ -223,8 +224,8 @@ public sealed partial class OpenAiCompatChatProvider : IChatProvider, IModelCata
             // What it was thinking when it was cut off goes into the message (and so the
             // session log): measured (2026-11-16), five runaways in one evening left nothing
             // to tell a loop of doubt from a plan being written out in the wrong channel.
-            ChatProviderStalledException Degenerate(string what, int received, string? loop = null) =>
-                new($"{_model} {what} — the call was cut off" + ThoughtTail(thinkTail), received, degenerate: true, loop: loop);
+            ChatProviderStalledException Degenerate(string what, int received, string? loop = null, bool overlong = false) =>
+                new($"{_model} {what} — the call was cut off" + ThoughtTail(thinkTail), received, degenerate: true, loop: loop, overlong: overlong);
 
             // HttpClient.Timeout stops at the headers when they are read first, so
             // the body has no clock of its own. Measured (2026-09-29): a design
@@ -300,6 +301,10 @@ public sealed partial class OpenAiCompatChatProvider : IChatProvider, IModelCata
                     whole.Append(piece);
                     onDelta(piece);
 
+                    // A reply with no end: the reasoning has a budget, and so does what follows it.
+                    if (whole.Length > ReplyLimitChars)
+                        throw Degenerate($"its reply ran past {ReplyLimitChars:N0} chars without ending", whole.Length, overlong: true);
+
                     // The same collapse in the answer itself ("을 아수 을 아수 …"):
                     // tokens keep flowing, so only the content shows it.
                     if (whole.Length - contentChecked >= 2_000)
@@ -367,6 +372,16 @@ public sealed partial class OpenAiCompatChatProvider : IChatProvider, IModelCata
         text = string.Join(' ', text[Math.Max(0, text.Length - 400)..].Split((char[])['\r', '\n', '\t', ' '], StringSplitOptions.RemoveEmptyEntries));
         return text.Length == 0 ? "" : " · last thoughts: …" + text;
     }
+
+    /// <summary>
+    /// A reply (an answer or one tool call) longer than this is cut off. A step writes one file or makes one call; the
+    /// largest file a build here has needed was about 7,000 characters, and edit_file exists so that a change never
+    /// re-sends a whole file.
+    /// </summary>
+    public int ReplyLimitChars { get; init; } = 48_000;
+
+    /// <summary>The strong model's reply budget: a design or a redo plan is prose, and may be long.</summary>
+    public const int ReasoningReplyLimitChars = 160_000;
 
     /// <summary>Reasoning longer than this, with no answer begun, is a runaway too — the everyday model's step is not a design.</summary>
     public TimeSpan ThinkingLimitTime { get; init; } = TimeSpan.FromMinutes(12);

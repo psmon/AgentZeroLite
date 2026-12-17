@@ -9,7 +9,7 @@ namespace AgentOne.Tools.Cli;
 /// and runs nothing, so a route never rules it out.
 /// </summary>
 /// <param name="root">The workspace root <c>find_tool</c> searches from; null searches PATH and the user's folders only.</param>
-public sealed class KnownCliToolbelt(IReadOnlyList<KnownCliStatus>? status = null, string? root = null) : IToolbelt
+public sealed class KnownCliToolbelt(IReadOnlyList<KnownCliStatus>? status = null, string? root = null, string? debuggingUrl = null) : IToolbelt
 {
     /// <summary>Replaceable by a test, which must not depend on what this machine has installed.</summary>
     internal ToolSearch? Search { get; init; }
@@ -18,8 +18,19 @@ public sealed class KnownCliToolbelt(IReadOnlyList<KnownCliStatus>? status = nul
 
     public string Scope => "built-in usage of known command-line tools";
 
+    /// <summary>Replaceable by a test: the survey of a machine the test describes.</summary>
+    internal SurveyProbes? Probes { get; init; }
+
     public Task<ToolResult> InvokeAsync(ToolCall call, CancellationToken ct)
     {
+        if (string.Equals(call.Tool, "survey_tools", StringComparison.OrdinalIgnoreCase))
+        {
+            // It runs a few `--version` probes and one local HTTP request: off the caller's thread.
+            var keywords = call.Arg("keywords");
+            return Task.Run(() => ToolResult.Success(ToolSurvey.Render(
+                ToolSurvey.Gather(Probes ?? ToolSurvey.DefaultProbes(root, debuggingUrl)), keywords)), ct);
+        }
+
         if (string.Equals(call.Tool, "find_tool", StringComparison.OrdinalIgnoreCase))
         {
             var wanted = call.Arg("name").Trim();

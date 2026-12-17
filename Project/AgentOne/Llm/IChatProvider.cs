@@ -31,7 +31,7 @@ public class ChatProviderException(string message, Exception? inner = null)
 /// which is why callers offer a retry instead of treating it as final.
 /// </summary>
 public sealed class ChatProviderStalledException(string message, int receivedChars = 0, Exception? inner = null,
-    bool dropped = false, bool degenerate = false, string? loop = null)
+    bool dropped = false, bool degenerate = false, string? loop = null, bool overlong = false)
     : ChatProviderException(message, inner)
 {
     /// <summary>
@@ -40,6 +40,13 @@ public sealed class ChatProviderStalledException(string message, int receivedCha
     /// retry hands it back as the next step.
     /// </summary>
     public string? Loop { get; } = loop;
+
+    /// <summary>
+    /// The reply itself — an answer or a tool call — ran past the size any step needs and was still going. Measured
+    /// (2026-12-18, PDSA cycle 4, turn D): one tool call was 63,043 characters and 27 minutes in when the turn was
+    /// cancelled; the reasoning had a bound, the reply had none.
+    /// </summary>
+    public bool Overlong { get; } = overlong;
 
     /// <summary>
     /// The model was still sending, but nothing a turn can use: reasoning with

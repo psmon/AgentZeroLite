@@ -39,6 +39,12 @@ public sealed class ToolsCommand
                 Console.WriteLine(Tools.Cli.ToolLocator.Card(args[1], hits));
                 return hits.Count > 0 ? 0 : 1;
 
+            case "survey":
+                // What the agent's survey_tools verb reports, from this folder: `agent-one tools survey browser test`.
+                Console.WriteLine(Tools.Cli.ToolSurvey.Report(string.Join(' ', args.Skip(1)), Directory.GetCurrentDirectory(),
+                    Services.ConfigStore.Load().BrowserCdpUrl));
+                return 0;
+
             case "show":
                 if (args.Length < 2)
                 {
@@ -76,6 +82,7 @@ public sealed class ToolsCommand
             agent-one tools show <name>   Detail for one verb
             agent-one tools prompt        Print the exact system prompt the model receives
             agent-one tools find <name>   Look for a tool on this machine, the way the agent does before installing
+            agent-one tools survey [keywords]   What this machine already has for a job (runtimes, CLIs, packages, other agents' skills)
             """);
     }
 }

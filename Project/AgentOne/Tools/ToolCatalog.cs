@@ -169,6 +169,15 @@ public static class ToolCatalog
             ["name"],
             """{"tool":"cli_guide","args":{"name":"ffmpeg"}}"""),
 
+        new("survey_tools", GuideFamily,
+            "What THIS machine already has for a job, before you choose, install or write anything: its OS, shell and runtimes " +
+            "with versions, your own verbs, the commands on PATH by the folder that provides them, globally installed node " +
+            "packages, browsers, and what other agents here already use (their skills and MCP servers). Give English keywords " +
+            "for the job to see the matches first. It reports what exists — how to use it you find out and prove yourself.",
+            ["keywords"],
+            """{"tool":"survey_tools","args":{"keywords":"browser test screenshot"}}""",
+            Repeat: RepeatRule.AfterChange),
+
         new("find_tool", GuideFamily,
             "Look for a tool on THIS machine before installing anything: a command, a Python module or a node package — on PATH, " +
             "in the Python environments the workspace (and its main checkout) and the user already have, in node packages, " +

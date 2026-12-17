@@ -1037,7 +1037,11 @@ is reported, and a reasoning circling one 40+-char sentence four times is cut of
 measured in that cycle instead — no turn got its e2e test to run — a write already on disk is answered as a no-op
 rather than a repeat, a fix after a failed command names that command as the next step, and a globally installed node
 package's card leads with `npm init -y` + `npm link <pkg>` (`NodePackageFinder.GlobalUse`): agent-one does not yet
-prepare a tool for itself, which is cycle 5's subject — `ScreenAndRunawayTests`) — both on
+prepare a tool for itself, which is cycle 5's subject — `ScreenAndRunawayTests`; cycle 5: the agent is not handed a
+tool's usage, it surveys — `survey_tools` (`Tools/Cli/ToolSurvey`: runtimes, PATH by folder, global node packages,
+browsers, other agents' skills and MCP servers by name and program only, never a key), survey-before-choice in the
+system and design prompts, cycle 4's recipes removed from the global-package card, `Agent/RepeatedFailure` (the same
+error a third time → "find the cause"), a 48,000-char reply bound, `ToolSurveyTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh
