@@ -1027,7 +1027,10 @@ Tools come in five families routed by `CompositeToolbelt` from each `ToolSpec`'s
 `Family`: **files** (`list_files`, `read_file`, `find_files`, `grep`) and
 **edit** (`write_file`, whole file, folders created; `edit_file`, str_replace of a text that occurs exactly once —
 every change to an existing file goes there, and `read_file` takes `offset`/`limit` for a window of a long file;
-`ToolCatalog.IsFileWrite` is what "did this turn write?" asks; PDSA cycle 2, `PartialEditTests`) — both on
+`ToolCatalog.IsFileWrite` is what "did this turn write?" asks; PDSA cycle 2, `PartialEditTests`; cycle 3: a
+mostly-unchanged `write_file` of an existing file is held and handed back as the `edit_file` call
+(`Agent/RewriteCheck`), an `edit_file` miss shows the first differing line beside the file's, and a test report is
+held to the PASS lines its last run printed — `Agent/TestReport`, `RewriteAndReportTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh

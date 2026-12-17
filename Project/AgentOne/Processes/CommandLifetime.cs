@@ -40,7 +40,12 @@ public static partial class CommandLifetime
             var info = new FileInfo(path);
             if (!info.Exists || info.Length > 1_000_000) return false;
             var text = File.ReadAllText(path);
-            return ServerMarkers.Any(m => text.Contains(m, StringComparison.Ordinal));
+            if (!ServerMarkers.Any(m => text.Contains(m, StringComparison.Ordinal))) return false;
+            // A test that starts its own server to drive it, and shuts it down, ends by itself. Measured
+            // (2026-12-17, PDSA cycle 3): tests/e2e_tetris.cjs served the game with http.createServer(…).listen and
+            // closed it at the end; taken for a server, it ran in the background and the turn polled process_status
+            // until the repeat guard ended it — the test's own "exit 0" was never read.
+            return !(TestScript().IsMatch(script.Groups["file"].Value) && SelfClosing().IsMatch(text));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -78,6 +83,14 @@ public static partial class CommandLifetime
 
     [GeneratedRegex(@"^\s*(python3?|py|node|deno\s+run|bun|ruby|php)\s+(?<file>""[^""]+""|'[^']+'|\S+\.(py|js|mjs|cjs|ts|rb|php))(\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex DirectScript();
+
+    // tests/x.js, e2e_tetris.cjs, tetris.e2e.mjs, browser_test.cjs, app.spec.ts, test_api.py
+    [GeneratedRegex(@"(^|[/\\._-])(tests?|specs?|e2e)([/\\._-]|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex TestScript();
+
+    // The script stops what it started: server.close(), browser.close(), process.exit(…), child.kill(…).
+    [GeneratedRegex(@"\.close\(|process\.exit\(|\.kill\(|sys\.exit\(|\.shutdown\(")]
+    private static partial Regex SelfClosing();
 
     [GeneratedRegex(@"https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]|[\w-]+(\.[\w-]+)*):\d{2,5}[^\s'""<>]*", RegexOptions.IgnoreCase)]
     private static partial Regex LocalUrl();

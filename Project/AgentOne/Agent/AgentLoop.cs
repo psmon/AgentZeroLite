@@ -160,6 +160,19 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         var languageNudged = false;
         // Files written when the "unfinished" check last spoke; it speaks again only after progress.
         var unfinishedAt = 0;
+        // The last command whose output read like a test run, to hold a reported "PASS" against (TestReport).
+        (string Command, string Output)? lastTest = null;
+        var reportChecked = false;
+        // write_file calls held as near-identical rewrites (RewriteCheck): per path, how many and the last held
+        // content — the same content sent again is insistence and goes through.
+        var rewriteHeld = new Dictionary<string, (int Count, string Content)>(StringComparer.OrdinalIgnoreCase);
+        // What each look (RepeatRule.AfterChange) showed last time, by signature: the same look in a row that
+        // shows something new is not repetition.
+        var lookResults = new Dictionary<string, string>(StringComparer.Ordinal);
+        // The last test script's PASS prints that nothing decides (TestReport.UncheckedPasses), and the note about them
+        // that goes out with the run's result.
+        IReadOnlyList<string> lastUnchecked = [];
+        string? uncheckedNote = null;
 
         for (int step = 1; step <= maxSteps; step++)
         {
@@ -383,6 +396,17 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     continue;
                 }
 
+                // More results reported as passed than the last test run printed as passed (TestReport). Once a run:
+                // the second answer goes out as it is, and the claim check still reads it.
+                if (!reportChecked && lastTest is { } test && TestReport.Overstated(answer, test.Command, test.Output, lastUnchecked) is { } overstated)
+                {
+                    reportChecked = true;
+                    Emit(steps, step, "overstated", Services.WorkspaceStore.FirstLine(overstated, 300), ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(overstated));
+                    continue;
+                }
+
                 // Asked in Korean, answered in English — measured (2026-09-30)
                 // with the rule already in the prompt. Scripts are compared, not
                 // languages: a Hangul request whose answer has no Hangul at all
@@ -424,7 +448,21 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 return Finish(StopReason.Final, answer, steps, sw, streamer.Visible);
             }
 
-            if (guards.IsRepeat(call))
+            // A look at something that changes under it (a process, a page — RepeatRule.AfterChange, read-only verbs
+            // all) asked twice in a row is looked at again: when what it shows has changed, it is a new look, not
+            // repetition. Measured (2026-12-17, PDSA cycle 3): an e2e run in the background ended between two
+            // process_status calls, and the second — which would have said "exited 0" — ended the turn as a repeat.
+            ToolResult? lookedAgain = null;
+            if (guards.IsRepeat(call) && ToolCatalog.RepeatOf(call.Tool) == RepeatRule.AfterChange
+                && lookResults.TryGetValue(call.Signature(), out var lookedBefore))
+            {
+                try { lookedAgain = await toolbelt.InvokeAsync(call, ct); }
+                catch (OperationCanceledException) { return Finish(StopReason.Cancelled, "cancelled", steps, sw); }
+                catch (Exception ex) { lookedAgain = ToolResult.Failure($"tool '{call.Tool}' threw: {ex.Message}"); }
+                if (lookedAgain.Value.Text == lookedBefore) lookedAgain = null;
+            }
+
+            if (lookedAgain is null && guards.IsRepeat(call))
             {
                 Emit(steps, step, call.Tool, "repeated call", ok: false, stepClock.ElapsedMilliseconds);
                 var earlier = steps.LastOrDefault(s => s.Tool == call.Tool && s.Detail != "repeated call");
@@ -468,7 +506,9 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             ActivityStarted?.Invoke(Describe(call));
 
             ToolResult result;
-            if (allowed is not null && ToolCatalog.FamilyOf(call.Tool) is { } family && !allowed.Contains(family)
+            if (lookedAgain is { } fresh)
+                result = fresh;
+            else if (allowed is not null && ToolCatalog.FamilyOf(call.Tool) is { } family && !allowed.Contains(family)
                 && !(ToolCatalog.IsRouteExempt(family) && !familiesAreFinal))
             {
                 if (!familiesAreFinal && guards.RefuseFamily())
@@ -501,6 +541,17 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                         "If you truly need it — the user asked for something to be created or changed on disk — " +
                         "ask for it once more and it will be allowed.");
                 }
+            }
+            else if (call.Tool == "write_file" && Root is not null && call.Arg("path") is { Length: > 0 } rewritten
+                     && (!rewriteHeld.TryGetValue(Normalize(rewritten), out var held)
+                         || (held.Count < 3 && held.Content != call.Arg("content")))
+                     && RewriteCheck.Check(Root, rewritten, call.Arg("content")) is { } partial)
+            {
+                // A near-identical rewrite of a file that exists: held with the edit_file call that makes the same
+                // change. It never ran, so the edit — or this write sent again — is the next step, not repetition.
+                rewriteHeld[Normalize(rewritten)] = (rewriteHeld.GetValueOrDefault(Normalize(rewritten)).Count + 1, call.Arg("content"));
+                guards.Forget(call);
+                result = ToolResult.Failure(partial);
             }
             else if (call.Tool == "write_file" && Root is not null && call.Arg("path") is { Length: > 0 } target
                      && _precedentAsked.Add(Normalize(target))
@@ -543,9 +594,25 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             // A command that ran (whatever its exit code) may have rewritten any file: what was read before is new.
             // A held or declined one ("not run: …") changed nothing.
             if (call.Tool == "run_command" && !result.NotRun && !result.Text.StartsWith("not run:", StringComparison.Ordinal))
+            {
                 guards.CommandRan();
+                if (TestReport.LooksLikeTestOutput(result.Text))
+                {
+                    lastTest = (call.Arg("command"), result.Text);
+                    uncheckedNote = null;
+                    lastUnchecked = [];
+                    if (Root is not null && TestReport.ScriptRun(call.Arg("command"), Root) is { } script)
+                    {
+                        var found = TestReport.UncheckedPasses(File.ReadAllText(script));
+                        lastUnchecked = found.Select(f => f.Text).Where(t => t.Length > 0).ToList();
+                        uncheckedNote = TestReport.UncheckedNote(script, Root, found);
+                    }
+                }
+            }
             if (result.Ok && call.Tool == "read_file" && call.Arg("path") is { Length: > 0 } readPath)
                 _read.Add(Normalize(readPath));
+            if (ToolCatalog.RepeatOf(call.Tool) == RepeatRule.AfterChange)
+                lookResults[call.Signature()] = result.Text;
 
             Emit(steps, step, call.Tool, Summarize(call, result), result.Ok, stepClock.ElapsedMilliseconds);
 
@@ -569,6 +636,12 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 // The same text again would be the same broken file; let the model send a corrected one.
                 // (A "[note]" means the check repaired it itself: nothing to send again.)
                 if (unparsable.StartsWith("[check]", StringComparison.Ordinal)) guards.Forget(call);
+            }
+            // A test run whose script passes scenarios by printing PASS with no check: said with the run's result.
+            if (call.Tool == "run_command" && uncheckedNote is { } unchecked_)
+            {
+                guessNote = guessNote is null ? unchecked_ : guessNote + "\n\n" + unchecked_;
+                uncheckedNote = null;
             }
 
             _messages.Add(ChatMessage.Assistant(raw));
@@ -844,9 +917,22 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
     internal static IReadOnlyList<string> FilePathsIn(string text) =>
         FileLike().Matches(text)
             .Select(m => Normalize(m.Value))
-            .Where(p => p.Length > 0)
+            .Where(p => p.Length > 0 && !ProductNames.Contains(p))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    /// <summary>
+    /// Names that are spelled like a file but are a product. Measured (2026-12-17, PDSA cycle 3): a finished
+    /// Tetris answer said "a Node.js static server" and went out with "⚠ not on disk: Node.js", after the
+    /// "write every missing file" nudge had already been spent on it.
+    /// </summary>
+    private static readonly HashSet<string> ProductNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Node.js", "Next.js", "Nuxt.js", "Vue.js", "React.js", "Express.js", "Three.js", "D3.js", "Chart.js",
+        "Socket.io", "Ember.js", "Backbone.js", "Angular.js", "Nest.js", "Deno.js", "Bun.js", "Svelte.js",
+        "Moment.js", "Day.js", "Pixi.js", "Phaser.js", "Babylon.js", "Electron.js", "Meteor.js", "Alpine.js",
+        "Solid.js", "Preact.js", "Knockout.js", "Ext.js",
+    };
 
     private static string Normalize(string path) =>
         path.Trim().Trim('`', '"', '\'', '(', ')', ',', ';', ':', '.').Replace('\\', '/').TrimStart('.', '/');

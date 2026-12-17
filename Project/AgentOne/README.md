@@ -1137,8 +1137,8 @@ inside those two families.
 | `grep(text, path, glob)` | Which files contain a piece of text, with line numbers. Case-insensitive **plain text, not a regex** — the pattern comes from a model, and a regex from an untrusted source is a way to hang the process, not a feature. |
 | `web_search(query, count)` | Search the web. Titles, URLs and snippets. |
 | `web_read(url)` | Fetch one page and return its readable text, truncated at 24 000 characters. |
-| `write_file(path, content)` | Create or overwrite a file **under the root only**, folders created as needed. Always the whole file — for new files; the prompt sends every change to an existing file to `edit_file`. |
-| `edit_file(path, old_text, new_text)` | Change part of an existing file (str_replace), same sandbox as `write_file`. `old_text` must occur **exactly once**; a miss or an ambiguous match writes nothing and says how to fix the call — where the text's first line is, with the `read_file` window to copy it from, or "add a neighbouring line". A CRLF file accepts an LF `old_text` and keeps its own line ends; an empty `new_text` deletes. It counts as a file write everywhere the loop asks "did this turn write?" (`ToolCatalog.IsFileWrite`). Measured (2026-12-16, PDSA cycles 1–2, gemma-4-26b, a web chat): with `write_file` alone a one-line fix was a whole-file rewrite and one turn spent 29 min on a 102,000-char call; with `edit_file` the fixing turns made no whole rewrites, the largest call was 3,011–4,511 chars, and a failed edit was corrected by the next call from the hint. An earlier note here said small models cannot quote old text exactly; measured, the hint makes that a one-step recovery. |
+| `write_file(path, content)` | Create or overwrite a file **under the root only**, folders created as needed. Always the whole file — for new files; the prompt sends every change to an existing file to `edit_file`. A rewrite of an existing file (≥ 12 lines) that keeps ≥ 60 % of its lines is **held** and handed back as the exact `edit_file` call for the part that changed (`Agent/RewriteCheck`); the same rewrite sent again is written. Identical content is "nothing to write". |
+| `edit_file(path, old_text, new_text)` | Change part of an existing file (str_replace), same sandbox as `write_file`. `old_text` must occur **exactly once**; a miss or an ambiguous match writes nothing and says how to fix the call — where the text's first line is, with the `read_file` window to copy it from, or "add a neighbouring line". A CRLF file accepts an LF `old_text` and keeps its own line ends; an empty `new_text` deletes. It counts as a file write everywhere the loop asks "did this turn write?" (`ToolCatalog.IsFileWrite`). Measured (2026-12-16, PDSA cycles 1–2, gemma-4-26b, a web chat): with `write_file` alone a one-line fix was a whole-file rewrite and one turn spent 29 min on a 102,000-char call; with `edit_file` the fixing turns made no whole rewrites, the largest call was 3,011–4,511 chars, and a failed edit was corrected by the next call from the hint. An earlier note here said small models cannot quote old text exactly; measured, the hint makes that a one-step recovery. A miss whose first line is found also shows the **first line that differs**, the file's line beside the model's (PDSA cycle 3: a 100-line `old_text` had lost a `let` and a trailing comment, and three identical retries ended on the repeat guard). |
 | `run_command(command, background)` | One shell command in the root — PowerShell on Windows, bash (or sh) elsewhere — output and exit code back. Runs only when the gate says so. Past `commandTimeoutSeconds` the person is asked: wait more, leave it in the background, or stop it. A server or watcher (`background: true`, or detected) is asked about **before** it starts — background, smoke run, or not at all — and returns once it says it is up. |
 | `process_status(id)` | What this session started: every process (no id), or one with its state, address and newest output. |
 | `process_stop(id)` | Stop a process this session started, and everything it started. |
@@ -1152,6 +1152,21 @@ inside those two families.
 The file verbs all resolve paths against `--root` and refuse anything that lands
 outside it. `grep` skips files over 2 MB and anything containing a NUL byte, and
 stops at 100 matches.
+
+**A test report is held to what the test printed** (`Agent/TestReport`, PDSA cycle 3, tests in
+`RewriteAndReportTests`). Measured (2026-12-17, gemma-4-26b, "make a Tetris web game and e2e-test it"): the
+first build's test printed `INFO` for three of its six scenarios and the answer reported all six passed; a
+mutation run of that test caught 0 of 3 planted defects (no rotation, no line clear, no game over). Now: the
+prompt says a test must be able to fail and an unchecked scenario is "not verified"; a script run directly whose
+`PASS` lines are printed with no check before them gets a `[check]` note on that run naming the lines; and a
+final whose PASS/✓ items outnumber the pass lines of the last test run is sent back once (step `overstated`).
+Also from that run: a test script that closes its own server (`.close(` / `process.exit(`…) in a `test`/`spec`/
+`e2e` path runs in the foreground, not as a background server; a look repeated in a row (`process_status`…) whose
+result changed is a new look, not a repeat; and a product name such as `Node.js` is not a missing file. Measured
+after the change, the third build's test asserted every scenario and caught 2 of 3 planted defects — but it read
+game state, not the screen, so a falling piece drawn black on black and a game-over overlay that never says "game
+over" passed it, and it was flaky (passed 2 of 6 runs on the unchanged game: it reads the score from the page before the next frame draws it) while the answer reported "6/6 PASS"
+from the runs that happened to pass.
 
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the

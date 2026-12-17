@@ -132,6 +132,41 @@ public class PartialEditTests : IDisposable
     }
 
     [Fact]
+    public void AMissShowsTheFirstLineThatDiffersBesideTheFilesLine()
+    {
+        // Measured in PDSA cycle 3: lines 2-3 of the model's old_text lost a trailing comment and a `let`.
+        Write("main.js", "// header\n\nlet game = new TetrisGame();\nwindow.game = game; // Expose for testing\nlet lastTickTime = 0;\n");
+
+        var result = Run("edit_file", ("path", "main.js"),
+            ("old_text", "let game = new TetrisGame();\nwindow.game = game;\nlastTickTime = 0;"), ("new_text", "x"));
+
+        Assert.False(result.Ok);
+        Assert.Contains("first line that differs is old_text line 2", result.Text);
+        Assert.Contains("file line 4: window.game = game; // Expose for testing", result.Text);
+        Assert.Contains("your line:    window.game = game;", result.Text);
+    }
+
+    [Fact]
+    public void AMissThatIsOnlyIndentationSaysSo()
+    {
+        Write("a.js", "function f() {\n    return 1;\n}\n");
+
+        var result = Run("edit_file", ("path", "a.js"), ("old_text", "function f() {\n  return 1;"), ("new_text", "y"));
+
+        Assert.Contains("old_text line 2 (only the indentation differs)", result.Text);
+    }
+
+    [Fact]
+    public void AMissRunningPastTheEndSaysSo()
+    {
+        Write("a.js", "one\ntwo\n");
+
+        var result = Run("edit_file", ("path", "a.js"), ("old_text", "two\nthree\nfour"), ("new_text", "y"));
+
+        Assert.Contains("runs past the end of the file", result.Text);
+    }
+
+    [Fact]
     public void ACrlfFileTakesAnLfOldTextAndKeepsItsLineEnds()
     {
         var path = Write("w.txt", "a\r\nb\r\nc\r\n");

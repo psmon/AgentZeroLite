@@ -317,10 +317,37 @@ public sealed class LocalFileToolbelt : IToolbelt
         var lines = SplitLines(text);
         var near = first.Length == 0 ? -1 : Array.FindIndex(lines, l => l.Trim() == first);
         var where = near >= 0
-            ? $" Its first line is at line {near + 1}, so the rest differs (indentation, spaces or a changed line). " +
-              $"read_file {{\"path\":\"{Display(full)}\",\"offset\":\"{Math.Max(1, near - 2)}\",\"limit\":\"{SplitLines(oldText).Length + 6}\"}} and copy the text exactly."
+            ? $" Its first line is at line {near + 1}, so the rest differs (indentation, spaces or a changed line)." +
+              FirstDifference(lines, near, oldText) +
+              $" read_file {{\"path\":\"{Display(full)}\",\"offset\":\"{Math.Max(1, near - 2)}\",\"limit\":\"{SplitLines(oldText).Length + 6}\"}} and copy the text exactly."
             : " Even its first line is not in the file — the file may have changed. read_file it again before editing.";
         return $"edit_file: old_text was not found in {Display(full)}; nothing was changed.{where}";
+    }
+
+    /// <summary>
+    /// The first line of old_text that is not the file's, side by side with the file's line. PDSA cycle 3 measured
+    /// the bare "the rest differs": a 100-line old_text dropped a <c>let</c> and a trailing comment on lines 2–3,
+    /// the model re-read the file, sent the same edit twice more, and the repeat guard ended it — it never saw
+    /// which line was wrong.
+    /// </summary>
+    private static string FirstDifference(string[] fileLines, int start, string oldText)
+    {
+        var old = SplitLines(oldText);
+        var from = Array.FindIndex(old, l => l.Trim().Length > 0);
+        if (from < 0) return "";
+        for (int i = from, f = start; i < old.Length; i++, f++)
+        {
+            if (f >= fileLines.Length)
+                return $" old_text line {i + 1} runs past the end of the file (it has {fileLines.Length} lines).";
+            if (old[i].TrimEnd() == fileLines[f].TrimEnd()) continue;
+            var kind = old[i].Trim() == fileLines[f].Trim() ? " (only the indentation differs)" : "";
+            return $" The first line that differs is old_text line {i + 1}{kind}:\n" +
+                   $"  file line {f + 1}: {Clip(fileLines[f])}\n" +
+                   $"  your line:    {Clip(old[i])}\n";
+        }
+        return " Every line matches once trailing spaces are ignored — copy the lines without changing their ends.";
+
+        static string Clip(string s) => s.Length <= 160 ? s : s[..160] + " …";
     }
 
     private ToolResult FindFiles(string pattern, string relative)

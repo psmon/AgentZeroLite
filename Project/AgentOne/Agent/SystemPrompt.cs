@@ -76,6 +76,12 @@ public static class SystemPrompt
         sb.AppendLine("- NEVER say you created, wrote, updated or saved a file unless a write_file or edit_file call for it");
         sb.AppendLine("  actually succeeded in this turn. If a tool was refused, say so plainly instead of claiming");
         sb.AppendLine("  the work is done.");
+        // Measured (2026-12-17, PDSA cycle 3): a Tetris e2e test whose rotation, line-clear and game-over
+        // scenarios only printed INFO — the test still passed with each of those features removed — and the
+        // answer reported all six scenarios as PASS.
+        sb.AppendLine("- A TEST MUST BE ABLE TO FAIL: every scenario ends in an assertion that throws or exits non-zero when");
+        sb.AppendLine("  the behaviour is missing — a printed value or an INFO line checks nothing. Report each scenario");
+        sb.AppendLine("  exactly as the run printed it; one you could not check is \"not verified\", never \"passed\".");
         sb.AppendLine("- write_file takes the WHOLE file as a JSON string: escape newlines as \\n and quotes as \\\".");
         // Measured (2026-12-16, PDSA cycle 1): with write_file as the only way to change a file, fixing one
         // line meant re-emitting the whole file; a turn spent 29 minutes on a 102,000-character rewrite.
