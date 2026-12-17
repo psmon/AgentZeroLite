@@ -34,6 +34,22 @@ public sealed class AgentLoopGuards(int repeatNudgeBudget = 1, int parseNudgeBud
         return true;
     }
 
+    /// <summary>
+    /// Resends of a write whose result is already on disk, answered as a no-op instead of spending the repeat budget.
+    /// Measured (2026-12-17, PDSA cycle 4, turn A): a build sent the same successful write_file of game.js three times
+    /// in a row, spending all three of a build's repeat nudges, and later re-sent an edit that had just landed — the
+    /// fourth repeat ended the turn before the fixed test was ever run. Bounded, so a model stuck resending still ends.
+    /// </summary>
+    public int NoOpWritesLeft { get; private set; } = 3;
+
+    /// <summary>Consumes one no-op answer for a write already on disk. False = spent; the repeat rules apply.</summary>
+    public bool TryConsumeNoOpWrite()
+    {
+        if (NoOpWritesLeft <= 0) return false;
+        NoOpWritesLeft--;
+        return true;
+    }
+
     /// <summary>Which correction attempt this is (1-based), read right after <see cref="TryConsumeFixNudge"/>.</summary>
     public int FixAttempt => 3 - FixNudgesLeft;
     /// <summary>How many files were on disk when the last unwritten nudge went out; -1 before the first.</summary>

@@ -399,14 +399,14 @@ public sealed class NodePackageFinder : IToolFinder
 
     public IEnumerable<ToolHit> Find(string name, ToolSearch search)
     {
-        var folders = new List<string>();
-        foreach (var root in search.Roots) folders.Add(Path.Combine(root, "node_modules"));
-        folders.Add(Path.Combine(search.Home, "AppData", "Roaming", "npm", "node_modules"));
-        folders.Add(Path.Combine(search.Home, ".npm-global", "lib", "node_modules"));
-        folders.Add("/usr/local/lib/node_modules");
-        folders.Add("/opt/homebrew/lib/node_modules");
+        var folders = new List<(string Folder, bool Global)>();
+        foreach (var root in search.Roots) folders.Add((Path.Combine(root, "node_modules"), false));
+        folders.Add((Path.Combine(search.Home, "AppData", "Roaming", "npm", "node_modules"), true));
+        folders.Add((Path.Combine(search.Home, ".npm-global", "lib", "node_modules"), true));
+        folders.Add(("/usr/local/lib/node_modules", true));
+        folders.Add(("/opt/homebrew/lib/node_modules", true));
 
-        foreach (var folder in folders.Where(Directory.Exists))
+        foreach (var (folder, global) in folders.Where(f => Directory.Exists(f.Folder)))
         {
             foreach (var (candidate, exact) in ToolLocator.NamesFor(name))
             {
@@ -415,13 +415,44 @@ public sealed class NodePackageFinder : IToolFinder
                 {
                     var package = Path.Combine(folder, spelling.Replace('/', Path.DirectorySeparatorChar));
                     if (!File.Exists(Path.Combine(package, "package.json"))) continue;
-                    yield return new ToolHit(Kind, spelling, package,
-                        $"require('{ToolLocator.Slash(package)}')   — in a script run with node (an absolute path needs no install)",
+                    yield return new ToolHit(Kind, spelling, package, global ? GlobalUse(spelling) : WorkspaceUse(spelling),
                         exact || string.Equals(spelling, name.Trim(), StringComparison.OrdinalIgnoreCase));
                 }
             }
         }
     }
+
+    /// <summary>
+    /// How a script loads a globally installed package. Node does not look in the global folder, so
+    /// <c>import 'playwright'</c> fails with ERR_MODULE_NOT_FOUND — and the absolute path this card used to give works
+    /// with <c>require</c> only. Measured (2026-12-17, PDSA cycle 4, turn B): an <c>.mjs</c> test put that path into an
+    /// <c>import</c> (ERR_UNSUPPORTED_ESM_URL_SCHEME on Windows), the local install was refused as "already on this
+    /// machine", and the turn ended without the test ever running; cycle 3's test had hard-coded
+    /// <c>file:///C:/Users/…/playwright/index.js</c>. The global folder is asked of npm at run time, so the script
+    /// carries no machine's path. Both lines were run on this machine before they were written here.
+    /// Turn C then took the <c>npx playwright test</c> route, whose runner loads the config and the specs itself: no line
+    /// inside a spec can fix that, and it ended the same way. <c>npm link</c> links the global copy into the project's
+    /// node_modules with no download (2.5 s measured), after which <c>import 'playwright'</c> and the runner both work —
+    /// but only in a folder with a package.json: without one npm took the user's home folder as the project and linked
+    /// there (measured, and undone).
+    /// </summary>
+    internal static string GlobalUse(string package) =>
+        "installed globally — node does not resolve it by name from a project, and nothing needs downloading. In a project " +
+        "(this is also what `npx playwright test` needs), link the global copy in, from the project folder:\n" +
+        "        npm init -y          (only when the folder has no package.json — without one npm links into a parent folder)\n" +
+        $"        npm link {package}\n" +
+        "      then import / require it by name. For one script outside a project, load it from the global folder instead:\n" +
+        "      in an ES module (.mjs / import):\n" +
+        "        import { createRequire } from 'node:module';\n" +
+        "        import { execSync } from 'node:child_process';\n" +
+        "        const require = createRequire(import.meta.url);\n" +
+        $"        const pkg = require(require.resolve('{package}', {{ paths: [execSync('npm root -g').toString().trim()] }}));\n" +
+        "      in CommonJS (.cjs / require):\n" +
+        $"        const pkg = require(require.resolve('{package}', {{ paths: [require('node:child_process').execSync('npm root -g').toString().trim()] }}));";
+
+    /// <summary>How a script loads a package from the workspace's own node_modules: by name, from anywhere below it.</summary>
+    internal static string WorkspaceUse(string package) =>
+        $"import / require('{package}') by name — it resolves from the workspace's node_modules for any script below it";
 }
 
 /// <summary>

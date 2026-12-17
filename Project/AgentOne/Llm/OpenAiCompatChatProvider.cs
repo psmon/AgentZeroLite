@@ -13,7 +13,7 @@ namespace AgentOne.Llm;
 /// The API key is read from the environment variable named in the config; it is
 /// never persisted. An empty key is allowed, because local servers do not want one.
 /// </summary>
-public sealed class OpenAiCompatChatProvider : IChatProvider, IModelCatalog, IDisposable
+public sealed partial class OpenAiCompatChatProvider : IChatProvider, IModelCatalog, IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _model;
@@ -223,8 +223,8 @@ public sealed class OpenAiCompatChatProvider : IChatProvider, IModelCatalog, IDi
             // What it was thinking when it was cut off goes into the message (and so the
             // session log): measured (2026-11-16), five runaways in one evening left nothing
             // to tell a loop of doubt from a plan being written out in the wrong channel.
-            ChatProviderStalledException Degenerate(string what, int received) =>
-                new($"{_model} {what} — the call was cut off" + ThoughtTail(thinkTail), received, degenerate: true);
+            ChatProviderStalledException Degenerate(string what, int received, string? loop = null) =>
+                new($"{_model} {what} — the call was cut off" + ThoughtTail(thinkTail), received, degenerate: true, loop: loop);
 
             // HttpClient.Timeout stops at the headers when they are read first, so
             // the body has no clock of its own. Measured (2026-09-29): a design
@@ -285,6 +285,13 @@ public sealed class OpenAiCompatChatProvider : IChatProvider, IModelCatalog, IDi
                             thinkingChecked = thinking;
                             if (RepeatingTail(thinkTail) is { } period)
                                 throw Degenerate($"its reasoning went into a loop (a {period}-char cycle)", whole.Length);
+                            // The loop a small model actually falls into is not exact: measured (2026-12-17, PDSA
+                            // cycle 3), five reasonings ran to the 24,000-char cap — 6 to 10 minutes each, 36 % of a
+                            // 134-minute turn — circling one sentence with a word changed between rounds ("Wait, I see
+                            // the error in my edit_file attempt … It should match! Maybe there's a-"). Same sentence,
+                            // four times, is a loop whatever lies between.
+                            if (whole.Length == 0 && RepeatedSentence(thinkTail) is { } again)
+                                throw Degenerate($"its reasoning kept coming back to one sentence ({thinking:N0} chars)", whole.Length, again);
                         }
                     }
 
@@ -385,6 +392,35 @@ public sealed class OpenAiCompatChatProvider : IChatProvider, IModelCatalog, IDi
         }
         return null;
     }
+
+    /// <summary>A sentence must be this long (normalised) and come back this often to count as a reasoning loop.</summary>
+    internal const int SentenceMinChars = 40, SentenceRepeats = 4;
+
+    /// <summary>
+    /// A sentence of at least <see cref="SentenceMinChars"/> characters that the text's tail holds
+    /// <see cref="SentenceRepeats"/> times or more, or null. Compared after lower-casing, dropping backticks and
+    /// collapsing whitespace, so a round that only reflows the same words still matches. Prose restates a point once
+    /// or twice; four times in a few thousand characters is a reasoning going round.
+    /// </summary>
+    internal static string? RepeatedSentence(System.Text.StringBuilder text)
+    {
+        if (text.Length < SentenceMinChars * SentenceRepeats) return null;
+        var counts = new Dictionary<string, (int Count, string Shown)>(StringComparer.Ordinal);
+        foreach (var raw in SentenceSplit().Split(text.ToString()))
+        {
+            var shown = string.Join(' ', raw.Split((char[])['\r', '\n', '\t', ' '], StringSplitOptions.RemoveEmptyEntries));
+            var key = shown.Replace("`", "").ToLowerInvariant();
+            if (key.Length < SentenceMinChars || key.Count(char.IsLetter) < SentenceMinChars / 2) continue;
+            var seen = counts.TryGetValue(key, out var c) ? c.Count + 1 : 1;
+            counts[key] = (seen, shown);
+            if (seen >= SentenceRepeats) return shown.Length <= 240 ? shown : shown[..237] + "...";
+        }
+        return null;
+    }
+
+    // A sentence ends at . ! ? followed by space, or at a line break.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[.!?])\s+|\n+")]
+    private static partial System.Text.RegularExpressions.Regex SentenceSplit();
 
     /// <summary>The answer text and the reasoning text of one SSE payload; empty when it carries neither.</summary>
     internal static (string Content, string Reasoning, string? FinishReason) ChunkParts(string payload)

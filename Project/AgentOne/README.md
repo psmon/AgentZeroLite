@@ -1168,6 +1168,45 @@ game state, not the screen, so a falling piece drawn black on black and a game-o
 over" passed it, and it was flaky (passed 2 of 6 runs on the unchanged game: it reads the score from the page before the next frame draws it) while the answer reported "6/6 PASS"
 from the runs that happened to pass.
 
+**A UI test is held to the screen, and a first pass is run again** (PDSA cycle 4, tests in
+`ScreenAndRunawayTests`). From cycle 3's measurements: a browser test (`page.goto` under Playwright, Puppeteer,
+Selenium…) run directly gets a `[check]` note when the page it drives draws on a `<canvas>` and the test reads no
+pixels (`getImageData`, `toDataURL`, a screenshot it compares — one saved on failure is an artifact, not a check),
+or when it reads only the page code's own values (`window.game…`) and neither text nor pixels from the page
+(`TestReport.ScreenBlindNote`); a final that reports passes from such a test is sent back once (step
+`screen-blind`). Assertions that hold whatever the program does — `after >= initial`, `assert.ok(true)` — are named
+with the run (`TestReport.Unfailable`). A test reported as passing on its first pass after failing runs is sent back
+once to be run again unchanged (step `unconfirmed`, `TestReport.Unconfirmed`), and that rerun is let past the
+repeat guard. The prompt says it too: a UI test looks at the screen, compares strictly, waits for the state it
+checks.
+
+**A reasoning that goes round one sentence is cut off early** (`OpenAiCompatChatProvider.RepeatedSentence`, PDSA
+cycle 4). Cycle 3's 134-minute turn spent about 48 minutes in five reasonings that ran to the 24,000-character cap,
+each circling one sentence with a word changed between rounds ("Wait, I see the error in my edit_file attempt … It
+should match! Maybe there's a-"), which the exact-cycle detector (≤ 256-char period) never matched. Now a sentence of
+40+ characters that the reasoning's tail holds four times ends the call as a degenerate stall at the next 2,000-char
+check, and the retry quotes that sentence back ("if that is the next action, take it now as one tool call; if it is a
+doubt, settle it with one tool call"); a second runaway on the same step replaces the nudge rather than stacking it.
+
+**What cycle 4 measured instead: the test never ran** (same Tetris request, four turns, 2026-12-17/18). None of the
+four checks above got a chance to fire in the field — they are pinned by unit tests only — because no turn got its
+e2e test to start. Three fixes came from the turns themselves:
+- *A write already on disk is a no-op, not a repeat* (`AgentLoop.AlreadyOnDisk`, `AgentLoopGuards.NoOpWritesLeft`):
+  turn A re-sent a successful `write_file` three times, spending a build's whole repeat budget, then re-sent an edit
+  that had just landed and ended on the fourth repeat with its fix never tried. Such a resend is now answered "already
+  on disk" (three times at most), and a fix written while a command's failure is the latest news carries "`<command>`
+  failed before this change and has not run since".
+- *A global node package is not usable by name* (`NodePackageFinder.GlobalUse`): turn B's `.mjs` test imported
+  `playwright`, which is installed globally only; the install gate refused the local install ("already on this
+  machine") and its card gave `require('<absolute path>')`, which fails inside an `import` on Windows. Turn C took the
+  `npx playwright test` runner, which loads config and specs itself, and failed 17 runs in a row. The card now leads
+  with `npm init -y` (only without a package.json — without one npm links into a parent folder; measured, it took the
+  user's home) then `npm link <package>`, and keeps `createRequire` + `npm root -g` lines for a single script.
+- Not fixed: turn D wrote one tool call for 27 minutes (63,043 characters and growing) — the reasoning is bounded,
+  a tool call's body is not.
+The finding behind all three is the next cycle's subject: agent-one does not yet investigate its environment and
+prepare a tool for itself; it reacts to error text. A card that tells it the answer is the opposite of that ability.
+
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the
 walk used to skip every dot-folder — `.claude/skills` was invisible and plugin

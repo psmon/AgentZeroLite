@@ -31,9 +31,16 @@ public class ChatProviderException(string message, Exception? inner = null)
 /// which is why callers offer a retry instead of treating it as final.
 /// </summary>
 public sealed class ChatProviderStalledException(string message, int receivedChars = 0, Exception? inner = null,
-    bool dropped = false, bool degenerate = false)
+    bool dropped = false, bool degenerate = false, string? loop = null)
     : ChatProviderException(message, inner)
 {
+    /// <summary>
+    /// The sentence a cut-off reasoning kept coming back to, when that is why it was cut off. It is usually the
+    /// action the model had already decided on ("Let's rewrite main.js with window.game = …") and never took, so the
+    /// retry hands it back as the next step.
+    /// </summary>
+    public string? Loop { get; } = loop;
+
     /// <summary>
     /// The model was still sending, but nothing a turn can use: reasoning with
     /// no end, or an answer stuck in a cycle. Cut off by the provider and, like

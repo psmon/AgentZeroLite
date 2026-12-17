@@ -1030,7 +1030,14 @@ every change to an existing file goes there, and `read_file` takes `offset`/`lim
 `ToolCatalog.IsFileWrite` is what "did this turn write?" asks; PDSA cycle 2, `PartialEditTests`; cycle 3: a
 mostly-unchanged `write_file` of an existing file is held and handed back as the `edit_file` call
 (`Agent/RewriteCheck`), an `edit_file` miss shows the first differing line beside the file's, and a test report is
-held to the PASS lines its last run printed — `Agent/TestReport`, `RewriteAndReportTests`) — both on
+held to the PASS lines its last run printed — `Agent/TestReport`, `RewriteAndReportTests`; cycle 4: a browser test
+that never reads the screen (a canvas app and no pixels read, or only `window.…` state and no page text) is noted and
+its passes sent back once, `after >= initial` is named as unfailable, a first pass after failures is rerun before it
+is reported, and a reasoning circling one 40+-char sentence four times is cut off early and retried with that sentence;
+measured in that cycle instead — no turn got its e2e test to run — a write already on disk is answered as a no-op
+rather than a repeat, a fix after a failed command names that command as the next step, and a globally installed node
+package's card leads with `npm init -y` + `npm link <pkg>` (`NodePackageFinder.GlobalUse`): agent-one does not yet
+prepare a tool for itself, which is cycle 5's subject — `ScreenAndRunawayTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh

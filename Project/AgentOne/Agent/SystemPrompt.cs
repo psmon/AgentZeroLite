@@ -82,6 +82,12 @@ public static class SystemPrompt
         sb.AppendLine("- A TEST MUST BE ABLE TO FAIL: every scenario ends in an assertion that throws or exits non-zero when");
         sb.AppendLine("  the behaviour is missing — a printed value or an INFO line checks nothing. Report each scenario");
         sb.AppendLine("  exactly as the run printed it; one you could not check is \"not verified\", never \"passed\".");
+        // Measured (2026-12-17, PDSA cycle 3): the next test asserted every scenario on window.game's state and
+        // passed with the falling piece invisible on the canvas; it also passed 2 times in 6 on unchanged code.
+        sb.AppendLine("- A UI TEST LOOKS AT THE SCREEN: assert what the user sees — an element's text, canvas pixels");
+        sb.AppendLine("  (getImageData) — not only the program's own variables. Compare strictly (after > before, not >=).");
+        sb.AppendLine("  Wait for the state you check, never a fixed delay; a test that passed once after failing is run");
+        sb.AppendLine("  again unchanged before it is reported.");
         sb.AppendLine("- write_file takes the WHOLE file as a JSON string: escape newlines as \\n and quotes as \\\".");
         // Measured (2026-12-16, PDSA cycle 1): with write_file as the only way to change a file, fixing one
         // line meant re-emitting the whole file; a turn spent 29 minutes on a 102,000-character rewrite.

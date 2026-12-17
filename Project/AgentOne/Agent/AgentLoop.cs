@@ -51,6 +51,22 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
 
     private const string RunawayNudge = "[check] Your last reply was all reasoning and never produced an answer, so it was cut off.";
 
+    /// <summary>
+    /// What a step cut off as a runaway is retried with. When the reasoning went round one sentence, that sentence is
+    /// quoted: it is nearly always the action already decided on ("Let's rewrite main.js with …") or the one doubt
+    /// that one tool call would settle ("It should match! Maybe …"), and neither needs more thought.
+    /// </summary>
+    internal static string RunawayNudgeText(string? loop) =>
+        RunawayNudge +
+        (loop is { Length: > 0 }
+            ? $" It kept coming back to: «{loop}». If that is the next action, take it now as one tool call. If it is a " +
+              "doubt, settle it with one tool call (read_file the lines, or run the command) instead of thinking it over again."
+            : "") +
+        " Do not deliberate, and do not draft a file or a tool call in your reasoning first: reasoning is thrown " +
+        "away, and a file drafted there has to be written a second time. Pick the single next action and reply " +
+        "with ONE JSON object for it now — a file goes straight into write_file's content, once — " +
+        "one tool call, or \"final\" if you are done or stuck.";
+
     /// <summary>Files written so far in this conversation.</summary>
     private readonly HashSet<string> _wrote = new(StringComparer.OrdinalIgnoreCase);
 
@@ -173,6 +189,17 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         // that goes out with the run's result.
         IReadOnlyList<string> lastUnchecked = [];
         string? uncheckedNote = null;
+        // Each test's runs this turn (by script, else by command), oldest first, true = exit 0: a first pass after
+        // failures is confirmed before it is reported (TestReport.Unconfirmed).
+        var testRuns = new Dictionary<string, List<bool>>(StringComparer.OrdinalIgnoreCase);
+        string? lastTestKey = null;
+        ToolCall? lastTestCall = null;
+        var flakyChecked = false;
+        // The last test script's "never looks at the screen" note (TestReport.ScreenBlindNote), held against the answer.
+        string? lastScreenNote = null;
+        var screenChecked = false;
+        // The last command that ran and failed, until it runs again and passes: after a fix, it is the next step.
+        string? lastFailedCommand = null;
 
         for (int step = 1; step <= maxSteps; step++)
         {
@@ -250,12 +277,14 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     // The same messages bring the same runaway. Measured (2026-11-16): after a
                     // failed command the everyday model reasoned 60,000 characters without
                     // starting an answer, twice, ten minutes each. The retry asks for less.
-                    if (ex.Degenerate && _messages.Count > 0 && !_messages[^1].Content.StartsWith(RunawayNudge, StringComparison.Ordinal))
-                        _messages.Add(ChatMessage.User(RunawayNudge +
-                            " Do not deliberate, and do not draft a file or a tool call in your reasoning first: reasoning is thrown " +
-                            "away, and a file drafted there has to be written a second time. Pick the single next action and reply " +
-                            "with ONE JSON object for it now — a file goes straight into write_file's content, once — " +
-                            "one tool call, or \"final\" if you are done or stuck."));
+                    if (ex.Degenerate && _messages.Count > 0)
+                    {
+                        // A nudge already last is replaced, not stacked: measured (2026-12-17, PDSA cycle 3), three
+                        // runaways in a row on one step, each circling a different sentence, got the first nudge only.
+                        if (_messages[^1].Content.StartsWith(RunawayNudge, StringComparison.Ordinal))
+                            _messages.RemoveAt(_messages.Count - 1);
+                        _messages.Add(ChatMessage.User(RunawayNudgeText(ex.Loop)));
+                    }
                 }
                 catch (ChatProviderException ex)
                 {
@@ -407,6 +436,31 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     continue;
                 }
 
+                // A test reported as passing on its first pass after failures: run it again before saying so. Once.
+                if (!flakyChecked && lastTest is { } rerun && lastTestKey is not null && testRuns.TryGetValue(lastTestKey, out var outcomes)
+                    && TestReport.Unconfirmed(answer, rerun.Command, outcomes) is { } unconfirmed)
+                {
+                    flakyChecked = true;
+                    // The rerun asked for is the same call: the repeat guard must not turn it away.
+                    if (lastTestCall is not null) guards.Forget(lastTestCall);
+                    Emit(steps, step, "unconfirmed", Services.WorkspaceStore.FirstLine(unconfirmed, 300), ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(unconfirmed));
+                    continue;
+                }
+
+                // Passes reported from a browser test that never looked at the screen. Once: the second answer goes
+                // out, and should by then say "checked in the program's state only" where that is all it did.
+                if (!screenChecked && lastScreenNote is { } blind && TestReport.PassClaims(answer) > 0)
+                {
+                    screenChecked = true;
+                    Emit(steps, step, "screen-blind", Services.WorkspaceStore.FirstLine(blind, 300), ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User("[check] Your answer reports results as passed, but they come from a test that " +
+                        "never looked at the screen. " + blind["[check] ".Length..]));
+                    continue;
+                }
+
                 // Asked in Korean, answered in English — measured (2026-09-30)
                 // with the rule already in the prompt. Scripts are compared, not
                 // languages: a Hangul request whose answer has no Hangul at all
@@ -464,6 +518,17 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
 
             if (lookedAgain is null && guards.IsRepeat(call))
             {
+                // A write whose result is already on disk changes nothing: say so, and name the step that is next —
+                // above all the command that failed before the change and has not run since. Not a repeat of the
+                // kind the budget is for (PDSA cycle 4, AgentLoopGuards.NoOpWritesLeft).
+                if (ToolCatalog.IsFileWrite(call.Tool) && Root is not null && AlreadyOnDisk(Root, call) && guards.TryConsumeNoOpWrite())
+                {
+                    Emit(steps, step, call.Tool, "already on disk", ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(NoOpWriteNote(call, lastFailedCommand, Building)));
+                    continue;
+                }
+
                 Emit(steps, step, call.Tool, "repeated call", ok: false, stepClock.ElapsedMilliseconds);
                 var earlier = steps.LastOrDefault(s => s.Tool == call.Tool && s.Detail != "repeated call");
 
@@ -504,6 +569,9 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             guards.Record(call);
 
             ActivityStarted?.Invoke(Describe(call));
+            // A change to a file that was there before is a fix, and a fix is followed by the run that failed.
+            var changesExisting = call.Tool == "edit_file"
+                || (call.Tool == "write_file" && Root is not null && FileExistsAt(Root, call.Arg("path")));
 
             ToolResult result;
             if (lookedAgain is { } fresh)
@@ -596,16 +664,33 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             if (call.Tool == "run_command" && !result.NotRun && !result.Text.StartsWith("not run:", StringComparison.Ordinal))
             {
                 guards.CommandRan();
+                var ranCommand = call.Arg("command").Trim();
+                if (!result.Ok) lastFailedCommand = ranCommand;
+                else if (string.Equals(lastFailedCommand, ranCommand, StringComparison.Ordinal)) lastFailedCommand = null;
                 if (TestReport.LooksLikeTestOutput(result.Text))
                 {
                     lastTest = (call.Arg("command"), result.Text);
+                    lastTestCall = call;
                     uncheckedNote = null;
                     lastUnchecked = [];
-                    if (Root is not null && TestReport.ScriptRun(call.Arg("command"), Root) is { } script)
+                    lastScreenNote = null;
+                    var script = Root is null ? null : TestReport.ScriptRun(call.Arg("command"), Root);
+                    lastTestKey = script ?? call.Arg("command").Trim();
+                    if (!testRuns.TryGetValue(lastTestKey, out var runs)) testRuns[lastTestKey] = runs = [];
+                    runs.Add(result.Ok);
+                    if (Root is not null && script is not null)
                     {
-                        var found = TestReport.UncheckedPasses(File.ReadAllText(script));
+                        var text = File.ReadAllText(script);
+                        var found = TestReport.UncheckedPasses(text);
                         lastUnchecked = found.Select(f => f.Text).Where(t => t.Length > 0).ToList();
-                        uncheckedNote = TestReport.UncheckedNote(script, Root, found);
+                        lastScreenNote = TestReport.ScreenBlindNote(script, Root);
+                        uncheckedNote = string.Join("\n\n", new[]
+                        {
+                            TestReport.UncheckedNote(script, Root, found),
+                            TestReport.UnfailableNote(script, Root, TestReport.Unfailable(text)),
+                            lastScreenNote,
+                        }.Where(n => n is not null));
+                        if (uncheckedNote.Length == 0) uncheckedNote = null;
                     }
                 }
             }
@@ -636,6 +721,15 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 // The same text again would be the same broken file; let the model send a corrected one.
                 // (A "[note]" means the check repaired it itself: nothing to send again.)
                 if (unparsable.StartsWith("[check]", StringComparison.Ordinal)) guards.Forget(call);
+            }
+            // A fix written while a command's failure is the latest news: say what to run next. Measured (2026-12-17,
+            // PDSA cycle 4, turn A): the e2e test failed, its import was fixed with edit_file, and the model sent the
+            // same edit again instead of running the test — the repeat ended the turn with the fix never tried.
+            if (result.Ok && changesExisting && ToolCatalog.IsFileWrite(call.Tool) && lastFailedCommand is { } failedBefore)
+            {
+                var next = $"[note] `{Trim(failedBefore, 160)}` failed before this change and has not run since — once your fix is " +
+                           "complete, run it again to see whether it worked.";
+                guessNote = guessNote is null ? next : guessNote + "\n\n" + next;
             }
             // A test run whose script passes scenarios by printing PASS with no check: said with the run's result.
             if (call.Tool == "run_command" && uncheckedNote is { } unchecked_)
@@ -936,6 +1030,51 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
 
     private static string Normalize(string path) =>
         path.Trim().Trim('`', '"', '\'', '(', ')', ',', ';', ':', '.').Replace('\\', '/').TrimStart('.', '/');
+
+    private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 3)] + "...";
+
+    /// <summary>Whether <paramref name="path"/> (relative to <paramref name="root"/>) names a file that exists.</summary>
+    private static bool FileExistsAt(string root, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        try { return File.Exists(Path.GetFullPath(Path.Combine(root, path))); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// Whether the file already is what this write would make it: the whole content for write_file (line endings and
+    /// trailing space aside), the replacement in place and the replaced text gone for edit_file.
+    /// </summary>
+    internal static bool AlreadyOnDisk(string root, ToolCall call)
+    {
+        try
+        {
+            var path = Path.GetFullPath(Path.Combine(root, call.Arg("path")));
+            if (!File.Exists(path)) return false;
+            var text = File.ReadAllText(path).Replace("\r\n", "\n");
+            if (call.Tool == "write_file")
+                return text.TrimEnd() == call.Arg("content").Replace("\r\n", "\n").TrimEnd();
+            if (call.Tool == "edit_file")
+            {
+                var replacement = call.Arg("new_text").Replace("\r\n", "\n");
+                var replaced = call.Arg("old_text").Replace("\r\n", "\n");
+                return replacement.Trim().Length > 0 && text.Contains(replacement, StringComparison.Ordinal)
+                       && (replaced.Length == 0 || replacement.Contains(replaced, StringComparison.Ordinal) || !text.Contains(replaced, StringComparison.Ordinal));
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException) { }
+        return false;
+    }
+
+    /// <summary>The answer to a write sent again whose result is already on disk: nothing changed, and what is next.</summary>
+    internal static string NoOpWriteNote(ToolCall call, string? failedCommand, bool building) =>
+        $"[note] {call.Arg("path")} is already on disk exactly as this call would leave it — your earlier {call.Tool} of it " +
+        "succeeded, so sending it again changes nothing. " +
+        (failedCommand is { } failed
+            ? $"`{Trim(failed, 160)}` failed before your change and has not run since: run it again now to see whether the change fixed it."
+            : building
+                ? "Take the design's next step that is not done yet — write its next file with write_file, or run its command."
+                : "Go on with the next step, or answer with \"final\".");
 
     /// <summary>Whether this conversation has read or written the file (a path relative to <see cref="Root"/>).</summary>
     public bool HasSeen(string path) => _read.Contains(Normalize(path)) || _wrote.Contains(Normalize(path));
