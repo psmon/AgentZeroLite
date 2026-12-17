@@ -1,6 +1,6 @@
 # AgentZero Lite — Privacy Policy
 
-_Last updated: 2026-12-12._
+_Last updated: 2026-12-18._
 
 Published page: <https://psmon.github.io/AgentZeroLite/Home/privacy-policy.html>
 (this Markdown file is its source — keep the two in step).
@@ -34,7 +34,11 @@ running processes (to find which terminal an agent runs in); to show git worktre
 a workspace's `.git` folder. To estimate what the agents have cost (Settings → Budget), it
 reads the token counts Claude Code and Codex record in those session files. To show a
 workspace's history and changes (the code view's GIT LOG and DIFF tabs), it runs the git
-installed on your computer in that folder, which reads the folder's files. When you press *Import from agent-one*
+installed on your computer in that folder, which reads the folder's files. To show what an agent's turn
+changed and let you put files back (Turn history), it uses the same git to keep copies of the workspace folder's
+files — as they were when each turn started and ended — in the app's own data folder (`checkpoints`); files your
+`.gitignore` leaves out and files over 10 MB are not copied, the folder's own repository is not changed, and the
+copies of older turns are dropped (the newest 50 turns per terminal are kept). When you press *Import from agent-one*
 (Settings → Decision AI), it reads the Jev key that agent-one keeps in `~/.agent-one/credentials.json` (only that key; the file is never written) and stores it encrypted like your other keys. Nothing from them
 leaves your computer — except, when you turn on the Discord remote, the answer an agent wrote
 at the end of a turn you sent from Discord, which goes to your Discord channel (below).

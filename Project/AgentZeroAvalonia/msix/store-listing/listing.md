@@ -24,7 +24,16 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.33.0.0 — submission 31)
+## What's new in this version (1.34.0.0 — submission 32)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- New: Turn history. Right-click a workspace, a worktree or a terminal tab → Turn history. Every agent turn that changed files is listed with the tab that made it, the time and the files, and its diff is one click away.
+- Put files back: revert one file or a whole turn to how it was before that turn. If a file was changed again after the turn, nothing is written until you confirm.
+- Works per git worktree: each agent's turns are listed with the tree it worked in, and turns of two agents that overlapped in one folder are marked.
+- The snapshots are kept in the app's own data folder. Your repository is not touched: no commits, branches or stash entries are made, and a folder without git history works too (git must be installed).
+- New on-device ear: Cohere Transcribe 2 Nano (Settings → Voice). It transcribes a finished sentence on your PC in 14 languages including Korean, with punctuation. About 490 MB, downloaded when you choose it.
+
+## What's new in version 1.33.0.0 (submission 31)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - New: Cluster (link icon in the left bar). AgentZeros on your own network work as one: one PC is the server and the others join it as clients. The server sees each client's workspaces and terminals and can read a screen, type, press keys, answer an approval, and open or close a terminal there (CMD, PowerShell, Claude, Codex...).
@@ -229,6 +238,7 @@ Paste into Store listings → English → "What's new in this version" (≤ 1500
 - Speak to the assistant with on-device speech recognition that shows your words while you talk, and on-device voices
 - Resume a Claude Code or Codex conversation when its terminal opens
 - Git worktrees listed under their workspace, including those Claude Code and Codex create
+- Turn history: what each agent turn changed, as a diff, with revert per file or per turn
 - No account, no telemetry — settings and history stay on your PC
 - Open source
 

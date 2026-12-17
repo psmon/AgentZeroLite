@@ -30,7 +30,7 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
 <body>
 <main>
   <h1>AgentZero Lite — Privacy Policy</h1>
-  <p class="updated">Last updated: 2026-12-12</p>
+  <p class="updated">Last updated: 2026-12-18</p>
 
   <p>AgentZero Lite (“the app”) is a desktop shell for command-line AI tools. It is open source:
     <a href="https://github.com/psmon/AgentZeroLite">github.com/psmon/AgentZeroLite</a>.</p>
@@ -58,7 +58,11 @@ footer { color: var(--muted); font-size: 14px; margin-top: 40px; border-top: 1px
     folder; and the code view’s GIT LOG tab runs your installed <code>git</code> program in the workspace folder
     (<code>git log</code>, read-only, no network) to list its recent commits — subject, message, author and date;
     the DIFF tab runs it the same way (<code>git diff</code>, <code>git ls-files</code>) to show the folder’s changes
-    and new files. When you press <em>Import from agent-one</em> (Settings → Decision AI), the app reads the Jev key
+    and new files. To show what an agent’s turn changed and let you put files back (Turn history), it uses the same
+    <code>git</code> to keep copies of the workspace folder’s files — as they were when each turn started and ended —
+    in the app’s own data folder (<code>checkpoints</code>); files your <code>.gitignore</code> leaves out and files
+    over 10 MB are not copied, the folder’s own repository is not changed, and the copies of older turns are dropped
+    (the newest 50 turns per terminal are kept). When you press <em>Import from agent-one</em> (Settings → Decision AI), the app reads the Jev key
     agent-one keeps in <code>~/.agent-one/credentials.json</code> (only that key; the file is never written) and stores it
     encrypted like your other keys. To estimate what the agents have cost (Settings → Budget), the app reads the token counts
     Claude Code and Codex record in their session files.
