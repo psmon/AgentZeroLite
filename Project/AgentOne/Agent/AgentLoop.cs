@@ -73,6 +73,18 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         "with ONE JSON object for it now — a file goes straight into write_file's content, once — " +
         "one tool call, or \"final\" if you are done or stuck.";
 
+    /// <summary>
+    /// Added to the nudge from the second runaway in a row on one step. Measured (2026-12-18, PDSA cycle 6, turns C and
+    /// D): a key press froze the page, and the model tried to find the endless loop by reading its own code in its head —
+    /// eight reasonings cut off, 24,000 characters at the longest, two turns ended with no answer. It never once ran
+    /// the suspect function or printed a value.
+    /// </summary>
+    internal const string ObserveNudge =
+        " You have now tried to THINK this out more than once and it did not converge — more thought will not find it. " +
+        "The next reply must be an OBSERVATION, not a fix and not an analysis: read_file the exact lines in question, or " +
+        "run a few-line script that calls the suspect code and prints what it returns, or look at the running page. " +
+        "Decide from what comes back.";
+
     /// <summary>Files written so far in this conversation.</summary>
     private readonly HashSet<string> _wrote = new(StringComparer.OrdinalIgnoreCase);
 
@@ -210,6 +222,23 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         // answered by another rewording.
         var sameErrors = new Dictionary<string, int>(StringComparer.Ordinal);
         string? sameErrorNote = null;
+        // What this turn read about tools (ToolUsage.Learned) and how often each program failed with nothing read
+        // about it: a tool run from memory is said so on its second failure, once a program.
+        var learned = new HashSet<string>(StringComparer.Ordinal);
+        var unlearnedFailures = new Dictionary<string, int>(StringComparer.Ordinal);
+        var unlearnedNoted = new HashSet<string>(StringComparer.Ordinal);
+        string? unlearnedNote = null;
+        var unprovenNoted = false;
+        // Every test run of the turn by what it invokes (TestReport.IsTestCommand) — a runner that never starts prints
+        // nothing LooksLikeTestOutput knows. An answer after runs that all failed is sent back once, then marked.
+        int testCommandRuns = 0, testCommandPasses = 0;
+        string? lastTestCommand = null;
+        var neverPassedChecked = false;
+        // A page acted on in the browser and never looked at (browser_look): held against the answer when it draws on a canvas.
+        bool actedInBrowser = false, lookedAtScreen = false, lookChecked = false;
+        // Notes a test run earns from its own spec and output (TestReport.AssertlessNote, ReopenedWindowNote).
+        var assertlessSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var runNotes = new List<string>();
 
         for (int step = 1; step <= maxSteps; step++)
         {
@@ -293,7 +322,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                         // runaways in a row on one step, each circling a different sentence, got the first nudge only.
                         if (_messages[^1].Content.StartsWith(RunawayNudge, StringComparison.Ordinal) || _messages[^1].Content == OverlongNudge)
                             _messages.RemoveAt(_messages.Count - 1);
-                        _messages.Add(ChatMessage.User(ex.Overlong ? OverlongNudge : RunawayNudgeText(ex.Loop)));
+                        _messages.Add(ChatMessage.User(ex.Overlong ? OverlongNudge : RunawayNudgeText(ex.Loop) + (retries >= 1 ? ObserveNudge : "")));
                     }
                 }
                 catch (ChatProviderException ex)
@@ -473,6 +502,28 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     continue;
                 }
 
+                // Tests ran this turn and none passed: an answer that does not say so is sent back. Once.
+                if (!neverPassedChecked && lastTestCommand is { } neverRan
+                    && TestReport.NeverPassed(answer, neverRan, testCommandRuns, testCommandPasses) is { } neverPassed)
+                {
+                    neverPassedChecked = true;
+                    Emit(steps, step, "never-passed", $"{testCommandRuns} test run(s), 0 passed", ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(neverPassed));
+                    continue;
+                }
+
+                // A canvas page this turn wrote was opened in the browser and never looked at. Once.
+                if (!lookChecked && actedInBrowser && !lookedAtScreen && Root is not null
+                    && TestReport.UnlookedNote(Root, wrote) is { } unlooked)
+                {
+                    lookChecked = true;
+                    Emit(steps, step, "unlooked", Services.WorkspaceStore.FirstLine(unlooked, 300), ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(unlooked));
+                    continue;
+                }
+
                 // Asked in Korean, answered in English — measured (2026-09-30)
                 // with the rule already in the prompt. Scripts are compared, not
                 // languages: a Hangul request whose answer has no Hangul at all
@@ -503,6 +554,10 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     Emit(steps, step, "missing", note, ok: false);
                     answer += "\n\n⚠ " + note;
                 }
+
+                // Sent back once and still silent about it: the count goes out with the answer, as a fact.
+                if (lastTestCommand is { } unpassed && TestReport.NeverPassed(answer, unpassed, testCommandRuns, testCommandPasses) is not null)
+                    answer += "\n\n⚠ " + TestReport.NeverPassedFact(unpassed, testCommandRuns);
 
                 Emit(steps, step, ToolCall.FinalTool, answer, ok: true, stepClock.ElapsedMilliseconds);
                 _messages.Add(ChatMessage.Assistant(raw));
@@ -673,10 +728,46 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 NoteTouched(call, touched);
             // A command that ran (whatever its exit code) may have rewritten any file: what was read before is new.
             // A held or declined one ("not run: …") changed nothing.
+            if (!result.NotRun)
+                foreach (var word in ToolUsage.Learned(call)) learned.Add(word);
+            if (result.Ok && call.Tool.StartsWith("browser_", StringComparison.Ordinal))
+            {
+                if (call.Tool == "browser_look") lookedAtScreen = true;
+                else if (call.Tool is "browser_open" or "browser_press" or "browser_click" or "browser_fill") actedInBrowser = true;
+            }
             if (call.Tool == "run_command" && !result.NotRun && !result.Text.StartsWith("not run:", StringComparison.Ordinal))
             {
                 guards.CommandRan();
                 var ranCommand = call.Arg("command").Trim();
+                if (TestReport.IsTestCommand(ranCommand) || TestReport.LooksLikeTestOutput(result.Text))
+                {
+                    testCommandRuns++;
+                    if (result.Ok) testCommandPasses++;
+                    lastTestCommand = ranCommand;
+                    // What the run itself says about the test, beside its result: scenarios that check nothing (said
+                    // once a spec, and again when the spec changes), a visible window reopened by every timeout.
+                    if (Root is not null && TestReport.SpecRun(ranCommand, Root) is { } spec)
+                    {
+                        var specText = File.ReadAllText(spec);
+                        if (assertlessSeen.Add(spec + "|" + specText.GetHashCode())
+                            && TestReport.AssertlessNote(spec, Root, TestReport.Assertless(specText)) is { } assertless)
+                        {
+                            runNotes.Add(assertless);
+                            Emit(steps, step, "assertless", Services.WorkspaceStore.FirstLine(assertless, 200), ok: false);
+                        }
+                    }
+                    if (!result.Ok && TestReport.ReopenedWindowNote(ranCommand, result.Text) is { } reopened) runNotes.Add(reopened);
+                }
+                if (!result.Ok && ToolUsage.Program(ranCommand) is { } program && !ToolUsage.Learned(call).Any()
+                    && !ToolUsage.Knows(program, learned))
+                {
+                    unlearnedFailures[program] = unlearnedFailures.GetValueOrDefault(program) + 1;
+                    if (unlearnedFailures[program] >= ToolUsage.FailuresBeforeNote && unlearnedNoted.Add(program))
+                    {
+                        unlearnedNote = ToolUsage.Note(program, unlearnedFailures[program]);
+                        Emit(steps, step, "unlearned", $"{program} failed {unlearnedFailures[program]} times, its usage never read", ok: false);
+                    }
+                }
                 if (!result.Ok && RepeatedFailure.Signature(result.Text) is { } error)
                 {
                     sameErrors[error] = sameErrors.GetValueOrDefault(error) + 1;
@@ -718,7 +809,10 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             if (ToolCatalog.RepeatOf(call.Tool) == RepeatRule.AfterChange)
                 lookResults[call.Signature()] = result.Text;
 
-            Emit(steps, step, call.Tool, Summarize(call, result), result.Ok, stepClock.ElapsedMilliseconds);
+            // A call that arrived without its path: keep how the reply began and ended, so the shape can be seen later.
+            var shape = !result.Ok && result.Text.Contains("needs a 'path' argument", StringComparison.Ordinal)
+                ? $" · reply shape: {Trim(raw.Replace('\n', ' '), 140)} … {(raw.Length > 200 ? raw[^200..].Replace('\n', ' ') : "")}" : "";
+            Emit(steps, step, call.Tool, Summarize(call, result) + shape, result.Ok, stepClock.ElapsedMilliseconds);
 
             var guessNote = call.Tool == "run_command" && call.Arg("command") is { Length: > 0 } ran
                 ? GuessNote(ran, CameBackEmpty(result), tried) : null;
@@ -749,6 +843,26 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 var next = $"[note] `{Trim(failedBefore, 160)}` failed before this change and has not run since — once your fix is " +
                            "complete, run it again to see whether it worked.";
                 guessNote = guessNote is null ? next : guessNote + "\n\n" + next;
+            }
+            if (runNotes.Count > 0)
+            {
+                var notes = string.Join("\n\n", runNotes);
+                guessNote = guessNote is null ? notes : guessNote + "\n\n" + notes;
+                runNotes.Clear();
+            }
+            if (call.Tool == "run_command" && unlearnedNote is { } unlearnedNow)
+            {
+                guessNote = guessNote is null ? unlearnedNow : guessNote + "\n\n" + unlearnedNow;
+                unlearnedNote = null;
+                // The usage note says where the cause is to be found; the same-error note would say it twice.
+                sameErrorNote = null;
+            }
+            // A long test written before any test has run: the runner is proven first. Once a turn.
+            if (result.Ok && call.Tool == "write_file" && !unprovenNoted && testCommandRuns == 0 && !lookedAtScreen
+                && ToolUsage.UnprovenNote(call.Arg("path"), call.Arg("content")) is { } unproven)
+            {
+                unprovenNoted = true;
+                guessNote = guessNote is null ? unproven : guessNote + "\n\n" + unproven;
             }
             if (call.Tool == "run_command" && sameErrorNote is { } sameError)
             {

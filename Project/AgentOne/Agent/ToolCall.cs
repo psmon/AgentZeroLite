@@ -187,6 +187,13 @@ public sealed class ToolCall
                     call.Args[prop.Name] = RestoreEscapes(prop.Name, ScalarToString(prop.Value));
             }
 
+            // An argument written beside "args" instead of inside it ({"tool":…,"args":{"content":…},"path":…}, or no
+            // "args" at all) is still that argument: dropping it turned a whole file into "write_file needs a 'path'".
+            foreach (var prop in root.EnumerateObject())
+                if (prop.Name is not ("tool" or "args") && prop.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null)
+                    && !call.Args.ContainsKey(prop.Name))
+                    call.Args[prop.Name] = RestoreEscapes(prop.Name, ScalarToString(prop.Value));
+
             return true;
         }
         catch (JsonException ex)

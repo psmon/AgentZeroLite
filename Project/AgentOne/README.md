@@ -1146,6 +1146,7 @@ inside those two families.
 | `find_tool(name)` | Looks for a tool on **this machine** before anything is installed — a command, a Python module or a node package: PATH, the Python environments the workspace (and the main checkout it is a worktree of) and the user already have, node packages, and the workspace's own scripts for it. Returns where it is and the exact way to run it. `agent-one tools find <name>` is the same search for a person. |
 | `browser_open(url)` | Open a page in a real browser and return its title, URL and element tree with `[ref=eN]` refs. Attaches to the person's Chrome when one listens on `browserCdpUrl` (a **new tab** — theirs is left alone), else opens a browser of its own. |
 | `browser_snapshot()` · `browser_read()` · `browser_find(text)` · `browser_tabs(index)` | Look at the current tab: its element tree, its visible text (24 000 chars), the elements matching a text, or the tab list / switch to a tab. |
+| `browser_look()` | **See** the current tab: a screenshot, measured — the background colour, how much of the screen is drawn and where (a box, the main colours, a 32×16 map), for every `<canvas>` how much of its own area is drawn and how large that is against the canvas, and what changed since the last look. The only verb that sees what a canvas, WebGL or an image shows. Numbers, not a verdict; the PNG stays in the workspace store's `browser/look.png`. |
 | `browser_click(ref)` · `browser_fill(ref, text, submit)` · `browser_press(key)` | Act on the page by a ref from the latest snapshot; each returns the page as it now is. The first action on a site asks the person; a yes holds for that site for the session. |
 | `decide(question, options, context)` | Put a judgment call to Jev: one of 2–12 options, with its confidence and the whole distribution. The engine also sees the person's request, not only the model's summary. Smart mode asks Jev questions the code chose; this one the model chooses, mid-turn. It touches nothing, so a smart-mode route never rules it out; with no TypeSafe key it answers "unavailable" and the model decides alone. Same code path as `agent-one decide`. |
 
@@ -1234,6 +1235,36 @@ that point 17 times. Two reasoning loops were cut at 8,009 and 10,013 characters
 found out how to use the global package (no `--help`, no docs, no web), skipped the small proof, reported "e2e
 complete" with no passing run — and the game, 10/11 by the pixel referee, draws every piece into a 25-pixel dot in
 the middle of the canvas, which agent-one has no verb to see (a snapshot is the element tree, not the pixels).
+
+**The agent can see, and a tool run from memory is said so** (PDSA cycle 6, tests in `SeeAndLearnTests`). From
+cycle 5's measurements:
+- `browser_look` (`Tools/Browser/ScreenFacts` over `PngImage`, a PNG reader of our own — no imaging package under
+  Native AOT): the tab's screenshot as numbers. Checked in a real browser on cycle 5's game: "canvas 600×400 … all inside
+  a 24×23 px box — 4 % of its width, 6 % of its height". A canvas page this turn wrote, opened with the browser verbs
+  and never looked at, holds the answer once (step `unlooked`).
+- `Agent/ToolUsage`: a program (`npx playwright`, `python -m pytest`, `ffmpeg`… — not a builtin, not an interpreter
+  running the workspace's own script) that fails a second time with nothing read about it this turn — its own
+  `--help`, a file under a path naming it, a web search, `cli_guide` / `find_tool` — gets "you are running it from
+  memory: find how it is used here, then prove it with the smallest run" (step `unlearned`, once a program). It holds
+  no tool's usage. A test of 30+ lines written before any test has run gets a prove-it-small note.
+- `TestReport.NeverPassed`: test runs counted by what the command invokes (a runner that never starts prints no PASS
+  or FAIL to hold a report to); an answer after runs that all failed, silent about it, is sent back once (step
+  `never-passed`) and then carries `⚠ test runs this turn: N, passed: 0`.
+- From the turns themselves: gemma's native call with **single-quoted** strings is read (it ended one turn unparsed and
+  wrote a file named `'projects/…/index.html'`, quotes included); an argument written beside `args` is still that
+  argument; a spec's scenarios that act and check nothing are named with the run (`TestReport.Assertless`, step
+  `assertless`); two or more timeouts in a visible window get "run only the failing scenario — the runner's --help says
+  how" (each timed-out scenario reopened the window on the operator's screen); from the second reasoning cut-off in a row
+  on one step the retry demands an observation, not more thought (`AgentLoop.ObserveNudge`); a turn that ends on such a
+  cut-off gets the wrap-up a step-budget stop gets; `style.css` is not missing beside `styles.css`.
+Measured on the same "3D Tetris, checked in a real window" request (five turns, 97 minutes): the usage note fired on
+the second "Cannot find module", and the next run started the model's own Playwright runner in a real window for the
+first time in three cycles (it pointed `NODE_PATH` at the global packages); the last turn fixed three collision bugs
+and reported 5/5, run twice. Not solved: **`browser_look` was never called** — once the runner worked, verification
+was the runner's count, and its scenarios read `window.__tetris` only, so blocks stacking outside the board's frame,
+a game over that never shows and a score stuck at 0 all passed (pixel referee 10/12). Ten reasoning cut-offs, about
+forty minutes, went to finding an endless loop by reading code in the model's head; it never ran the suspect function.
+Two turns were lost to tool-call syntax before the work began.
 
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the

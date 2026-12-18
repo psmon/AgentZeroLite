@@ -47,6 +47,129 @@ public static partial class TestReport
                "print as passed.";
     }
 
+    /// <summary>Whether a command is a test run by what it invokes, whatever it printed (a runner that never started prints no PASS or FAIL).</summary>
+    public static bool IsTestCommand(string command) => TestCommand().IsMatch(command) && !NotARun().IsMatch(command);
+
+    /// <summary>
+    /// The [check] text for an answer given when every test run of the turn failed; null when a run passed, none ran,
+    /// or the answer already says the test did not run. Measured (2026-12-18, PDSA cycle 5): the runner failed five
+    /// times on a missing module, never passed, and the answer said "E2E 테스트 완료" — the checks that hold a report to
+    /// a run's output had no output to hold it to.
+    /// </summary>
+    public static string? NeverPassed(string answer, string command, int runs, int passed)
+    {
+        if (runs == 0 || passed > 0 || SaysNotRun().IsMatch(answer)) return null;
+        return $"[check] Every test run of this turn FAILED — {runs} run(s), 0 passed; the last was `{Trim(command)}`. An answer " +
+               "may not say or imply the work was tested by it. Do one of two things now: (a) get one run to pass — and if the " +
+               "runner cannot start here, check the behaviour another way you can actually observe (open the page, act on it, " +
+               "LOOK at the result) and report exactly that; or (b) answer again saying plainly that the automated test never " +
+               "ran successfully, why, and what was and was not checked by other means.";
+    }
+
+    /// <summary>The fact appended to an answer whose turn ran tests and passed none.</summary>
+    public static string NeverPassedFact(string command, int runs) =>
+        $"test runs this turn: {runs}, passed: 0 (last: `{Trim(command)}`)";
+
+    /// <summary>
+    /// The [check] text when this turn wrote a page that draws on a canvas, opened it in the browser and never looked
+    /// at the pixels; null otherwise. <paramref name="wrote"/> are the turn's written paths, root-relative.
+    /// </summary>
+    public static string? UnlookedNote(string root, IEnumerable<string> wrote)
+    {
+        try
+        {
+            foreach (var rel in wrote)
+            {
+                if (Path.GetExtension(rel).ToLowerInvariant() is not (".html" or ".htm" or ".js" or ".mjs" or ".ts")) continue;
+                var full = Path.Combine(root, rel);
+                if (!File.Exists(full) || new FileInfo(full).Length > 1_000_000 || !DrawsOnCanvas().IsMatch(File.ReadAllText(full))) continue;
+                return $"[check] You opened the page in the browser, but never LOOKED at it: {rel.Replace('\\', '/')} draws on a canvas, " +
+                       "and what a canvas draws is in neither browser_snapshot nor browser_read. Nothing so far shows the drawing " +
+                       "is visible, the size you meant, or that a key changes it. Before answering: browser_look, act " +
+                       "(browser_press), browser_look again — and compare the numbers with what the page is meant to show. " +
+                       "Fix what is wrong; report what you saw.";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        return null;
+    }
+
+    /// <summary>
+    /// The spec file a runner command names (<c>npx playwright test tests/e2e/x.spec.js</c>), resolved under
+    /// <paramref name="root"/>; null when the command names none that exists.
+    /// </summary>
+    public static string? SpecRun(string command, string root)
+    {
+        foreach (Match m in SpecPath().Matches(command))
+            try
+            {
+                var path = Path.GetFullPath(Path.Combine(root, m.Value.Trim('"', '\'')));
+                if (File.Exists(path) && new FileInfo(path).Length < 1_000_000) return path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        return null;
+    }
+
+    /// <summary>
+    /// The scenarios of a spec (<c>test('…', …)</c> / <c>it('…', …)</c>) whose body checks nothing — no expect, assert
+    /// or throw. Measured (2026-12-18, PDSA cycle 6, turn C): "should move piece left and right" pressed two keys under
+    /// the comment "we can't easily check x/y" and "should rotate piece" pressed one; the runner printed ok for both
+    /// whatever the game did.
+    /// </summary>
+    public static IReadOnlyList<(int Line, string Title)> Assertless(string spec)
+    {
+        var found = new List<(int, string)>();
+        foreach (Match m in Scenario().Matches(spec))
+        {
+            // The body opens after the arrow (or the parameter list of a function): "async ({ page }) => {" has a
+            // brace of its own before it.
+            var from = m.Index + m.Length;
+            var arrow = spec.IndexOf("=>", from, StringComparison.Ordinal);
+            var close = spec.IndexOf(')', from);
+            var open = spec.IndexOf('{', arrow >= 0 && arrow - from < 200 ? arrow : Math.Max(close, from));
+            if (open < 0) continue;
+            var depth = 0;
+            var end = -1;
+            for (var i = open; i < spec.Length; i++)
+            {
+                if (spec[i] == '{') depth++;
+                else if (spec[i] == '}' && --depth == 0) { end = i; break; }
+            }
+            if (end < 0) continue;
+            if (!Checks().IsMatch(spec[open..end]))
+                found.Add((spec.AsSpan(0, m.Index).Count('\n') + 1, m.Groups["title"].Value));
+        }
+        return found;
+    }
+
+    /// <summary>The [check] note for a run of a spec with scenarios that check nothing; null when every one checks.</summary>
+    public static string? AssertlessNote(string specPath, string root, IReadOnlyList<(int Line, string Title)> found)
+    {
+        if (found.Count == 0) return null;
+        var rel = Path.GetRelativePath(root, specPath).Replace('\\', '/');
+        var list = string.Join("\n", found.Take(8).Select(f => $"  line {f.Line}: \"{f.Title}\""));
+        return $"[check] {found.Count} scenario(s) in {rel} check NOTHING — they act (press, click) and end with no expect / assert:\n{list}\n" +
+               "The runner prints ok for them whatever the program does, so they are not passes and may not be reported as " +
+               "tested. Give each one a check that fails when the behaviour is missing — on what the page SHOWS after the " +
+               "action (text, an element's position or style, pixels) — or remove it and report the behaviour as not verified.";
+    }
+
+    /// <summary>
+    /// The note for a failed run in a visible browser window that timed out more than once: each timed-out scenario
+    /// reopened the window on the person's screen. Null otherwise. It names no option — the runner's help does.
+    /// </summary>
+    public static string? ReopenedWindowNote(string command, string output)
+    {
+        if (!command.Contains("--headed", StringComparison.OrdinalIgnoreCase) && !command.Contains("headless=false", StringComparison.OrdinalIgnoreCase)
+            && !command.Contains("headless: false", StringComparison.OrdinalIgnoreCase)) return null;
+        var timeouts = Timeout().Matches(output).Count;
+        if (timeouts < 2) return null;
+        return $"[note] {timeouts} timeouts in this run, in a VISIBLE browser window: a runner restarts the browser after each scenario " +
+               "that times out, so the window opened and closed again and again on the user's screen while each one waited out " +
+               "its full time limit. While a scenario is failing, run ONLY that scenario with a short time limit (the runner's " +
+               "own --help lists how to select one and how to set the limit), and run the whole file once it passes.";
+    }
+
     /// <summary>How many results <paramref name="answer"/> lists as passed (list items / table rows with PASS, ✓, 통과).</summary>
     public static int PassClaims(string answer) =>
         answer.Replace("\r\n", "\n").Split('\n')
@@ -301,6 +424,29 @@ public static partial class TestReport
     private static partial Regex Decides();
 
     private static string Trim(string command) => command.Length <= 120 ? command : command[..117] + "...";
+
+    [GeneratedRegex(@"\b(?:playwright|jest|vitest|mocha|pytest|cypress|puppeteer|selenium|unittest)\b|\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:test|e2e)\b|\bdotnet\s+test\b|[\w.-]*(?:test|spec|e2e)[\w.-]*\.(?:c?js|mjs|ts|py|ps1|sh)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TestCommand();
+
+    // Reading, listing or moving a test file, or asking a runner for its help or version, runs no test.
+    [GeneratedRegex(@"^\s*(?:cat|type|get-content|gc|ls|dir|get-childitem|mkdir|rm|del|cp|mv|new-item|remove-item|test-path|echo|copy-item|move-item|git|npm\s+(?:install|i|init|link)|npx\s+\S+\s+install)\b|(?:\s|^)(?:--help|-h|--version|-v|help)(?:\s|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex NotARun();
+
+    [GeneratedRegex(@"[\w./\\-]+\.(?:spec|test)\.(?:c?js|mjs|ts)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SpecPath();
+
+    [GeneratedRegex(@"\b(?:test|it)(?:\.only)?\s*\(\s*(?:'(?<title>[^'\n]*)'|""(?<title>[^""\n]*)""|`(?<title>[^`\n]*)`)\s*,")]
+    private static partial Regex Scenario();
+
+    [GeneratedRegex(@"\bexpect\s*\(|\bassert\b|\bthrow\b|\.should\b|\bshould\s*\(")]
+    private static partial Regex Checks();
+
+    [GeneratedRegex(@"\bTest timeout of \d+ ?ms exceeded|\bTimeoutError\b|\btimed out\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Timeout();
+
+    // The answer itself says the test did not run or pass: nothing to send back.
+    [GeneratedRegex(@"실행(?:되지|하지|할 수 없|에 실패|이 실패| 실패|하지 못)|통과하지|검증(?:하지| ?못| 미완료|되지)|미검증|미완료|(?:did|could|does|was|were|has|have)(?: not|n't)(?: yet)? (?:run|pass|start|been (?:run|verified))|never (?:ran|passed|started)|not (?:yet )?(?:run|verified|tested)|unverified|failed to (?:run|start)", RegexOptions.IgnoreCase)]
+    private static partial Regex SaysNotRun();
 
     [GeneratedRegex(@"\bPASS(?:ED)?\b|✓|✔|✅", RegexOptions.IgnoreCase)]
     private static partial Regex PassLine();

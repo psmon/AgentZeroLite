@@ -50,7 +50,14 @@ public static class GemmaNativeCall
         {
             if (ReadObject(text, ref i) is not { } obj) return false;
             // {args:{…}} and {…} both occur; the first is the envelope's own shape.
-            args = obj.Count == 1 && obj.TryGetValue("args", out var inner) && inner is Dictionary<string, object?> nested ? nested : obj;
+            if (obj.TryGetValue("args", out var inner) && inner is Dictionary<string, object?> nested)
+            {
+                // …and an argument written beside args (call:write_file{args:{content:…},path:…}) belongs inside it.
+                foreach (var (key, value) in obj)
+                    if (key != "args" && value is not Dictionary<string, object?>) nested.TryAdd(key, value);
+                args = nested;
+            }
+            else args = obj;
         }
 
         using var buffer = new MemoryStream();
@@ -121,6 +128,11 @@ public static class GemmaNativeCall
             return (value = ReadTripleQuoted(s, ref i)) is not null;
         if (s[i] == '"')
             return (value = ReadJsonString(s, ref i)) is not null;
+        if (s[i] == '\'' && ReadSingleQuoted(s, ref i) is { } single)
+        {
+            value = single;
+            return true;
+        }
         if (s[i] == '{')
             return (value = ReadObject(s, ref i)) is not null;
 
@@ -172,6 +184,60 @@ public static class GemmaNativeCall
             return text.StartsWith("\r\n", StringComparison.Ordinal) ? text[2..] : text.StartsWith('\n') ? text[1..] : text;
         }
         return null;
+    }
+
+    /// <summary>
+    /// A single-quoted string. Measured (2026-12-18, PDSA cycle 6, turn A): gemma sent
+    /// <c>call:write_file{args:{content: 'body {…}',path: 'projects/x/styles.css'}}</c> three times in a row and the
+    /// turn ended unparsed; the call before it had been read as two bare words, quotes included, and wrote a file
+    /// named <c>'projects/x/index.html'</c> whose text began and ended with a quote. The closing quote is the one
+    /// followed by the next argument or the end of the object — CSS and JavaScript are full of quotes of their own.
+    /// A value written on one line with <c>\n</c> escapes is decoded; one with real line breaks is taken as it is.
+    /// Null (position unchanged) when no such closing quote exists.
+    /// </summary>
+    private static string? ReadSingleQuoted(string s, ref int i)
+    {
+        var start = i + 1;
+        for (var end = s.IndexOf('\'', start); end >= 0; end = s.IndexOf('\'', end + 1))
+        {
+            if (end > start && s[end - 1] == '\\') continue;
+            var next = end + 1;
+            while (next < s.Length && char.IsWhiteSpace(s[next])) next++;
+            if (next < s.Length && s[next] is not (',' or '}') &&
+                string.CompareOrdinal(s, next, CloseMarker, 0, CloseMarker.Length) != 0) continue;
+            // A comma or brace right after a quote also occurs inside code ('a', 'b'): the real end is followed by
+            // the next key or by the end of the object.
+            if (next < s.Length && s[next] == ',' && !NextIsKey(s, next + 1)) continue;
+
+            var text = s[start..end];
+            i = end + 1;
+            return text.Contains('\n') ? text : Unescape(text);
+        }
+        return null;
+    }
+
+    private static bool NextIsKey(string s, int at)
+    {
+        while (at < s.Length && char.IsWhiteSpace(s[at])) at++;
+        var start = at;
+        while (at < s.Length && (char.IsLetterOrDigit(s[at]) || s[at] is '_' or '-')) at++;
+        if (at == start) return false;
+        while (at < s.Length && s[at] == ' ') at++;
+        return at < s.Length && s[at] is ':' or '=';
+    }
+
+    private static string Unescape(string text)
+    {
+        if (!text.Contains('\\')) return text;
+        var sb = new StringBuilder(text.Length);
+        for (var k = 0; k < text.Length; k++)
+        {
+            if (text[k] != '\\' || k + 1 >= text.Length) { sb.Append(text[k]); continue; }
+            var c = text[++k];
+            sb.Append(c switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '\'' => '\'', '"' => '"', '\\' => '\\', _ => c });
+            if (c is not ('n' or 't' or 'r' or '\'' or '"' or '\\')) sb.Insert(sb.Length - 1, '\\');
+        }
+        return sb.ToString();
     }
 
     /// <summary>A JSON string literal starting at <paramref name="i"/>, decoded; raw control characters tolerated.</summary>

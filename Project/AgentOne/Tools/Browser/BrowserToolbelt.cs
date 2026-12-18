@@ -84,6 +84,7 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
                 "browser_open" => await OpenAsync(call.Arg("url").Trim(), ct),
                 "browser_snapshot" => await LookAsync(["snapshot"], ct),
                 "browser_read" => await ReadAsync(ct),
+                "browser_look" => await SeeAsync(ct),
                 "browser_find" => await FindAsync(call.Arg("text").Trim(), ct),
                 "browser_tabs" => await TabsAsync(call.Arg("index").Trim(), ct),
                 "browser_click" => await ActAsync("click", Ref(call), [], ct),
@@ -148,6 +149,65 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
         var lines = text.Split('\n', 3);
         if (lines.Length >= 2) CurrentUrl = lines[1].Trim();
         return ToolResult.Success(Clip(text, TextChars) + "\n" + DataNote);
+    }
+
+    /// <summary>The look before this one, for "what changed"; dropped when the tab or the page changes.</summary>
+    private PngImage? _lastLook;
+    private string? _lastLookUrl;
+
+    private const string CanvasProbe =
+        "JSON.stringify({w: innerWidth, h: innerHeight, url: location.href, c: [...document.querySelectorAll('canvas')]" +
+        ".map(c => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })})";
+
+    /// <summary>
+    /// The page as pixels: a screenshot of the visible tab, measured (<see cref="ScreenFacts"/>). The one verb that
+    /// sees what a canvas draws — the element tree and the page text hold none of it.
+    /// </summary>
+    private async Task<ToolResult> SeeAsync(CancellationToken ct)
+    {
+        var connect = await EnsureAsync(null, ct);
+        if (!connect.Ok) return connect;
+
+        var file = Path.Combine(driver.WorkingDirectory, "look.png");
+        try { if (File.Exists(file)) File.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+
+        var shot = await ExecAsync(["screenshot", "--filename=look.png"], ct);
+        if (shot.TimedOut) return ToolResult.Failure("the browser did not answer in time");
+        if (!shot.Ok || !File.Exists(file)) return ToolResult.Failure("no screenshot was made: " + Clean(shot.Combined));
+
+        PngImage? image;
+        string why;
+        try { image = PngImage.TryDecode(await File.ReadAllBytesAsync(file, ct), out why); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ToolResult.Failure("the screenshot could not be read: " + ex.Message); }
+        if (image is null) return ToolResult.Failure($"the screenshot could not be read ({why}); it is at {file}");
+
+        // Where the canvases are, in the page's own pixels; the screenshot may be scaled against them.
+        List<PixelBox> canvases = [];
+        string? url = null;
+        var probe = await ExecAsync(["eval", CanvasProbe], ct, raw: true);
+        if (probe.Ok)
+            try
+            {
+                using var doc = JsonDocument.Parse(Unquote(probe.Output.Trim()));
+                var root = doc.RootElement;
+                url = root.GetProperty("url").GetString();
+                var scale = root.GetProperty("w").GetDouble() is > 0 and var w ? image.Width / w : 1;
+                foreach (var c in root.GetProperty("c").EnumerateArray())
+                    canvases.Add(new PixelBox((int)Math.Round(c[0].GetDouble() * scale), (int)Math.Round(c[1].GetDouble() * scale),
+                        (int)Math.Round(c[2].GetDouble() * scale), (int)Math.Round(c[3].GetDouble() * scale)));
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException) { }
+
+        if (url is not null) CurrentUrl = url;
+        var before = url is not null && url == _lastLookUrl ? _lastLook : null;
+        (_lastLook, _lastLookUrl) = (image, url);
+
+        var noCanvas = canvases.Count == 0 && probe.Ok ? "\n(the page has no canvas element)" : "";
+        return ToolResult.Success($"{url ?? CurrentUrl}\n{ScreenFacts.Describe(image, before, canvases)}{noCanvas}\n" +
+                                  $"(measured from a screenshot of the tab, saved at {file}. These are measurements, not a verdict: " +
+                                  "compare them with what the page is MEANT to show — how big, where, which colours, what should " +
+                                  "have moved.)");
     }
 
     private async Task<ToolResult> FindAsync(string text, CancellationToken ct)

@@ -251,7 +251,7 @@ public static class WritePrecedent
                 var missing = counts
                     .Where(c => c.Value >= Math.Max(MinPeers + 1, (int)Math.Ceiling(siblings.Count * SetShare)))
                     .Select(c => c.Key)
-                    .Where(name => !File.Exists(Path.Combine(folder, name)))
+                    .Where(name => !File.Exists(Path.Combine(folder, name)) && !HasNearName(folder, name))
                     .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 if (missing.Count == 0) continue;
@@ -269,6 +269,25 @@ public static class WritePrecedent
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
 
         return null;
+    }
+
+    /// <summary>
+    /// The folder holds the same file under a slightly different name: same extension, one stem the other's
+    /// beginning (style.css / styles.css, game.js / game3d.js). Measured (2026-12-18, PDSA cycle 5): "the folders
+    /// beside it hold style.css" made the model add a second stylesheet next to its own styles.css.
+    /// </summary>
+    internal static bool HasNearName(string folder, string name)
+    {
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var ext = Path.GetExtension(name);
+        if (stem.Length < 3 || ext.Length == 0) return false;
+        return SafeFiles(folder).Any(file =>
+        {
+            if (!Path.GetExtension(file).Equals(ext, StringComparison.OrdinalIgnoreCase)) return false;
+            var other = Path.GetFileNameWithoutExtension(file);
+            return other.Length >= 3
+                   && (other.StartsWith(stem, StringComparison.OrdinalIgnoreCase) || stem.StartsWith(other, StringComparison.OrdinalIgnoreCase));
+        });
     }
 
     private static string Slash(string path) => path.Replace(Path.DirectorySeparatorChar, '/');

@@ -204,6 +204,16 @@ public static class ToolCatalog
             """{"tool":"browser_read","args":{}}""",
             Repeat: RepeatRule.AfterChange),
 
+        new("browser_look", BrowserFamily,
+            "LOOK at the current tab the way a person does: takes a screenshot and returns what is on it in numbers — " +
+            "the background colour, how much of the screen is drawn and where (a box and a coarse map), each drawn colour, " +
+            "for every <canvas> how much of its own area is drawn, and what changed since your last look. It is the only " +
+            "verb that sees what a canvas, WebGL or an image shows: browser_snapshot and browser_read hold none of it. " +
+            "Look before and after an action to see what the action changed.",
+            [],
+            """{"tool":"browser_look","args":{}}""",
+            Repeat: RepeatRule.AfterChange),
+
         new("browser_find", BrowserFamily,
             "Search the current tab for a piece of text; returns the matching elements with their refs.",
             ["text"],

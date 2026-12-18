@@ -879,7 +879,10 @@ public sealed partial class ChatSession : IAgentSession
 
         // A turn that ran out of budget mid-work must not end on "[stopped: MaxSteps]"
         // and nothing else: the person needs to know what got done and what is next.
-        if (!run.Succeeded && run.Reason is StopReason.MaxSteps or StopReason.Repeat && ToolSteps(run) > 0)
+        // …and a turn whose model reasoned itself to a cut-off (PDSA cycle 6: two turns ended as a provider error
+        // quoting half a thought, after thirty minutes of work nobody was told about).
+        var cutOff = run.Reason == StopReason.ProviderError && run.Text.Contains("the call was cut off", StringComparison.Ordinal);
+        if (!run.Succeeded && (run.Reason is StopReason.MaxSteps or StopReason.Repeat || cutOff) && ToolSteps(run) > 0)
             run = await WrapUpAsync(run, ct);
 
         foreach (var step in run.Steps)
@@ -1068,7 +1071,7 @@ public sealed partial class ChatSession : IAgentSession
         Noted?.Invoke($"stopped early ({stopped.Reason}) — summarizing this turn");
 
         var summary = await _loop.RunAsync(
-            "[wrap-up] This turn's step budget is used up. Do NOT call any tool now. In the user's language, " +
+            "[wrap-up] This turn has been stopped. Do NOT call any tool now and do not go on solving. In the user's language, " +
             "say: what was done this turn (files, commands, results), what is left or unverified, and the next " +
             "steps as a numbered list. Reply with the final envelope.",
             ct, SmartRouter.FamiliesFor(Route.Answer), familiesAreFinal: true);

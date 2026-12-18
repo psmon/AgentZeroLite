@@ -1041,7 +1041,19 @@ prepare a tool for itself, which is cycle 5's subject — `ScreenAndRunawayTests
 tool's usage, it surveys — `survey_tools` (`Tools/Cli/ToolSurvey`: runtimes, PATH by folder, global node packages,
 browsers, other agents' skills and MCP servers by name and program only, never a key), survey-before-choice in the
 system and design prompts, cycle 4's recipes removed from the global-package card, `Agent/RepeatedFailure` (the same
-error a third time → "find the cause"), a 48,000-char reply bound, `ToolSurveyTests`) — both on
+error a third time → "find the cause"), a 48,000-char reply bound, `ToolSurveyTests`; cycle 6: the agent can see —
+`browser_look` (`Tools/Browser/ScreenFacts` over `PngImage`, our own PNG reader: a screenshot as numbers — how much is
+drawn and where, each canvas's drawn area against its own size, what changed since the last look; cycle 5's game was a
+25-pixel dot on a canvas nobody could see), a canvas page opened and never looked at holds the answer once (step
+`unlooked`), a program that fails twice with nothing read about it is sent to its own help, files and the web
+(`Agent/ToolUsage`, step `unlearned` — it knows no tool's usage, only reading from not reading), a long test written
+before any run gets a prove-it-small note, an answer after test runs that all failed is sent back once and then marked
+`⚠ test runs this turn: N, passed: 0` (`TestReport.NeverPassed`, by what the command invokes — a runner that never
+starts prints nothing to hold a report to), and a sibling's `style.css` is not missing beside `styles.css`
+(`WritePrecedent.HasNearName`); from its turns — gemma's single-quoted native call, an argument beside `args`, scenarios
+that check nothing (`TestReport.Assertless`), `AgentLoop.ObserveNudge` on the second reasoning cut-off in a row and a
+wrap-up for a turn that ends on one; measured: the runner started and passed for the first time, `browser_look` was
+never called and a state-only spec passed blocks drawn outside the board — `SeeAndLearnTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh

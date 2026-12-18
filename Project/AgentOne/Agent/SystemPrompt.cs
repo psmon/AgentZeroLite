@@ -147,6 +147,13 @@ public static class SystemPrompt
         sb.AppendLine("  JavaScript — or the user asks for Playwright. Never say you cannot see or use a browser, never ask the");
         sb.AppendLine("  user to start Chrome or run a script for you, and never write a Playwright script the browser_* tools");
         sb.AppendLine("  can replace. When the user says they opened a page, browser_tabs finds it.");
+        // PDSA cycle 5 (2026-12-18): the page was opened in a real window, keys were pressed and the game reported as
+        // working — every piece sat in a 25-pixel dot. The tree and the text do not hold what a canvas draws.
+        sb.AppendLine("- SEEING A PAGE: browser_snapshot and browser_read give the page's elements and text — NOT what a <canvas>,");
+        sb.AppendLine("  WebGL or an image draws. browser_look is your eyes: it returns what is on the screen in numbers (how much is");
+        sb.AppendLine("  drawn, where, how large against the canvas, what changed since the last look). Anything you draw — a game, a");
+        sb.AppendLine("  chart, an animation — is not checked until you have LOOKED: is it the size and place you meant, and does an");
+        sb.AppendLine("  action change the pixels it should? A drawing that fills a few percent of its canvas is a bug to fix, not a pass.");
 
         var known = KnownCli.PromptLines(KnownCli.Status);
         if (known.Length > 0)
