@@ -66,6 +66,55 @@ public static partial class TestReport
                "ran successfully, why, and what was and was not checked by other means.";
     }
 
+    /// <summary>Whether the test at <paramref name="path"/> reads pixels (canvas data, a screenshot it compares).</summary>
+    public static bool ReadsPixelsIn(string path)
+    {
+        try { return ReadsPixels().IsMatch(File.ReadAllText(path)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// The [check] text for a turn that built a page and verified it without anything looking at the screen; null when
+    /// the turn's writes hold no page. <paramref name="wrote"/> are the turn's written paths, root-relative; a page is
+    /// an .html file, or a script or stylesheet with an .html file in its folder or above it (tests are not pages).
+    /// Measured (2026-12-18, PDSA cycle 6): given a verb that sees the screen, the model never called it — once its
+    /// test runner worked, verification was the runner's count, 5/5, with the blocks stacking outside the board.
+    /// </summary>
+    public static string? UnseenNote(string root, IEnumerable<string> wrote, int heldBefore)
+    {
+        try
+        {
+            var full = Path.GetFullPath(root).TrimEnd('\\', '/');
+            foreach (var rel in wrote)
+            {
+                var ext = Path.GetExtension(rel).ToLowerInvariant();
+                if (ext is not (".html" or ".htm" or ".js" or ".mjs" or ".ts" or ".jsx" or ".tsx" or ".css" or ".vue" or ".svelte")) continue;
+                var slashed = rel.Replace('\\', '/');
+                if (TestPath().IsMatch(slashed)) continue;
+                var file = Path.GetFullPath(Path.Combine(root, rel));
+                if (!File.Exists(file)) continue;
+
+                var page = ext is ".html" or ".htm";
+                for (var dir = Path.GetDirectoryName(file); !page && dir is not null && dir.Length > full.Length; dir = Path.GetDirectoryName(dir))
+                    page = Directory.EnumerateFiles(dir, "*.html").Any();
+                if (!page) continue;
+
+                return heldBefore == 0
+                    ? $"[check] This turn built a page ({slashed} …) and verified it, but nothing has LOOKED at it. A test that " +
+                      "reads values or text passes with the drawing in the wrong place, the wrong size or missing; a count of " +
+                      "passed tests is not the screen. Before answering, see it: open the page (browser_open on its http " +
+                      "URL), browser_look, act on it (browser_press), browser_look again — and hold the numbers against what " +
+                      "the page is MEANT to show: is each thing inside the area it belongs to, the size you meant, and does " +
+                      "the action move what it should? Fix what is wrong, look again, and report what you SAW."
+                    : "[check] Still not looked at. browser_look has not been called this turn, so nothing in your answer about " +
+                      "how the page looks or plays is an observation. Call browser_open on the page's URL and then browser_look " +
+                      "now. If no browser can be opened here, say exactly that in the answer instead of reporting the page as working.";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        return null;
+    }
+
     /// <summary>The fact appended to an answer whose turn ran tests and passed none.</summary>
     public static string NeverPassedFact(string command, int runs) =>
         $"test runs this turn: {runs}, passed: 0 (last: `{Trim(command)}`)";
@@ -274,6 +323,16 @@ public static partial class TestReport
                    "document.querySelector('canvas').getContext('2d').getImageData(…).data)), and the text of the element " +
                    "that shows a message. Then run the test again. Until then, report those scenarios as checked in the " +
                    "program's state only, not on screen.";
+        // Text is read (a score), but what moved is judged by the page code's own values: the value can be right and
+        // the drawing wrong. Measured (2026-12-18, PDSA cycle 6): activePiece.x grew, 5/5 passed, and the blocks were
+        // drawn outside the board's frame.
+        if (ReadsState().IsMatch(script) && ReadsText().IsMatch(script))
+            return $"[check] {rel} judges what happens on the page by values the page's code keeps (window.…). Those hold " +
+                   "when the value is right and the DRAWING is wrong — a piece in the wrong place, outside its board, too " +
+                   "small to see. Text read from the page covers only what is text. For what the player SEES move, check " +
+                   "the screen: an element's position (boundingBox / getBoundingClientRect) against its container, or " +
+                   "pixels (a screenshot the test compares). Until then, report those scenarios as checked in the " +
+                   "program's state only, not on screen.";
         if (ReadsState().IsMatch(script) && !ReadsText().IsMatch(script))
             return $"[check] {rel} checks only values the page's code keeps (window.…), never what the page shows: no text " +
                    "read from the page, no pixels. A value that changes while nothing on screen does passes. For each " +
@@ -431,6 +490,9 @@ public static partial class TestReport
     // Reading, listing or moving a test file, or asking a runner for its help or version, runs no test.
     [GeneratedRegex(@"^\s*(?:cat|type|get-content|gc|ls|dir|get-childitem|mkdir|rm|del|cp|mv|new-item|remove-item|test-path|echo|copy-item|move-item|git|npm\s+(?:install|i|init|link)|npx\s+\S+\s+install)\b|(?:\s|^)(?:--help|-h|--version|-v|help)(?:\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex NotARun();
+
+    [GeneratedRegex(@"\.(?:spec|test)\.|(?:^|/)(?:tests?|e2e|specs?|__tests__)/|(?:^|/)test_|_test\.", RegexOptions.IgnoreCase)]
+    private static partial Regex TestPath();
 
     [GeneratedRegex(@"[\w./\\-]+\.(?:spec|test)\.(?:c?js|mjs|ts)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SpecPath();

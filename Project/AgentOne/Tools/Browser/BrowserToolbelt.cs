@@ -157,7 +157,20 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
 
     private const string CanvasProbe =
         "JSON.stringify({w: innerWidth, h: innerHeight, url: location.href, c: [...document.querySelectorAll('canvas')]" +
-        ".map(c => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })})";
+        ".map(c => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), o: (() => {" +
+        // Elements drawn mostly outside the nearest ancestor that has an id: by that ancestor and the element's class.
+        " const g = {}; const nm = e => e.id ? '#' + e.id : e.classList.length ? '.' + e.classList[0] : e.tagName.toLowerCase();" +
+        " for (const e of [...document.querySelectorAll('body *')].slice(0, 5000)) {" +
+        "  let p = e.parentElement; while (p && p !== document.body && !p.id) p = p.parentElement;" +
+        "  if (!p || p === document.body) continue;" +
+        "  const r = e.getBoundingClientRect(), q = p.getBoundingClientRect();" +
+        "  if (r.width < 2 || r.height < 2 || q.width < 8 || q.height < 8) continue;" +
+        "  const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;" +
+        "  const ix = Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)), iy = Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top));" +
+        "  if (ix * iy >= 0.5 * r.width * r.height) continue;" +
+        "  const k = nm(p) + ' ' + nm(e); const v = g[k] || (g[k] = { k: nm(e), p: nm(p), n: 0, q: [q.left, q.top, q.right, q.bottom], b: [1e9, 1e9, -1e9, -1e9] });" +
+        "  v.n++; v.b = [Math.min(v.b[0], r.left), Math.min(v.b[1], r.top), Math.max(v.b[2], r.right), Math.max(v.b[3], r.bottom)]; }" +
+        " return Object.values(g).sort((a, b) => b.n - a.n).slice(0, 4); })()})";
 
     /// <summary>
     /// The page as pixels: a screenshot of the visible tab, measured (<see cref="ScreenFacts"/>). The one verb that
@@ -184,6 +197,7 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
 
         // Where the canvases are, in the page's own pixels; the screenshot may be scaled against them.
         List<PixelBox> canvases = [];
+        var outside = new StringBuilder();
         string? url = null;
         var probe = await ExecAsync(["eval", CanvasProbe], ct, raw: true);
         if (probe.Ok)
@@ -196,6 +210,14 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
                 foreach (var c in root.GetProperty("c").EnumerateArray())
                     canvases.Add(new PixelBox((int)Math.Round(c[0].GetDouble() * scale), (int)Math.Round(c[1].GetDouble() * scale),
                         (int)Math.Round(c[2].GetDouble() * scale), (int)Math.Round(c[3].GetDouble() * scale)));
+                if (root.TryGetProperty("o", out var groups))
+                    foreach (var g in groups.EnumerateArray())
+                    {
+                        int At(string key, int i) => (int)Math.Round(g.GetProperty(key)[i].GetDouble() * scale);
+                        outside.Append($"\noutside its container: {g.GetProperty("n").GetInt32()} element(s) «{g.GetProperty("k").GetString()}» are drawn " +
+                                       $"mostly OUTSIDE «{g.GetProperty("p").GetString()}» — its box is x {At("q", 0)}–{At("q", 2)}, y {At("q", 1)}–{At("q", 3)}; " +
+                                       $"they lie in x {At("b", 0)}–{At("b", 2)}, y {At("b", 1)}–{At("b", 3)}");
+                    }
             }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException) { }
 
@@ -204,7 +226,7 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
         (_lastLook, _lastLookUrl) = (image, url);
 
         var noCanvas = canvases.Count == 0 && probe.Ok ? "\n(the page has no canvas element)" : "";
-        return ToolResult.Success($"{url ?? CurrentUrl}\n{ScreenFacts.Describe(image, before, canvases)}{noCanvas}\n" +
+        return ToolResult.Success($"{url ?? CurrentUrl}\n{ScreenFacts.Describe(image, before, canvases)}{outside}{noCanvas}\n" +
                                   $"(measured from a screenshot of the tab, saved at {file}. These are measurements, not a verdict: " +
                                   "compare them with what the page is MEANT to show — how big, where, which colours, what should " +
                                   "have moved.)");

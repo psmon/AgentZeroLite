@@ -237,6 +237,11 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         // A page acted on in the browser and never looked at (browser_look): held against the answer when it draws on a canvas.
         bool actedInBrowser = false, lookedAtScreen = false, lookChecked = false;
         // Notes a test run earns from its own spec and output (TestReport.AssertlessNote, ReopenedWindowNote).
+        var observeOwed = false;
+        // A page built and verified this turn must have been SEEN — browser_look, or a passing test that reads pixels —
+        // whatever path the verification took (TestReport.UnseenNote). Held twice at most, then said with the answer.
+        var pixelTestPassed = false;
+        var unseenHolds = 0;
         var assertlessSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var runNotes = new List<string>();
 
@@ -323,6 +328,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                         if (_messages[^1].Content.StartsWith(RunawayNudge, StringComparison.Ordinal) || _messages[^1].Content == OverlongNudge)
                             _messages.RemoveAt(_messages.Count - 1);
                         _messages.Add(ChatMessage.User(ex.Overlong ? OverlongNudge : RunawayNudgeText(ex.Loop) + (retries >= 1 ? ObserveNudge : "")));
+                        if (retries >= 1 && !ex.Overlong) observeOwed = true;
                     }
                 }
                 catch (ChatProviderException ex)
@@ -390,6 +396,24 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             }
 
             if (unwrapped is null) guards.ReplyParsed();
+
+            // An observation was owed (two reasoning cut-offs in a row on this step) and a fix arrived instead: not
+            // taken, once. Measured (2026-12-18, PDSA cycle 6, turn E): told to observe, the model edited the file.
+            if (observeOwed && unwrapped is null)
+            {
+                observeOwed = false;
+                if (ToolCatalog.IsFileWrite(call!.Tool))
+                {
+                    Emit(steps, step, "observe-first", $"{call.Tool} refused once: an observation was asked for", ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(
+                        "[check] Not written. You were asked for an OBSERVATION first, because thinking about this did not " +
+                        "converge twice — a change made from the same thinking is a guess. Send one call that LOOKS: " +
+                        "read_file the exact lines, run a few-line script that calls the suspect code and prints what it " +
+                        "returns, or look at the running page (browser_look). After its result, send your change."));
+                    continue;
+                }
+            }
 
             if (unwrapped is not null || call!.IsFinal)
             {
@@ -518,9 +542,22 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     && TestReport.UnlookedNote(Root, wrote) is { } unlooked)
                 {
                     lookChecked = true;
+                    unseenHolds++;
                     Emit(steps, step, "unlooked", Services.WorkspaceStore.FirstLine(unlooked, 300), ok: false, stepClock.ElapsedMilliseconds);
                     _messages.Add(ChatMessage.Assistant(raw));
                     _messages.Add(ChatMessage.User(unlooked));
+                    continue;
+                }
+
+                // The same question whatever the path: a page was built and verified (a runner, the browser verbs), and
+                // nothing looked at its pixels. Twice at most — measured, one reminder buys one step.
+                if (unseenHolds < 2 && !lookedAtScreen && !pixelTestPassed && (testCommandRuns > 0 || actedInBrowser)
+                    && Root is not null && TestReport.UnseenNote(Root, wrote, unseenHolds) is { } unseen)
+                {
+                    unseenHolds++;
+                    Emit(steps, step, "unseen", Services.WorkspaceStore.FirstLine(unseen, 300), ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(unseen));
                     continue;
                 }
 
@@ -554,6 +591,10 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     Emit(steps, step, "missing", note, ok: false);
                     answer += "\n\n⚠ " + note;
                 }
+
+                // Asked twice to look and never looked: said with the answer, as a fact.
+                if (unseenHolds >= 2 && !lookedAtScreen && !pixelTestPassed)
+                    answer += "\n\n⚠ the page was never looked at on screen this turn — what is reported was checked by values and text only";
 
                 // Sent back once and still silent about it: the count goes out with the answer, as a fact.
                 if (lastTestCommand is { } unpassed && TestReport.NeverPassed(answer, unpassed, testCommandRuns, testCommandPasses) is not null)
@@ -744,6 +785,8 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     testCommandRuns++;
                     if (result.Ok) testCommandPasses++;
                     lastTestCommand = ranCommand;
+                    if (result.Ok && Root is not null && (TestReport.ScriptRun(ranCommand, Root) ?? TestReport.SpecRun(ranCommand, Root)) is { } ranTest
+                        && TestReport.ReadsPixelsIn(ranTest)) pixelTestPassed = true;
                     // What the run itself says about the test, beside its result: scenarios that check nothing (said
                     // once a spec, and again when the spec changes), a visible window reopened by every timeout.
                     if (Root is not null && TestReport.SpecRun(ranCommand, Root) is { } spec)
@@ -784,7 +827,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     uncheckedNote = null;
                     lastUnchecked = [];
                     lastScreenNote = null;
-                    var script = Root is null ? null : TestReport.ScriptRun(call.Arg("command"), Root);
+                    var script = Root is null ? null : TestReport.ScriptRun(call.Arg("command"), Root) ?? TestReport.SpecRun(call.Arg("command"), Root);
                     lastTestKey = script ?? call.Arg("command").Trim();
                     if (!testRuns.TryGetValue(lastTestKey, out var runs)) testRuns[lastTestKey] = runs = [];
                     runs.Add(result.Ok);
