@@ -1266,6 +1266,26 @@ a game over that never shows and a score stuck at 0 all passed (pixel referee 10
 forty minutes, went to finding an endless loop by reading code in the model's head; it never ran the suspect function.
 Two turns were lost to tool-call syntax before the work began.
 
+**A page built and verified is not done until it has been seen** (PDSA cycle 7, tests in `SeenBeforeDoneTests`).
+Cycle 6 gave the model eyes and it never opened them, so the question is now asked of the turn, not of a path:
+- `TestReport.UnseenNote`: a turn that wrote a page (an .html, or a script / stylesheet with an .html in its folder or
+  above — tests are not pages) and verified it (a test command ran, or the browser verbs acted) with no `browser_look`
+  and no passing test that reads pixels has its answer sent back (step `unseen`), twice at most, then carries
+  `⚠ the page was never looked at on screen this turn`. A turn that only wrote a page is not held.
+- `ScreenBlindNote` has a third shape — movement judged by `window.…` values while text is also read — and applies to
+  a spec a runner runs (`TestReport.SpecRun`), not only to a script run directly.
+- After two reasoning cut-offs in a row, a file change that arrives instead of the observation asked for is not taken,
+  once (step `observe-first`).
+- `browser_look` also reports elements drawn mostly outside the nearest ancestor that has an id ("10 element(s)
+  «.face» are drawn mostly OUTSIDE «#board» — its box is x 528–752 …; they lie in x 740–789", checked on cycle 6's game).
+Measured on the same request, one turn, 39.7 minutes to a final answer: held as unseen, the model opened the page in a
+real window and looked five times, once after each key. It also read the runner's `--help` after the usage note and ran
+six one-line proofs — both for the first time. Not solved: **it did nothing with what it saw** — the game has no
+gravity and ↓ moves the piece up (pixel referee 9/12), no game file changed after the looks and the answer has no
+sentence about the screen; numbers without an expectation are not a judgement. And when the runner would not start
+(a global package is invisible to an ESM import even with `NODE_PATH`), it fell back to a headless script that presses
+two keys and checks nothing, and reported "1/1" — the request said "not headless".
+
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the
 walk used to skip every dot-folder — `.claude/skills` was invisible and plugin

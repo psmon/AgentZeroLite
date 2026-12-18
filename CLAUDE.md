@@ -1053,7 +1053,12 @@ starts prints nothing to hold a report to), and a sibling's `style.css` is not m
 (`WritePrecedent.HasNearName`); from its turns — gemma's single-quoted native call, an argument beside `args`, scenarios
 that check nothing (`TestReport.Assertless`), `AgentLoop.ObserveNudge` on the second reasoning cut-off in a row and a
 wrap-up for a turn that ends on one; measured: the runner started and passed for the first time, `browser_look` was
-never called and a state-only spec passed blocks drawn outside the board — `SeeAndLearnTests`) — both on
+never called and a state-only spec passed blocks drawn outside the board — `SeeAndLearnTests`; cycle 7: a page built and
+verified is not done until it has been seen (`TestReport.UnseenNote`, step `unseen`, twice then a `⚠` fact — asked of
+the turn, whatever path verified it), a spec judging movement by `window.…` values is said so on a runner's run too,
+a change sent instead of the observation owed after two reasoning cut-offs is refused once (`observe-first`),
+`browser_look` names elements drawn outside their container; measured: held, the model looked five times for the first
+time — and changed nothing from what it saw, `SeenBeforeDoneTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh
