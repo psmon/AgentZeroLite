@@ -14,7 +14,8 @@ harness/knowledge/
 ├── _shared/
 │   ├── agentzerolite-architecture.md       # project map every agent anchors against
 │   ├── worktree-detection-signals.md       # which signal says what worktree a tab's agent is in (applied 2026-12-04, still observed)
-│   └── turn-checkpoints.md                 # ADE-4 turn snapshots: shadow git contract, turn boundaries, measured rules, E2E
+│   ├── turn-checkpoints.md                 # ADE-4 turn snapshots: shadow git contract, turn boundaries, measured rules, E2E
+│   └── ms-store-package-flight.md          # MS Store package flight (Insiders): group, flight, upload, testers, no SmartScreen
 ├── tamer/
 │   ├── missions-protocol.md                 # mission file/log contract
 │   ├── agent-origin-reference.md            # AgentWin lookup procedure

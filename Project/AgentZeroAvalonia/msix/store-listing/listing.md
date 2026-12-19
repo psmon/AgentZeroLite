@@ -24,7 +24,15 @@ Your data stays on your PC: no account, no telemetry. The project is open source
 
 Support: psmon@live.co.kr, or open an issue at https://github.com/psmon/AgentZeroLite/issues
 
-## What's new in this version (1.34.0.0 — submission 32)
+## What's new in this version (1.35.0.0 — submission 33)
+Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
+
+- Discord + Cluster: when this PC is a Cluster server and the Discord remote is on, the terminals of the PCs joined to it are in the same Discord lobby, marked with the PC's name. Open one in a thread and use it like this PC's own: read the screen, type, press keys, answer an approval, open a new terminal there. Alerts (waiting for you, finished) come from those PCs too.
+- /az ws now lists the running terminals first, the ones waiting for you on top, and folds the terminals that have not started into one line per workspace.
+- Rename a terminal on another PC from the server: right-click it under REMOTESPACE or Active Sessions and choose Rename, or use the pencil button in the remote view.
+- Starting, resuming, renaming and reading the agent's answer on another PC need that PC updated to this version too; an older one says so instead of failing silently.
+
+## What's new in version 1.34.0.0 (submission 32)
 Paste into Store listings → English → "What's new in this version" (≤ 1500 chars).
 
 - New: Turn history. Right-click a workspace, a worktree or a terminal tab → Turn history. Every agent turn that changed files is listed with the tab that made it, the time and the files, and its diff is one click away.
@@ -239,6 +247,7 @@ Paste into Store listings → English → "What's new in this version" (≤ 1500
 - Resume a Claude Code or Codex conversation when its terminal opens
 - Git worktrees listed under their workspace, including those Claude Code and Codex create
 - Turn history: what each agent turn changed, as a diff, with revert per file or per turn
+- Use your terminals from a Discord channel — and, on a Cluster server, the terminals of the other PCs on your network too
 - No account, no telemetry — settings and history stay on your PC
 - Open source
 

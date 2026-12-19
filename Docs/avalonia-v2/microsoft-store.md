@@ -734,6 +734,30 @@ git으로 워크스페이스 파일의 사본(턴 시작·끝)을 앱 데이터 
 - 작업 트리에 다른 작업(agent-one)의 미커밋 변경이 있어도 릴리스에는 영향이 없다: 릴리스는 태그 커밋에서 CI가 빌드하고, MSIX는
   로컬 빌드지만 `Project/AgentOne`은 Avalonia 호스트가 참조하지 않는다. 릴리스 커밋은 경로를 지정해 따로 만들었다.
 
+### 33차 제출 (1.35.0.0, 2026-12-20) + 첫 패키지 플라이트
+
+내용: **Discord × Cluster** — 클러스터 서버에서 디스코드 로비에 연결된 PC들의 터미널이 함께 나오고 이 PC의 것처럼 다룬다(화면, 입력,
+키, 승인, 새 터미널, 알림), `/az ws`는 실행 중인 터미널을 맨 위에, 서버에서 원격 탭 이름 바꾸기(우클릭 → Rename…). Partner Center
+표기는 Submission 30(ID `1152921505702768905`). GitHub 릴리스 `v0.35.0`(태그 커밋 `b811904`)과 같은 커밋에서 빌드, 패키지
+154.1 MB(161,594,189바이트). stage에 `Agent.Common.dll`의 `ClusterChatTerminals`·`Akka.Cluster.dll`·`Discord.Net.WebSocket.dll`
+있음, `Wasm\remote`·`CaptureViewModel` 없음 확인. 릴리스 워크플로는 제출 전에 끝났다(windows·macos·linux 성공, macOS `.pkg` 포함,
+v0.35.0이 Latest).
+
+**개인정보 처리방침에 문장을 더했다**: 디스코드를 켠 클러스터 서버는 연결된 클라이언트의 이름·탭 상태·스레드로 연 터미널의 화면과
+답변을 소유자의 채널로 보낸다(클라이언트 자신은 디스코드로 아무것도 보내지 않는다), 서버의 요청에 시작·이름 바꾸기·대화 목록·
+마지막 답변이 더해졌다. `doc-v1.72.0`으로 게시(이번에는 **첫 실행에 성공**)하고 라이브 페이지를 확인한 뒤 제출. 새 권한이 없어 인증
+메모는 그대로. 기능 목록에 디스코드·클러스터 한 줄을 더해 17줄.
+
+진행: 9333 Edge는 꺼져 있어 `pw-edge-partner` 프로필로 다시 띄웠고, 로그인은 살아 있었다(로그인 리디렉션이 개요까지 혼자 갔다).
+32차(Submission 29)가 게시돼 있어 **Start update** → Submission 30 초안 → CDP 업로드 약 40초에 `v1.35.0.0, X64` 행 → Save →
+개요 1.35.0.0 Validated, Updated → What's new(864자)와 기능 17줄을 `listing.md`에서 채우고 다시 열어 둘 다 일치 → Submit for
+certification 첫 클릭에 "Update in certification".
+
+**패키지 플라이트(처음, 운영자 요청)**: TestFlight처럼 지정한 Microsoft 계정에만 배포하는 Store 기능. 그룹 **AgentZero insiders**
+(Known user group, `psmon@live.co.kr`) → 플라이트 **Insiders**(순위 2) → 같은 1.35.0.0 MSIX 업로드(중복 오류 없음) → Save →
+**Submit to the Store**(플라이트의 버튼 이름) → 인증 중(플라이트 제출 ID `1152921505702769661`, 통과 즉시 게시). 방법·함정·테스터 쪽
+설치(SmartScreen 경고 없음): `harness/knowledge/_shared/ms-store-package-flight.md`.
+
 ## 참고
 
 - 개인 개발자 무료 등록: <https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer>
