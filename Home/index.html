@@ -192,6 +192,60 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
 /* Remote / Discord — the phone drawing beside its legend; stacked below 900px so the legend is never squeezed into a sliver */
 .rm-wrap{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:30px;align-items:start}
 @media (max-width:900px){ .two,.grid.g2{grid-template-columns:1fr} .rm-wrap{grid-template-columns:minmax(0,1fr);gap:18px} .rm-wrap > .rm-phone{justify-self:center} }
+/* On-device models — the Settings window drawn in HTML from SettingsView.axaml (labels as the app shows them);
+   the nav on the left switches the four pages that download models */
+.st-win{display:grid;grid-template-columns:150px minmax(0,1fr);margin-top:16px;border:1px solid var(--border-accent);border-radius:8px;overflow:hidden;background:#1b1b1f;box-shadow:0 12px 36px rgba(0,0,0,.45);font-size:12.5px}
+.st-nav{background:#202024;border-right:1px solid #2c2c33;padding:10px 0}
+.st-nav .st-cap{font-size:10px;font-weight:700;color:var(--text-dim);padding:2px 14px 8px;letter-spacing:.06em}
+.st-nav button{display:block;width:100%;text-align:left;background:transparent;border:0;border-left:2px solid transparent;color:#bfc3cc;font-family:var(--sans);font-size:12.5px;padding:6px 12px;cursor:pointer}
+.st-nav button.off{color:#6b6f78;cursor:default}
+.st-nav button.on{background:#2a2d3a;border-left-color:var(--cyan);color:#fff}
+.st-nav button:not(.off):hover{color:var(--mint)}
+.st-page{display:none;padding:16px 18px 18px;min-width:0}
+.st-page.on{display:block}
+.st-h1{font-size:17px;font-weight:700;color:#e8e8ee;margin:0 0 6px}
+.st-h2{font-size:10.5px;font-weight:700;letter-spacing:.07em;color:var(--text-dim);margin:14px 0 6px}
+.st-note{font-size:11px;color:var(--text-dim);line-height:1.55;margin:4px 0}
+.st-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:6px 10px;align-items:center;margin:5px 0}
+.st-row > span:first-child{color:#aeb2bb;font-size:12px}
+.st-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.st-dd{border:1px solid #3d3f4a;border-radius:4px;padding:3px 8px;color:#e6e6e6;background:#16161a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.st-dd::after{content:" ▾";color:var(--text-dim)}
+.st-in{border:1px solid #3d3f4a;border-radius:4px;padding:3px 8px;color:#8d919b;background:#16161a;min-width:60px}
+.st-btn{border:1px solid #4a4d5a;border-radius:4px;padding:3px 11px;color:#e6e6e6;background:#2c2e38;white-space:nowrap}
+.st-btn.dl{border-color:var(--cyan);color:#cfe3ff;background:#173250}
+.st-radio::before{content:"◯ ";color:#8d919b}.st-radio.sel::before{content:"◉ ";color:var(--cyan)}
+.st-chk::before{content:"☐ ";color:#8d919b}.st-chk.sel::before{content:"☑ ";color:var(--mint)}
+.st-radio{color:#d0d3da;white-space:nowrap}.st-chk{color:#d0d3da;white-space:normal;min-width:0}
+.st-path{font-family:var(--mono);font-size:10.5px;color:#8d919b;overflow-wrap:anywhere}
+.st-state{font-size:11px;color:var(--cyan)}
+.st-model{border:1px solid #33353f;border-radius:4px;padding:9px 11px;margin:0 0 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.st-model b{color:#e8e8ee;font-weight:600}
+.st-model .sz{color:var(--text-dim);font-size:11px;margin-left:6px}
+.st-model > div{min-width:0}
+.st-model > div:last-child{align-self:start}
+.st-model .use{font-size:11px;color:var(--text-dim)}
+/* model catalog cards — the path row and the "used where" list */
+.md-card .meta{font-family:var(--mono);font-size:11px;color:var(--text-dim);margin:2px 0 8px}
+.md-card ul{margin:8px 0 0;padding-left:18px;color:var(--text-soft);font-size:13px;line-height:1.6}
+.md-card .where{margin-top:8px;font-family:var(--mono);font-size:11px;color:#B5CEA8;background:#0A0A14;border:1px solid var(--border-accent);border-radius:3px;padding:5px 8px;overflow-wrap:anywhere}
+.md-group{margin-top:1.6em;font-size:15px;color:var(--text-primary)}
+.idea{border-left:3px solid var(--magenta);background:var(--bg-card);border-radius:0 6px 6px 0;padding:14px 16px;margin:12px 0}
+.idea h4{margin:0 0 6px;font-size:14.5px;color:var(--text-primary)}
+.idea p,.idea li{color:var(--text-soft);font-size:13.5px;line-height:1.7}
+.idea ol{margin:6px 0 0;padding-left:20px}
+.idea .flow{font-family:var(--mono);font-size:12px;color:var(--mint);margin:8px 0 0;overflow-wrap:anywhere}
+@media (max-width:640px){
+  .st-win{grid-template-columns:minmax(0,1fr)}
+  .st-nav{border-right:0;border-bottom:1px solid #2c2c33;padding:6px;display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .st-nav .st-cap,.st-nav button.off{display:none}
+  .st-nav button{width:auto;flex:none;border-left:0;border-bottom:2px solid transparent;border-radius:3px;padding:6px 10px}
+  .st-nav button.on{border-bottom-color:var(--cyan)}
+  .st-page{padding:12px}
+  .st-row{grid-template-columns:minmax(0,1fr)}
+  .st-row > span:first-child{font-size:11px;color:var(--text-dim)}
+  .st-model{grid-template-columns:minmax(0,1fr)}
+}
 
 /* ─── Responsive ─── */
 /* tablet — light compaction */
@@ -352,6 +406,7 @@ kbd{display:inline-block;padding:0 6px;background:#0F0F1A;color:var(--mint);bord
     <a class="btn" href="#code"><span class="ko">📄 코드 뷰</span><span class="en">📄 Code view</span></a>
     <a class="btn" href="#plugins"><span class="ko">🎬 Agent Stage</span><span class="en">🎬 Agent Stage</span></a>
     <a class="btn" href="#capture"><span class="ko">💬 대화 캡처</span><span class="en">💬 Chat capture</span></a>
+    <a class="btn" href="#models"><span class="ko">🧠 온디바이스 모델</span><span class="en">🧠 On-device models</span></a>
     <a class="btn" href="#cli"><span class="ko">⌨ CLI</span><span class="en">⌨ CLI</span></a>
     <a class="btn" href="#install"><span class="ko">🛠 설치</span><span class="en">🛠 Install</span></a>
   </div>
@@ -705,6 +760,323 @@ login.cs 두 곳을 고쳤습니다.
   <p class="en" style="color:var(--text-dim);font-size:13px">While it captures it uses the mouse wheel and keys in that window (Ctrl+A / Ctrl+C for KakaoTalk), so leave them alone until it ends; a borrowed clipboard is put back. AI mode's desktop control is off by default (Settings → LLM → AGENT LOOP) and every action goes to an audit log. <strong>Windows installer and ZIP only</strong> — the Microsoft Store, macOS and Ubuntu editions leave it out. (The names and messages in the drawing above are made up; the run is on a test Notepad window.)</p>
 </section>
 
+<!-- ═════════════════════ On-device models ═════════════════════ -->
+<section class="section" id="models">
+  <h2 class="ko">🧠 온디바이스 모델 — 설정에서 받아 내 PC에서 돌리기</h2>
+  <h2 class="en">🧠 On-device models — download them in Settings, run them on your PC</h2>
+  <p class="lead ko">AgentZero는 공개 가중치 모델을 <strong>설정 화면에서 버튼 하나로</strong> 받아 내 PC에서 돌립니다. 채팅 LLM, 판단 AI, 음성 인식(귀), 음성 합성(목소리), 소리·그림 분석 모델이 있습니다. 받은 뒤에는 API 키도 네트워크도 필요 없고, 입력한 말과 소리는 PC 밖으로 나가지 않습니다. 모델은 <strong>처음 쓸 때</strong> 불러오고 그 뒤로는 메모리에 둡니다. 시작할 때 미리 불러오는 옵션은 종류마다 따로 있고 기본은 꺼져 있습니다.</p>
+  <p class="lead en">AgentZero downloads open-weight models <strong>with one button in Settings</strong> and runs them on your PC: chat LLMs, a judgement AI, speech recognition (the ear), speech synthesis (the voice) and models that analyse sound and pictures. Once downloaded they need no API key and no network, and what you say or play never leaves the PC. A model loads <strong>the first time something uses it</strong> and then stays in memory; loading at startup is a separate switch per kind, off by default.</p>
+  <p class="ko" style="color:var(--text-dim);font-size:13px">아래 그림은 앱의 설정 화면(<code>SettingsView.axaml</code>)을 같은 문구로 다시 그린 것입니다. 왼쪽 메뉴를 누르면 모델을 받는 네 화면 — <strong>LLM · Decision AI · Voice · Models</strong> — 을 볼 수 있습니다. 로컬 모델은 <strong>Windows</strong>(설치판·ZIP·Microsoft Store)에서 돕니다. macOS와 Ubuntu에서는 AI 모드가 외부(OpenAI 호환) 공급자를 씁니다.</p>
+  <p class="en" style="color:var(--text-dim);font-size:13px">The drawing below redraws the app's Settings screen (<code>SettingsView.axaml</code>) with the same wording. Click the menu on the left to see the four pages that download models — <strong>LLM · Decision AI · Voice · Models</strong>. Local models run on <strong>Windows</strong> (installer, ZIP and Microsoft Store); on macOS and Ubuntu, AI mode uses an external (OpenAI-compatible) provider.</p>
+
+  <div class="st-win" role="group" aria-label="Illustration of AgentZero's Settings window: the LLM, Decision AI, Voice and Models pages, each with a Download button">
+    <div class="st-nav">
+      <div class="st-cap">SETTINGS</div>
+      <button class="off" tabindex="-1">Terminal</button>
+      <button class="off" tabindex="-1">CLI definitions</button>
+      <button class="off" tabindex="-1">Shortcuts</button>
+      <button class="on" data-st="llm">LLM</button>
+      <button data-st="decision">Decision AI</button>
+      <button class="off" tabindex="-1">MCP</button>
+      <button data-st="voice">Voice</button>
+      <button data-st="models">Models</button>
+      <button class="off" tabindex="-1">Notifications</button>
+      <button class="off" tabindex="-1">Budget</button>
+    </div>
+
+    <!-- LLM -->
+    <div class="st-page on" data-st-page="llm">
+      <div class="st-h1">LLM</div>
+      <div class="st-line"><span class="st-radio">External (OpenAI-compatible)</span><span class="st-radio sel">Local (LLamaSharp)</span></div>
+      <div class="st-h2">LOCAL MODEL (WINDOWS)</div>
+      <div class="st-row"><span>Model</span><span class="st-dd">Gemma 4 E4B  (UD-Q4_K_XL, 5.1 GB, function-calling)</span></div>
+      <div class="st-row"><span>Backend</span><span class="st-line"><span class="st-radio">CPU</span><span class="st-radio sel">Vulkan</span><span class="st-dd">GPU 0</span></span></div>
+      <div class="st-row"><span>Context / GPU layers</span><span class="st-line"><span class="st-in">8192</span><span class="st-in">999</span></span></div>
+      <div class="st-row"><span>File</span><span class="st-path">not downloaded — %LOCALAPPDATA%\AgentZeroLite\models\gemma-4-E4B-it-UD-Q4_K_XL.gguf</span></div>
+      <div class="st-line" style="margin-top:10px"><span class="st-btn dl">Download</span><span class="st-btn">Load</span><span class="st-btn">Unload</span></div>
+      <div class="st-line" style="margin-top:8px"><span class="st-chk">Load at startup (in the background; otherwise the first AI-mode request loads it)</span></div>
+      <div class="st-h2">AGENT LOOP (AI MODE)</div>
+      <div class="st-row"><span>Tool chain turns</span><span class="st-in" style="width:80px">12</span></div>
+    </div>
+
+    <!-- Decision AI -->
+    <div class="st-page" data-st-page="decision">
+      <div class="st-h1">Decision AI</div>
+      <div class="st-note">A judgement engine, not a chat model: it is handed a situation and a short list of options and answers with one option and how sure it is (the full distribution).</div>
+      <div class="st-h2">ENGINE</div>
+      <div class="st-line"><span class="st-radio">Off</span><span class="st-radio">Jev (TypeSafe, hosted)</span><span class="st-radio sel">On-device (open weights)</span></div>
+      <div class="st-h2">ON-DEVICE</div>
+      <div class="st-line"><span class="st-dd">Mica v0.5 4B  (IQ4_XS, 2.5 GB, decision model, ko/en)</span><span class="st-btn dl">Download</span><span class="st-chk sel">GPU when available</span></div>
+      <div class="st-note">Trained for System One questions; Korean listed by its author. Use a confidence floor of 0.8.</div>
+      <div class="st-h2">WHEN TO ACT</div>
+      <div class="st-line"><span style="color:#aeb2bb">Confidence floor</span><span class="st-in">0.80</span><span class="st-note" style="margin:0">below it a decision is shown, not acted on</span></div>
+      <div class="st-h2">TRY A QUESTION</div>
+      <div class="st-line"><span class="st-in" style="flex:1">Situation (state)</span></div>
+      <div class="st-line" style="margin-top:5px"><span class="st-in" style="flex:1">name=description; name=description</span><span class="st-btn">Ask</span></div>
+    </div>
+
+    <!-- Voice -->
+    <div class="st-page" data-st-page="voice">
+      <div class="st-h1">Voice</div>
+      <div class="st-h2">SPEECH TO TEXT (EAR)</div>
+      <div class="st-row"><span>Provider</span><span class="st-dd">SherpaStreaming</span></div>
+      <div class="st-row"><span>Streaming model</span><span class="st-line"><span class="st-dd">Nemotron 3.5 ASR · 560 ms (multilingual, punctuated)</span><span class="st-btn dl">Download</span></span></div>
+      <div class="st-row"><span>Endpoint (ms)</span><span class="st-line"><span class="st-in">800</span><span class="st-note" style="margin:0">silence that ends an utterance and sends it</span></span></div>
+      <div class="st-note"><span class="ko">Provider를 바꾸면:</span><span class="en">Other providers:</span> <strong>WhisperLocal</strong> — tiny · small · medium <span class="st-btn dl" style="padding:1px 8px">Download</span> · <strong>CohereTranscribe</strong> — Cohere Transcribe 2 Nano · 14 languages, Korean included <span class="st-btn dl" style="padding:1px 8px">Download</span></div>
+      <div class="st-h2">TEXT TO SPEECH (VOICE)</div>
+      <div class="st-row"><span>Provider</span><span class="st-dd">KittenTTS2</span></div>
+      <div class="st-row"><span>KittenTTS 2</span><span class="st-line"><span class="st-btn dl">Download (~3.3 GB)</span><span class="st-in">…or a folder holding the bundle</span><span class="st-btn">Install</span></span></div>
+      <div class="st-row"><span>Device</span><span class="st-line"><span class="st-dd">Auto</span><span class="st-note" style="margin:0">GPU ≈ real time · CPU is several times slower</span></span></div>
+      <div class="st-note"><strong>Supertonic</strong> → <span class="st-btn dl" style="padding:1px 8px">Download model</span></div>
+      <div class="st-h2">LOAD AT STARTUP</div>
+      <div class="st-line"><span class="st-chk">Voice output (the TTS chosen above)</span></div>
+      <div class="st-line"><span class="st-chk">Voice input (local Whisper or the streaming model)</span></div>
+      <div class="st-h2">TEST</div>
+      <div class="st-line"><span class="st-btn">▶ Speak</span><span class="st-btn">⟲ Round trip</span><span class="st-btn">■ Stop</span><span class="st-btn">🎙 Listen live</span></div>
+    </div>
+
+    <!-- Models -->
+    <div class="st-page" data-st-page="models">
+      <div class="st-h1">On-device models</div>
+      <div class="st-note">What the Plugins page's voice note, live music and vision run on. Shared with the Windows host (%LOCALAPPDATA%\AgentZeroLite\models): a model either host downloaded is found by both.</div>
+      <div class="st-model" style="margin-top:10px">
+        <div><b>AST AudioSet</b><span class="sz">~347 MB</span><div class="use">Agent Band live music (music.*) — 527 sound classes</div><div class="st-path">…\AgentZeroLite\models\ast-audioset</div><div class="st-state">not downloaded</div></div>
+        <div><span class="st-btn dl">Download</span></div>
+      </div>
+      <div class="st-model">
+        <div><b>Florence-2</b><span class="sz">~1.1 GB</span><div class="use">Agent Band vision (vision.analyze, mp3 cover gender)</div><div class="st-path">…\AgentZeroLite\models\florence2</div><div class="st-state">not downloaded</div></div>
+        <div><span class="st-btn dl">Download</span></div>
+      </div>
+      <div class="st-model">
+        <div><b>Sherpa diarization</b><span class="sz">~46 MB</span><div class="use">Voice Note speaker labels — pyannote segmentation 3.0 + 3D-Speaker embedding</div><div class="st-path">…\AgentZeroLite\models\sherpa-diarization</div><div class="st-state">not downloaded</div></div>
+        <div><span class="st-btn dl">Download</span></div>
+      </div>
+      <div class="st-line"><span class="st-chk">Speaker labels in voice notes (Sherpa diarization)</span><span class="st-btn">Re-check</span></div>
+    </div>
+  </div>
+  <p class="caption ko" style="margin-top:8px">다운로드는 진행 막대와 취소 버튼이 붙고, 끊기면 이어 받습니다. KittenTTS 2는 파일마다 SHA-256을 확인한 뒤에야 설치합니다. 인터넷이 없는 PC에는 받아 둔 폴더에서 <strong>Install</strong>로 들여옵니다.</p>
+  <p class="caption en" style="margin-top:8px">Downloads show a progress bar and a Cancel button, and resume when interrupted. KittenTTS 2 checks every file's SHA-256 before installing it; on a PC without internet, <strong>Install</strong> brings the bundle in from a folder.</p>
+
+  <h3 class="ko">모델 소개 — 무엇이고, AgentZero 어디에서 쓰나</h3>
+  <h3 class="en">The models — what each one is and where AgentZero uses it</h3>
+
+  <h4 class="md-group ko">💬 채팅 LLM — 설정 → LLM → Local (LLamaSharp)</h4>
+  <h4 class="md-group en">💬 Chat LLMs — Settings → LLM → Local (LLamaSharp)</h4>
+  <div class="grid">
+    <div class="card accent-cyan md-card">
+      <span class="tag">LLM · DEFAULT</span>
+      <h4>Gemma 4 E4B</h4>
+      <div class="meta">UD-Q4_K_XL · 5.1 GB · GGUF · function-calling</div>
+      <p class="ko">Google Gemma 4의 4B급 모델로, 기본값입니다. 도구 호출을 할 수 있어 AI 모드가 터미널을 읽고, 입력을 보내고, 기다리는 일을 이 모델로 해냅니다. 한국어로 대화할 수 있습니다.</p>
+      <p class="en">Google's Gemma 4 in its 4B-class size, and the default. It can call tools, so AI mode reads terminals, sends input and waits with it alone. It converses in Korean.</p>
+    </div>
+    <div class="card accent-cyan md-card">
+      <span class="tag">LLM · LIGHT</span>
+      <h4>Gemma 4 E2B</h4>
+      <div class="meta">UD-Q4_K_XL · 3.2 GB · GGUF</div>
+      <p class="ko">더 작고 빠른 Gemma 4입니다. 메모리나 GPU가 넉넉하지 않은 PC에 맞습니다.</p>
+      <p class="en">A smaller, faster Gemma 4 for PCs short on memory or GPU.</p>
+    </div>
+    <div class="card accent-cyan md-card">
+      <span class="tag">LLM · TOOLS</span>
+      <h4>Nemotron Nano 8B v1</h4>
+      <div class="meta">UD-Q4_K_XL · 5.0 GB · GGUF · Llama 3.1</div>
+      <p class="ko">NVIDIA의 Llama 3.1 기반 8B 모델입니다. 도구 호출을 기본으로 지원합니다.</p>
+      <p class="en">NVIDIA's 8B model on Llama 3.1, with native tool-calling.</p>
+    </div>
+  </div>
+  <p class="ko" style="color:var(--text-soft);font-size:13.5px"><strong>쓰는 곳:</strong> 🤖 AgentBot의 <strong>AI 모드</strong>(터미널 읽기·보내기·에이전트 사이 전달, MCP 도구, 데스크톱 제어), <code>-cli bot-ask</code>, ⌚ 스마트워치 AskBot의 두뇌. Backend는 CPU와 <strong>Vulkan</strong>(GPU) 중에서 고릅니다. <strong>Load</strong>를 누르지 않아도 첫 AI 모드 요청이 모델을 불러옵니다.</p>
+  <p class="en" style="color:var(--text-soft);font-size:13.5px"><strong>Used by:</strong> 🤖 AgentBot's <strong>AI mode</strong> (reading and driving terminals, relaying between agents, MCP tools, desktop control), <code>-cli bot-ask</code>, and the ⌚ smartwatch AskBot's brain. The backend is CPU or <strong>Vulkan</strong> (GPU). You do not have to press <strong>Load</strong>: the first AI-mode request loads the model.</p>
+
+  <h4 class="md-group ko">⚖ 판단 AI — 설정 → Decision AI → On-device</h4>
+  <h4 class="md-group en">⚖ Judgement AI — Settings → Decision AI → On-device</h4>
+  <div class="grid">
+    <div class="card accent-magenta md-card">
+      <span class="tag">DECISION · SYSTEM ONE</span>
+      <h4>Mica v0.5 4B</h4>
+      <div class="meta">IQ4_XS · 2.5 GB · GGUF · Apache-2.0 · ko/en</div>
+      <p class="ko">대화하는 모델이 아니라 <strong>판단하는</strong> 모델입니다. 상황과 질문, 선택지(최대 16개)를 주면 하나를 고르고, 얼마나 확신하는지 전체 분포와 함께 돌려줍니다. 계산은 llama.cpp 정방향 패스 한 번입니다. 38개 시험 문항(28개 한국어)에서 37개를 맞혔고, 확신 기준 0.8 이상에서는 틀린 행동이 하나도 없었습니다.</p>
+      <p class="en">Not a model that talks but one that <strong>judges</strong>: give it a situation, a question and up to 16 options, and it picks one and returns how sure it is, with the whole distribution, in a single llama.cpp forward pass. On 38 test cases (28 in Korean) it got 37 right, and at a confidence floor of 0.8 it took no wrong action.</p>
+    </div>
+  </div>
+  <p class="ko" style="color:var(--text-soft);font-size:13.5px"><strong>쓰는 곳:</strong> 설정 → Decision AI → <em>TRY A QUESTION</em>, 그리고 GUI 없이 도는 <code>-cli decide ask | test | bench</code>. 승인·라우팅처럼 정해진 선택지 중 하나를 고르는 판단을 맡습니다. 확신이 기준보다 낮으면 행동하지 않고 결과만 보여 줍니다.</p>
+  <p class="en" style="color:var(--text-soft);font-size:13.5px"><strong>Used by:</strong> Settings → Decision AI → <em>TRY A QUESTION</em>, and <code>-cli decide ask | test | bench</code>, which run without the GUI. It takes judgements that pick from a fixed set of options, such as approvals and routing; below the confidence floor a decision is shown, not acted on.</p>
+
+  <h4 class="md-group ko">👂 귀 (음성 인식) — 설정 → Voice → SPEECH TO TEXT</h4>
+  <h4 class="md-group en">👂 The ear (speech to text) — Settings → Voice → SPEECH TO TEXT</h4>
+  <div class="grid">
+    <div class="card accent-yellow md-card">
+      <span class="tag">STREAMING · OFFICIAL</span>
+      <h4>Nemotron 3.5 ASR streaming 0.6B</h4>
+      <div class="meta">560 ms / 160 ms · ~455 MB · int8 ONNX (sherpa-onnx)</div>
+      <p class="ko">NVIDIA의 스트리밍 음성 인식 모델로, 공식 귀입니다. <strong>말하는 동안</strong> 글자가 나오고, 다국어(한국어 포함)를 문장부호와 함께 적습니다. 말을 멈추면(기본 800 ms) 한 문장이 끝난 것으로 보고 보냅니다.</p>
+      <p class="en">NVIDIA's streaming recogniser and the official ear: text appears <strong>while you speak</strong>, multilingual (Korean included) and punctuated; a pause (800 ms by default) ends the utterance and sends it.</p>
+    </div>
+    <div class="card accent-yellow md-card">
+      <span class="tag">BATCH · 14 LANGUAGES</span>
+      <h4>Cohere Transcribe 2 Nano</h4>
+      <div class="meta">450 M · ~492 MB · int8 ONNX · Apache-2.0 · CPU</div>
+      <p class="ko">말이 <strong>끝난 뒤</strong> 한 번에 받아 적는 모델입니다. 한국어를 포함한 14개 언어를 문장부호와 함께 적습니다. CPU에서 25.8초짜리 한국어를 약 0.95초에 적었습니다.</p>
+      <p class="en">Transcribes an utterance <strong>once it ends</strong>: 14 languages with Korean, punctuated. On a CPU it wrote 25.8 s of Korean in about 0.95 s.</p>
+    </div>
+    <div class="card accent-yellow md-card">
+      <span class="tag">BATCH · CLASSIC</span>
+      <h4>Whisper (tiny · small · medium)</h4>
+      <div class="meta">ggml · ~75 MB / ~466 MB / ~1.5 GB · Whisper.net · Vulkan or CPU</div>
+      <p class="ko">익숙한 OpenAI Whisper를 Whisper.net으로 돌립니다. GPU(Vulkan)를 쓸 수 있으면 쓰고, 안 되면 CPU로 돌아갑니다.</p>
+      <p class="en">The familiar OpenAI Whisper on Whisper.net; it uses the GPU (Vulkan) when it can and falls back to the CPU.</p>
+    </div>
+    <div class="card accent-yellow md-card">
+      <span class="tag">STREAMING · KOREAN</span>
+      <h4>Zipformer Korean</h4>
+      <div class="meta">~400 MB · ONNX (sherpa-onnx)</div>
+      <p class="ko">한국어 전용 스트리밍 모델로, 더 가벼운 대안입니다. 문장부호는 붙이지 않습니다.</p>
+      <p class="en">A lighter Korean-only streaming alternative, without punctuation.</p>
+    </div>
+  </div>
+  <p class="ko" style="color:var(--text-soft);font-size:13.5px"><strong>쓰는 곳:</strong> AgentBot 입력창의 🎙(말하면서 받아 적기), 설정 → Voice의 <em>🎙 Listen live</em>·<em>⟲ Round trip</em>, ⌚ 스마트워치의 음성 질문.</p>
+  <p class="en" style="color:var(--text-soft);font-size:13.5px"><strong>Used by:</strong> the 🎙 in AgentBot's input box (text while you talk), Settings → Voice's <em>🎙 Listen live</em> and <em>⟲ Round trip</em>, and the ⌚ smartwatch's voice questions.</p>
+
+  <h4 class="md-group ko">🗣 목소리 (음성 합성) — 설정 → Voice → TEXT TO SPEECH</h4>
+  <h4 class="md-group en">🗣 The voice (text to speech) — Settings → Voice → TEXT TO SPEECH</h4>
+  <div class="grid">
+    <div class="card accent-magenta md-card">
+      <span class="tag">TTS · MULTILINGUAL</span>
+      <h4>KittenTTS 2</h4>
+      <div class="meta">1.7 B speech LM · ~3.3 GB · GGUF + ONNX · Windows</div>
+      <p class="ko">KittenML의 음성 언어 모델로, 한국어를 포함해 여러 언어를 말합니다. 앱에 이미 들어 있는 llama.cpp(Vulkan)와 ONNX Runtime으로 돌립니다. 원본에는 이렇게 변환된 꾸러미가 없어서 AgentZero가 자체 GitHub Release에서 직접 배포합니다. GPU로 약 6초 분량의 한국어를 약 10–11초에 만듭니다.</p>
+      <p class="en">KittenML's speech language model, multilingual with Korean, run on the llama.cpp (Vulkan) and ONNX Runtime the app already ships. The converted bundle exists nowhere upstream, so AgentZero serves it from its own GitHub Release. About 6 s of Korean takes about 10–11 s on a GPU.</p>
+    </div>
+    <div class="card accent-magenta md-card">
+      <span class="tag">TTS · LIGHT</span>
+      <h4>Supertonic</h4>
+      <div class="meta">~0.4 GB · ONNX</div>
+      <p class="ko">빠르고 가벼운 ONNX 음성 합성입니다. 목소리, 언어, 단계 수, 속도를 고를 수 있습니다.</p>
+      <p class="en">A fast, light ONNX voice: pick the voice, language, steps and speed.</p>
+    </div>
+  </div>
+  <p class="ko" style="color:var(--text-soft);font-size:13.5px"><strong>쓰는 곳:</strong> 설정 → Voice의 <em>▶ Speak</em>, ⌚ 스마트워치의 대답(워치 스피커로 낼지 PC 스피커로 낼지 질문마다 고름).</p>
+  <p class="en" style="color:var(--text-soft);font-size:13.5px"><strong>Used by:</strong> Settings → Voice's <em>▶ Speak</em>, and the ⌚ smartwatch's answers (spoken on the watch or on the PC, chosen per question).</p>
+
+  <h4 class="md-group ko">🎵 소리 · 그림 분석 — 설정 → Models</h4>
+  <h4 class="md-group en">🎵 Sound and picture analysis — Settings → Models</h4>
+  <div class="grid">
+    <div class="card accent-cyan md-card">
+      <span class="tag">AUDIO · 527 CLASSES</span>
+      <h4>AST AudioSet</h4>
+      <div class="meta">~347 MB · ONNX · Audio Spectrogram Transformer</div>
+      <p class="ko">소리를 멜 스펙트로그램으로 바꿔 AudioSet의 527가지 소리 분류(악기, 장르, 노래, 박수…)로 알아봅니다. <strong>Agent Band</strong> 플러그인이 PC에서 나는 소리(루프백)나 마이크 소리를 실시간으로 인식할 때 씁니다.</p>
+      <p class="en">Turns sound into a mel spectrogram and recognises it among AudioSet's 527 classes (instruments, genres, singing, applause…). The <strong>Agent Band</strong> plugin uses it to recognise what the PC is playing (loopback) or the microphone hears, live.</p>
+    </div>
+    <div class="card accent-cyan md-card">
+      <span class="tag">VISION</span>
+      <h4>Florence-2</h4>
+      <div class="meta">~1.1 GB · ONNX</div>
+      <p class="ko">Microsoft의 비전 모델입니다. Agent Band의 <code>vision.analyze</code>(화면·앨범 커버 설명)에 씁니다.</p>
+      <p class="en">Microsoft's vision model, behind Agent Band's <code>vision.analyze</code> (describing a frame or an album cover).</p>
+    </div>
+    <div class="card accent-cyan md-card">
+      <span class="tag">SPEAKERS</span>
+      <h4>Sherpa diarization</h4>
+      <div class="meta">~46 MB · pyannote segmentation 3.0 + 3D-Speaker</div>
+      <p class="ko">누가 말했는지 가릅니다. <strong>Voice Note</strong> 플러그인의 받아쓰기에 화자 이름표(화자 1, 화자 2…)를 붙입니다.</p>
+      <p class="en">Tells speakers apart: the <strong>Voice Note</strong> plugin labels its transcript by speaker (speaker 1, speaker 2…).</p>
+    </div>
+  </div>
+
+  <h3 class="ko">받은 뒤 — 모델이 놓이는 곳</h3>
+  <h3 class="en">After the download — where each model lives</h3>
+  <p class="ko" style="color:var(--text-soft)">모든 모델은 한 폴더 아래 모입니다. Windows 설치판·ZIP과 개발 빌드가 이 폴더를 함께 쓰므로, 한 번 받은 모델을 다시 받지 않습니다. <span style="color:var(--text-dim)">(Microsoft Store판은 같은 경로가 패키지 전용 저장소로 가상화되어 따로 보관됩니다.)</span></p>
+  <p class="en" style="color:var(--text-soft)">Every model lands under one folder, shared by the Windows installer/ZIP and development builds, so a model is downloaded once. <span style="color:var(--text-dim)">(The Microsoft Store edition keeps the same path virtualised inside its package's private store.)</span></p>
+  <table class="cmd-table matrix">
+    <thead><tr><th class="ko">모델</th><th class="en">Model</th><th class="ko">경로</th><th class="en">Path</th></tr></thead>
+    <tbody>
+      <tr><td>Gemma 4 E4B · E2B · Nemotron Nano 8B · Mica 4B</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\*.gguf</code><br><span style="color:var(--text-dim);font-size:12px">gemma-4-E4B-it-UD-Q4_K_XL.gguf · gemma-4-E2B-it-UD-Q4_K_XL.gguf · Llama-3.1-Nemotron-Nano-8B-v1-UD-Q4_K_XL.gguf · mica-v0.5-4b-IQ4_XS.gguf</span></td></tr>
+      <tr><td>Nemotron 3.5 ASR · Zipformer Korean</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\streaming-stt\&lt;model&gt;\</code></td></tr>
+      <tr><td>Cohere Transcribe 2 Nano</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\offline-stt\sherpa-onnx-cohere-transcribe-2.0-nano-int8\</code></td></tr>
+      <tr><td>Whisper</td><td><code>%USERPROFILE%\.ollama\models\agentzero\whisper\ggml-&lt;size&gt;.bin</code></td></tr>
+      <tr><td>KittenTTS 2</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\kittentts2\kittentts2-agentzero-v1\</code> <span style="color:var(--text-dim);font-size:12px">(manifest.json: sizes + SHA-256)</span></td></tr>
+      <tr><td>Supertonic</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\supertonic\</code></td></tr>
+      <tr><td>AST AudioSet</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\ast-audioset\model.onnx</code></td></tr>
+      <tr><td>Florence-2</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\florence2\</code></td></tr>
+      <tr><td>Sherpa diarization</td><td><code>%LOCALAPPDATA%\AgentZeroLite\models\sherpa-diarization\</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="ko">따로 도는 에이전트도 같은 모델을 쓴다</h3>
+  <h3 class="en">Agents running on their own can use the same models</h3>
+  <p class="lead ko">받은 모델은 AgentZero 화면 안에서만 쓰이지 않습니다. 탭에서 도는 Claude Code·Codex나 별도 CLI 에이전트 <strong>agent-one</strong>도 같은 파일을 씁니다. 방법은 두 가지입니다. 하나는 AgentZero의 명령줄을 도구처럼 부르는 것이고, 다른 하나는 GGUF 파일을 OpenAI 호환 서버로 띄워 연결하는 것입니다. 위 경로를 에이전트에게 한 번 알려 주면 됩니다(<code>-cli help agentzero</code>가 에이전트용 안내서입니다).</p>
+  <p class="lead en">Downloaded models are not only for AgentZero's own screens. Claude Code and Codex in its tabs, or the stand-alone CLI agent <strong>agent-one</strong>, can use the same files in two ways: call AgentZero's command line as a tool, or serve a GGUF file as an OpenAI-compatible server and point the agent at it. Tell the agent the paths above once (<code>-cli help agentzero</code> is the guide written for agents).</p>
+<pre><code><span class="ko"># ⚖ 판단 — GUI 없이, JSON 한 개(선택 · 확신도 · 분포)</span><span class="en"># ⚖ Judge — no GUI needed, one JSON object (choice · confidence · distribution)</span>
+AgentZeroLite.exe -cli decide ask --engine local --question "Approve this command?" --options "approve=safe to run;ask=needs a person" --state "git push --force to main"
+
+<span class="ko"># 🗣 / 👂 목소리와 귀 — 설치 폴더의 wearable\ 호스트 (Windows 설치판 · ZIP)</span><span class="en"># 🗣 / 👂 Voice and ear — the wearable\ host in the install folder (Windows installer · ZIP)</span>
+AgentZeroWearable.exe --speak "안녕하세요" --out hello.wav          <span class="ko"># 설정의 목소리로 WAV 만들기</span><span class="en"># a WAV in the voice from Settings</span>
+AgentZeroWearable.exe --hear hello.wav --lang ko                   <span class="ko"># 설정의 귀로 받아 적기</span><span class="en"># transcribe with the ear from Settings</span>
+AgentZeroWearable.exe --stt CohereTranscribe --hear take.wav       <span class="ko"># 이번 한 번만 Cohere로</span><span class="en"># Cohere for this one run</span>
+AgentZeroWearable.exe --hear-stream take.wav                       <span class="ko"># 스트리밍 모델(Nemotron)로</span><span class="en"># through the streaming model (Nemotron)</span>
+
+<span class="ko"># 💬 LLM — 받은 GGUF를 llama.cpp 서버나 LM Studio로 띄워 OpenAI 호환 엔드포인트로</span><span class="en"># 💬 LLM — serve the downloaded GGUF with a llama.cpp server or LM Studio as an OpenAI-compatible endpoint</span>
+llama-server -m "%LOCALAPPDATA%\AgentZeroLite\models\gemma-4-E4B-it-UD-Q4_K_XL.gguf" --port 8080
+agent-one config set provider openai
+agent-one config set baseUrl http://127.0.0.1:8080/v1</code></pre>
+  <p class="ko" style="color:var(--text-dim);font-size:13px">설치판의 실행 파일은 <code>%LOCALAPPDATA%\Programs\AgentZeroLite\</code>에 있고, wearable 호스트는 그 아래 <code>wearable\AgentZeroWearable.exe</code>입니다. 이 호스트는 Microsoft Store판에는 들어 있지 않습니다. agent-one의 판단 명령(<code>agent-one decide</code>)은 호스팅된 Jev를 씁니다. 판단까지 온디바이스로 하려면 위의 <code>-cli decide ask --engine local</code>을 부르면 됩니다.</p>
+  <p class="en" style="color:var(--text-dim);font-size:13px">The installer puts the executable in <code>%LOCALAPPDATA%\Programs\AgentZeroLite\</code>, with the wearable host under it at <code>wearable\AgentZeroWearable.exe</code>; the Microsoft Store edition does not include that host. agent-one's own <code>agent-one decide</code> uses the hosted Jev; to keep judgement on the device too, call <code>-cli decide ask --engine local</code> above.</p>
+
+  <h3 class="ko">🎼 음악 제작 보조로 들여오기 — 음성·음향 모델 조합</h3>
+  <h3 class="en">🎼 Bring them in as music-making aids — voice and sound models combined</h3>
+  <p class="lead ko">귀·목소리·소리 분석·LLM·판단 AI는 모두 내 PC에서 돌고, 위의 명령줄로 에이전트가 부를 수 있습니다. 그래서 이 모델들을 이어 붙이면 작곡·작사를 돕는 도구로 들여올 수 있습니다. 아래는 지금 있는 모델로 짤 수 있는 흐름입니다. 완성된 단일 기능이 아니라, 탭의 에이전트나 플러그인으로 들여오는 레시피입니다.</p>
+  <p class="lead en">The ear, the voice, sound analysis, the LLM and the judgement AI all run on your PC, and an agent can call them through the command lines above. Chained together, they can be brought in as tools that help with writing music and lyrics. These are flows the current models support — recipes to bring in through an agent in a tab or a plugin, not a single finished feature.</p>
+
+  <div class="idea">
+    <h4 class="ko">✍ 음에 맞춰 가사 쓰기</h4>
+    <h4 class="en">✍ Lyrics that fit the melody</h4>
+    <ol class="ko">
+      <li>멜로디를 "라라라"로 흥얼거리거나 가이드 보컬을 녹음합니다.</li>
+      <li><strong>귀</strong>(Whisper · Cohere · Nemotron)가 받아 적어 구절마다 음절 수와 길이를 셉니다.</li>
+      <li><strong>LLM</strong>(Gemma 4)이 주제와 분위기에 맞춰, 구절마다 같은 음절 수로 가사 후보를 씁니다.</li>
+      <li><strong>판단 AI</strong>(Mica)가 후보 중 음절이 맞고 주제에 맞는 것을 확신도와 함께 고릅니다.</li>
+      <li><strong>목소리</strong>(KittenTTS 2 · Supertonic)가 가사를 읽어 길이와 발음을 귀로 확인하게 합니다.</li>
+    </ol>
+    <ol class="en">
+      <li>Hum the melody as "la la la", or record a guide vocal.</li>
+      <li>The <strong>ear</strong> (Whisper · Cohere · Nemotron) transcribes it, and each phrase's syllables and length are counted.</li>
+      <li>The <strong>LLM</strong> (Gemma 4) writes lyric candidates for the theme and mood, the same syllable count per phrase.</li>
+      <li>The <strong>judgement AI</strong> (Mica) picks the candidate that fits the syllables and the theme, with its confidence.</li>
+      <li>The <strong>voice</strong> (KittenTTS 2 · Supertonic) reads the lyrics back so you hear the length and pronunciation.</li>
+    </ol>
+    <div class="flow">🎙 guide.wav → --hear → syllables → Gemma 4 → candidates → decide ask → --speak → lyrics.wav</div>
+  </div>
+
+  <div class="idea">
+    <h4 class="ko">🔍 음악 분석</h4>
+    <h4 class="en">🔍 Music analysis</h4>
+    <ul class="ko">
+      <li><strong>AST AudioSet</strong> — 곡이나 테이크마다 악기, 장르, 노래 여부를 527개 분류의 점수로 태그합니다. Agent Band로는 지금 PC에서 나는 소리를 실시간으로 봅니다.</li>
+      <li><strong>귀</strong> — 보컬 테이크를 받아 적어, 생성된 곡의 가사가 의도한 가사와 맞는지 대조합니다.</li>
+      <li><strong>Sherpa diarization</strong> — 듀엣이나 합창 녹음에서 목소리가 누구 것인지 가릅니다.</li>
+      <li><strong>Florence-2</strong> — 앨범 커버나 뮤직비디오 프레임을 설명합니다.</li>
+      <li><strong>판단 AI</strong> — 여러 테이크의 분석 결과를 선택지로 넘기면 가장 나은 테이크를 확신도와 함께 고릅니다.</li>
+    </ul>
+    <ul class="en">
+      <li><strong>AST AudioSet</strong> — tags each song or take with instruments, genre and singing as scores over 527 classes; Agent Band shows what the PC is playing, live.</li>
+      <li><strong>The ear</strong> — transcribes a vocal take, to check a generated song's lyrics against the intended ones.</li>
+      <li><strong>Sherpa diarization</strong> — tells the voices apart in a duet or a choir recording.</li>
+      <li><strong>Florence-2</strong> — describes an album cover or a music-video frame.</li>
+      <li><strong>The judgement AI</strong> — given several takes' analyses as options, picks the best one with its confidence.</li>
+    </ul>
+    <p class="ko" style="margin-top:8px">오래 걸리는 분석과 렌더는 Agent Stage의 <a href="#plugins">Monitor 페이지</a>에 진행률 카드로 뜹니다. 그 화면에 보이는 테이크 분석과 MV 렌더가 이런 작업입니다.</p>
+    <p class="en" style="margin-top:8px">Long analyses and renders show up as progress cards on Agent Stage's <a href="#plugins">Monitor page</a> — the take analyses and MV render in that screenshot are jobs of this kind.</p>
+  </div>
+
+  <div class="idea" style="border-left-color:var(--cyan)">
+    <h4 class="ko">🧠 LLM과 판단 AI까지 온디바이스로</h4>
+    <h4 class="en">🧠 The LLM and the judgement AI on the device too</h4>
+    <p class="ko">AgentZero의 에이전트(AI 모드, 워치의 두뇌)는 클라우드 API 대신 <strong>로컬 LLM</strong>으로 돌 수 있고, 판단은 <strong>로컬 판단 AI</strong>에 맡길 수 있습니다. 대화하는 모델(Gemma 4)과 고르는 모델(Mica)을 따로 두기 때문에, 작은 모델로도 "말"과 "판단"을 나눠 맡길 수 있습니다. 키 없이, 오프라인에서, 내 데이터가 PC 밖으로 나가지 않습니다.</p>
+    <p class="en">AgentZero's agents (AI mode, the watch's brain) can run on a <strong>local LLM</strong> instead of a cloud API, and hand their judgements to the <strong>local judgement AI</strong>. Because the model that talks (Gemma 4) and the model that picks (Mica) are separate, even small models can split "speaking" from "judging" — with no key, offline, and without your data leaving the PC.</p>
+  </div>
+</section>
+
 <!-- ═════════════════════ CLI ═════════════════════ -->
 <section class="section" id="cli">
   <h2 class="ko">⌨ 어떤 셸에서든 스크립트로</h2>
@@ -904,6 +1276,19 @@ dotnet build Project/AgentZeroAvalonia/AgentZeroAvalonia.csproj -c Release</code
   // ─── Screenshots open full size ─────────────────────────────────
   document.querySelectorAll('.shot img, .hero-card img').forEach(function(img){
     img.addEventListener('click', function(){ window.open(img.src, '_blank', 'noopener'); });
+  });
+})();
+
+(function(){
+  // ─── On-device models: the Settings drawing's menu switches its pages ───
+  document.querySelectorAll('.st-win').forEach(function(win){
+    win.querySelectorAll('.st-nav button[data-st]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var key = btn.getAttribute('data-st');
+        win.querySelectorAll('.st-nav button[data-st]').forEach(function(b){ b.classList.toggle('on', b === btn); });
+        win.querySelectorAll('.st-page').forEach(function(p){ p.classList.toggle('on', p.getAttribute('data-st-page') === key); });
+      });
+    });
   });
 })();
 
