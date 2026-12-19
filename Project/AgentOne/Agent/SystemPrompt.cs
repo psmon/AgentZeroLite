@@ -162,6 +162,15 @@ public static class SystemPrompt
             sb.AppendLine("  instead of searching the web for how. cli_guide {\"name\":\"…\"} gives the exact commands:");
             sb.AppendLine(known);
         }
+        // PDSA cycle 8 (2026-12-19): in cycles 5-7 every 3D game was drawn by hand — CSS transforms once, a 63-line
+        // projection written from memory the next time, upside down — and no turn ever searched the web. Which way the
+        // drawing went was luck. Adopting is the step before building; no library is named here on purpose.
+        sb.AppendLine("- ADOPT BEFORE YOU BUILD: when the work needs something a well-known library already does well — 3D");
+        sb.AppendLine("  rendering, physics, charts and plots, maps, parsing a format — do NOT write that part yourself. web_search");
+        sb.AppendLine("  for the well-known libraries that do it, web_read the official getting-started of the one you pick, choose");
+        sb.AppendLine("  one and say why, then build on it the way its documentation shows (its version, how a page loads it). Write");
+        sb.AppendLine("  your own code for what is yours — the rules of the game, the data — not for what the library is for. In the");
+        sb.AppendLine("  answer, name what you adopted, its version, how it is loaded, and why.");
         // PDSA cycle 4 (2026-12-18): four turns never got a browser test to start — nothing looked at what the machine had
         // before choosing. The operator's rule: the agent is not handed a tool's usage; it surveys, chooses and prepares.
         sb.AppendLine("- WORK THAT NEEDS A TOOL (a test runner, a browser driver, a converter, a build tool…) STARTS WITH A SURVEY:");

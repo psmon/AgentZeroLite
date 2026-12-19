@@ -238,6 +238,13 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
         bool actedInBrowser = false, lookedAtScreen = false, lookChecked = false;
         // Notes a test run earns from its own spec and output (TestReport.AssertlessNote, ReopenedWindowNote).
         var observeOwed = false;
+        // Research on the web this turn (LibraryAdoption): counted up to the first write and said there; a request that
+        // needs what a well-known library does gets a note on its first page file written with no research; a page that
+        // loads a library nothing this turn read about holds the answer once. PDSA cycle 8.
+        int webSearches = 0, webReads = 0, searchTries = 0, readTries = 0;
+        bool firstWriteSeen = false, handmadeNoted = false, libraryChecked = false;
+        var readSources = new List<string>();
+        var adoptArea = LibraryAdoption.Area(Request ?? userPrompt);
         // A page built and verified this turn must have been SEEN — browser_look, or a passing test that reads pixels —
         // whatever path the verification took (TestReport.UnseenNote). Held twice at most, then said with the answer.
         var pixelTestPassed = false;
@@ -549,6 +556,18 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     continue;
                 }
 
+                // A page that loads a library this turn never read about: its documentation first. Once.
+                if (!libraryChecked && Root is not null && wrote.Count > 0
+                    && LibraryAdoption.Unread(LibraryAdoption.Loaded(Root, wrote), readSources) is { Count: > 0 } unreadLibs)
+                {
+                    libraryChecked = true;
+                    var unreadNote = LibraryAdoption.UnreadNote(unreadLibs);
+                    Emit(steps, step, "unread-library", $"loads {string.Join(", ", unreadLibs)} with no documentation read this turn", ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(unreadNote));
+                    continue;
+                }
+
                 // The same question whatever the path: a page was built and verified (a runner, the browser verbs), and
                 // nothing looked at its pixels. Twice at most — measured, one reminder buys one step.
                 if (unseenHolds < 2 && !lookedAtScreen && !pixelTestPassed && (testCommandRuns > 0 || actedInBrowser)
@@ -856,6 +875,35 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             var shape = !result.Ok && result.Text.Contains("needs a 'path' argument", StringComparison.Ordinal)
                 ? $" · reply shape: {Trim(raw.Replace('\n', ' '), 140)} … {(raw.Length > 200 ? raw[^200..].Replace('\n', ' ') : "")}" : "";
             Emit(steps, step, call.Tool, Summarize(call, result) + shape, result.Ok, stepClock.ElapsedMilliseconds);
+
+            // Tried and answered are counted apart: measured (2026-12-19, PDSA cycle 8, turn A), three searches the service
+            // refused were recorded as "web_search 0" — as if none had been made.
+            if (!result.NotRun && call.Tool == "web_search") searchTries++;
+            if (!result.NotRun && call.Tool == "web_read") readTries++;
+            if (result.Ok && !result.NotRun)
+            {
+                if (call.Tool == "web_search") webSearches++;
+                else if (call.Tool == "web_read" || (call.Tool is "browser_open" or "browser_read" && IsRemoteUrl(call.Arg("url"))))
+                {
+                    webReads++;
+                    readSources.Add(call.Arg("url"));
+                    readSources.Add(Trim(result.Text, 300));
+                }
+            }
+            if (result.Ok && ToolCatalog.IsFileWrite(call.Tool) && call.Arg("path") is { Length: > 0 } researched)
+            {
+                if (!firstWriteSeen)
+                {
+                    firstWriteSeen = true;
+                    Emit(steps, step, "research", $"before the first write: web_search tried {searchTries}, answered {webSearches} · web_read tried {readTries}, answered {webReads}", ok: webSearches + webReads > 0);
+                }
+                if (!handmadeNoted && adoptArea is not null && webSearches + webReads == 0 && searchTries + readTries == 0 && LibraryAdoption.IsPageFile(researched))
+                {
+                    handmadeNoted = true;
+                    runNotes.Add(LibraryAdoption.HandmadeNote(adoptArea, webSearches, webReads));
+                    Emit(steps, step, "handmade", $"{adoptArea} needed and a page file written with no research", ok: false);
+                }
+            }
 
             var guessNote = call.Tool == "run_command" && call.Arg("command") is { Length: > 0 } ran
                 ? GuessNote(ran, CameBackEmpty(result), tried) : null;
@@ -1211,6 +1259,11 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
 
     private static string Normalize(string path) =>
         path.Trim().Trim('`', '"', '\'', '(', ')', ',', ';', ':', '.').Replace('\\', '/').TrimStart('.', '/');
+
+    /// <summary>An http(s) URL that is not this machine: a page of the web, not the page being built.</summary>
+    private static bool IsRemoteUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && !uri.IsLoopback
+        && !uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
 
     private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 3)] + "...";
 

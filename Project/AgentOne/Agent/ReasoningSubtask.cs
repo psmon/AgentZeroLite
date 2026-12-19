@@ -93,9 +93,17 @@ public static partial class ReasoningSubtask
         // PDSA cycle 4/5 (2026-12-18): designs named a test library and its import as if the machine were known; four
         // builds never got the test to start. A plan cannot know what is installed — the assistant can look.
         "You cannot see what is installed on this machine, so do not name a tool, library, package or import line for " +
-        "work that needs one (testing, a browser, 3D, conversion, building): make the step \"survey_tools with keywords " +
+        "work that needs one (testing, a browser, conversion, building): make the step \"survey_tools with keywords " +
         "for <the job>, choose from what is already there, prove it with the smallest example, then build on it\", " +
         "and put that step before the work that depends on it. " +
+        // PDSA cycle 8 (2026-12-19): cycles 5-7 hand-wrote 3D projection each time; the build never searched for a library.
+        "When the work needs what a well-known library does — 3D rendering, physics, charts, maps, parsing a format — " +
+        "the design does NOT implement that part by hand. Its first lines are \"ADOPT:\" followed by the capability to " +
+        "adopt and one step: \"web_search for the well-known libraries that do <capability>, web_read the official " +
+        "getting-started of the chosen one, record its name, version, how the page loads it (a local file or a URL) " +
+        "and why it was chosen\" — then the design builds the rest on top of it (the assistant's own code is the " +
+        "game's or the app's rules, not the rendering math). Do not name the library yourself; it is chosen from " +
+        "what the search finds. " +
         "Plain prose or markdown — no JSON. Do not mention the assistant or this hand-off. " +
         $"If the design hinges on a choice only the user can make — a framework, a storage engine, a structure — begin " +
         $"with one line \"{DecisionMarker}:\" followed by the options as a numbered list, one per line, each a short " +
