@@ -1,6 +1,6 @@
 # AgentZero Lite — Privacy Policy
 
-_Last updated: 2026-12-18._
+_Last updated: 2026-12-20._
 
 Published page: <https://psmon.github.io/AgentZeroLite/Home/privacy-policy.html>
 (this Markdown file is its source — keep the two in step).
@@ -76,7 +76,8 @@ you choose Server or Client and start it**.
 - **Server**: listens on your network (TCP 25520 for the connection, UDP 25521 to answer "is there a server here?").
   It receives, from each client that joined with your cluster key, that computer's name, workspace and tab names, the
   state of its terminals, and the screen text of a terminal you open; it sends the text and keys you type, and requests
-  to open or close a terminal there.
+  to open, start, rename or close a terminal there (and, for an agent's terminal, to list the conversations it can
+  reopen and read the answer it last wrote).
 - **Client**: joins a server you pick or type, and sends it the information above; while joined its window shows who is
   driving it and the last thing done, with a button to leave. A paused client listens on UDP 25522 for the server's wake
   call.
@@ -84,6 +85,10 @@ you choose Server or Client and start it**.
   are signed with it. The server keeps a list of clients it has admitted (name, address, last seen) in
   `cluster-known-nodes.json`, on your computer only. Windows may ask you to allow the app through the firewall when a
   server starts.
+- **With the Discord remote on, a server puts its clients in your Discord lobby too.** Their names, workspace and tab
+  names and states, the screen text of a client's terminal you open in a thread, and the answers its agent writes there
+  go to your Discord channel through your bot, as this computer's own terminals do (above); what the owner writes in
+  that thread is typed into the client's terminal. A client itself sends nothing to Discord.
 
 ## Microphone and system audio
 
