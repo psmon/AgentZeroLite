@@ -1058,7 +1058,16 @@ verified is not done until it has been seen (`TestReport.UnseenNote`, step `unse
 the turn, whatever path verified it), a spec judging movement by `window.…` values is said so on a runner's run too,
 a change sent instead of the observation owed after two reasoning cut-offs is refused once (`observe-first`),
 `browser_look` names elements drawn outside their container; measured: held, the model looked five times for the first
-time — and changed nothing from what it saw, `SeenBeforeDoneTests`) — both on
+time — and changed nothing from what it saw, `SeenBeforeDoneTests`; cycle 8: adopt before building — the workspace route
+keeps `web_search`/`web_read` for research, the system and design prompts say a capability a well-known library does
+(3D, physics, charts, maps) is adopted, not hand-written, with no library named (`Agent/LibraryAdoption`: research
+counted at the first write as step `research`, a page file for such a request written with none noted as `handmade`,
+an answer whose page loads a library nothing this turn read about held once as `unread-library`); measured, two turns
+of the same request: both adopted Three.js with a reason and wrote no projection code, one became the first normal
+Tetris of the cycles (referee 11/12), the other read the official manual and still loaded it from a CDN that cannot
+build that version — a blank page it looked at twice without learning why; every search hit DuckDuckGo's bot check;
+so a bot check is now said as `search REFUSED` with the browser route, and `browser_open`/`browser_look` carry
+`[page errors]` (module scripts re-imported, 400+ responses, errors since the first look), `AdoptBeforeBuildTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh
