@@ -389,15 +389,19 @@ internal static class CliMain
         var verb = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
         if (verb is "help" or "--help" or "-h")
         {
-            Console.WriteLine("Usage: AgentZeroLite -cli discord status | start | stop | open");
-            Console.WriteLine("  status   Whether the bot is connected, what is missing, how many threads are bound, the invite link");
-            Console.WriteLine("  start    Connect on the saved settings (Discord page)");
-            Console.WriteLine("  stop     Disconnect from Discord");
-            Console.WriteLine("  open     Show the Discord page in the GUI");
+            Console.WriteLine("Usage: AgentZeroLite -cli discord status | start | stop | open | lobby | screen <uid> | send <uid> <text> | key <uid> <key>");
+            Console.WriteLine("  status        Whether the bot is connected, what is missing, how many threads are bound, the invite link");
+            Console.WriteLine("  start         Connect on the saved settings (Discord page)");
+            Console.WriteLine("  stop          Disconnect from Discord (the settings stay as saved)");
+            Console.WriteLine("  open          Show the Discord page in the GUI");
+            Console.WriteLine("  lobby         The card /az ws posts (text, lists, buttons) - with a cluster server's clients in it");
+            Console.WriteLine("  screen <uid>  The snapshot a tab's thread gets; a client's tab is <node>~<uid> (from lobby)");
+            Console.WriteLine("  send <uid> <text>   Type a line and Enter, as a message in the tab's thread does");
+            Console.WriteLine("  key <uid> <key>     Press a key (Escape, Interrupt, Enter, UpArrow, DownArrow, Tab, BackTab)");
             Console.WriteLine("The token, server, lobby channel and owner are set on the Discord page (the token is never a CLI argument).");
             return 0;
         }
-        var payload = new System.Text.Json.Nodes.JsonObject { ["command"] = "discord", ["verb"] = verb };
+        var payload = new System.Text.Json.Nodes.JsonObject { ["command"] = "discord", ["verb"] = verb, ["arg"] = string.Join(' ', args.Skip(1)) };
         var reply = client.Send(payload.ToJsonString());
         if (reply is null) return client.NoWait ? 0 : 1;
         Console.WriteLine(reply);
@@ -428,6 +432,7 @@ internal static class CliMain
             Console.WriteLine("  defs <node>                    Server: what a new tab on that client can run (id, name)");
             Console.WriteLine("  new <node> <workspace> <def>   Server: open a terminal there and start it (def = id or name: CMD, PW7, Claude…)");
             Console.WriteLine("  close <node> <uid>             Server: close that terminal (it ends there)");
+            Console.WriteLine("  rename <node> <uid> <name...>  Server: rename that terminal there (the client must be from 2026-12-20 or later)");
             Console.WriteLine("  open                           Show the Cluster page");
             Console.WriteLine("<node> is a node id or name. Internal networks only; the cluster key is never a CLI argument.");
             return 0;
@@ -443,6 +448,7 @@ internal static class CliMain
             case "new": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = string.Join(' ', args.Skip(3)); break;
             case "screen": payload["node"] = At(1); payload["uid"] = At(2); break;
             case "send": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = string.Join(' ', args.Skip(3)); break;
+            case "rename": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = string.Join(' ', args.Skip(3)); break;
             case "key" or "choose": payload["node"] = At(1); payload["uid"] = At(2); payload["arg"] = At(3); break;
         }
         var reply = client.Send(payload.ToJsonString());

@@ -50,16 +50,19 @@ public class ChatGatewayCoreTests : IDisposable
     }
 
     [Fact]
-    public async Task The_lobby_lists_terminals_with_a_picker_blocked_first()
+    public async Task The_lobby_lists_running_terminals_first_blocked_on_top()
     {
         var reply = new FakeReply();
         await _core.OnCommandAsync(new ChatCommand("ws", Owner, Lobby, reply));
         var card = reply.Responses.Single().Message;
-        Assert.Contains("**infra**", card.Text);
-        Assert.Contains("claude", card.Text);
+        // Running ones across workspaces first (blocked on top), then the not-started ones one line per workspace.
+        Assert.Contains("**▶ Active (2)**", card.Text);
+        Assert.Contains("**○ Not started (2)**", card.Text);
+        Assert.True(card.Text.IndexOf("infra/claude", StringComparison.Ordinal) < card.Text.IndexOf("infra/CMD", StringComparison.Ordinal));
+        Assert.True(card.Text.IndexOf("infra/CMD", StringComparison.Ordinal) < card.Text.IndexOf("Not started", StringComparison.Ordinal));
+        Assert.Contains("docs: zsh, claude", card.Text);
         var options = card.Selects.Single().Options;
-        Assert.Equal("uid-b", options[0].Value); // blocked bubbles up
-        Assert.Equal(4, options.Count);
+        Assert.Equal(["uid-b", "uid-a", "uid-c", "uid-d"], options.Select(o => o.Value).ToArray());
         Assert.Contains(card.Buttons, b => b.Id == ChatScreen.Ids.New);
     }
 

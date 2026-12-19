@@ -38,6 +38,10 @@ public sealed partial class RemoteTerminalViewModel : ObservableObject
     public ObservableCollection<string> NewWorkspaces { get; } = new();
     public ObservableCollection<ChatDefinition> NewDefinitions { get; } = new();
 
+    // ── rename (right-click → Rename… or ✎ in the banner) ──
+    [ObservableProperty] private bool _isRenameMode;
+    [ObservableProperty] private string _renameText = "";
+
     public bool HasTab => Tab is not null && !IsNewMode;
     public bool HasError => Error.Length > 0;
     public bool IsEmpty => Tab is null && !IsNewMode;
@@ -59,10 +63,62 @@ public sealed partial class RemoteTerminalViewModel : ObservableObject
         OnPropertyChanged(nameof(StateLabel));
     }
 
+    /// <summary>Show this remote tab with its name box open.</summary>
+    public void ShowRename(RemoteTabItem tab)
+    {
+        Show(tab);
+        StartRename();
+    }
+
+    /// <summary>✎ — the name box, filled with the current name.</summary>
+    [RelayCommand]
+    private void StartRename()
+    {
+        if (Tab is not { } t) return;
+        RenameText = t.Title;
+        IsRenameMode = true;
+    }
+
+    [RelayCommand]
+    private void CancelRename()
+    {
+        IsRenameMode = false;
+        Error = "";
+    }
+
+    /// <summary>
+    /// Rename the tab on its PC. The client checks the name (empty, taken in that workspace); a client from before
+    /// 2026-12-20 does not know the command and is named as the one to update.
+    /// </summary>
+    [RelayCommand]
+    private async Task CommitRename()
+    {
+        if (Tab is not { } tab || Node is not { } node) return;
+        var name = RenameText.Trim();
+        if (name.Length == 0) { Error = "a tab needs a name"; return; }
+        if (name == tab.Title) { IsRenameMode = false; return; }
+        Busy = true;
+        try
+        {
+            var reply = await node.AskAsync(tab.NodeId, ClusterCommandKinds.Rename, tab.Uid, name);
+            if (!reply.Ok)
+            {
+                Error = ClusterCommandKinds.Explain(ClusterCommandKinds.Rename, reply.Error, tab.NodeName);
+                return;
+            }
+            Error = "";
+            IsRenameMode = false;
+            await _space.RefreshAsync();   // the sidebar and the banner read the new name from the client's list
+            OnPropertyChanged(nameof(Header));
+        }
+        finally { Busy = false; }
+    }
+
     /// <summary>Show this remote tab.</summary>
     public void Show(RemoteTabItem tab)
     {
         IsNewMode = false;
+        IsRenameMode = false;
         Error = "";
         if (!ReferenceEquals(Tab, tab)) ScreenText = "";
         Tab = tab;
@@ -74,6 +130,7 @@ public sealed partial class RemoteTerminalViewModel : ObservableObject
     public void ShowNew(RemoteNodeItem node)
     {
         NewNode = node;
+        IsRenameMode = false;
         IsNewMode = true;
         Error = "";
         NewWorkspaces.Clear();

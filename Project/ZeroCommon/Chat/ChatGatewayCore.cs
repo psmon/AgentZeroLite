@@ -60,16 +60,16 @@ public sealed class ChatGatewayCore : IDisposable
         if (binding is null || !IsOwner(message.UserId)) return;
 
         var text = message.Text.TrimEnd('\r', '\n');
-        var before = _terminals.Screen(binding.Uid);
-        if (!_terminals.SendText(binding.Uid, text))
+        var before = await _terminals.ScreenAsync(binding.Uid);
+        if (!await _terminals.SendTextAsync(binding.Uid, text))
         {
-            await _platform.SendAsync(binding.ThreadId, SnapshotOf(binding.Uid, "⌨ Not sent — the terminal is not running"));
+            await _platform.SendAsync(binding.ThreadId, await SnapshotOfAsync(binding.Uid, "⌨ Not sent — the terminal is not running"));
             return;
         }
         Note($"input to {Short(binding.Uid)} | {text.Length} chars");
         // A chat, not a terminal: 👀 says it arrived, "typing…" while the agent works, and the answer comes back as a
         // message when the turn ends (OnPassAsync). The 🔄 button stays for when that is not detected.
-        _turns[binding.Uid] = new Turn(binding.ThreadId, message.MessageId, DateTime.UtcNow, before, _terminals.LastReply(binding.Uid)?.Key);
+        _turns[binding.Uid] = new Turn(binding.ThreadId, message.MessageId, DateTime.UtcNow, before, (await _terminals.LastReplyAsync(binding.Uid))?.Key);
         if (message.MessageId is { } id) await _platform.ReactAsync(binding.ThreadId, id, Ack, add: true);
         await _platform.TypingAsync(binding.ThreadId);
     }
@@ -120,6 +120,10 @@ public sealed class ChatGatewayCore : IDisposable
             foreach (var (uid, turn) in _turns.ToList())
             {
                 var state = states.FirstOrDefault(s => string.Equals(s.Uid, uid, StringComparison.OrdinalIgnoreCase));
+                // Not in the window's pass: a cluster client's tab, whose state comes from its own tracker. An agent there
+                // (a resumable definition) keeps its own log, which the client reads for its answer.
+                if (state is null && await _terminals.FindAsync(uid) is { } elsewhere)
+                    state = new ChatTabState(uid, elsewhere.State, HasAgent: elsewhere.Resumable);
                 if (state is null || now - turn.SinceUtc > TurnLimit)
                 {
                     await EndTurnAsync(uid, turn, state is null ? "this terminal is closed" : "stopped following — 🔄 shows it now", null);
@@ -130,7 +134,7 @@ public sealed class ChatGatewayCore : IDisposable
 
                 // The agent's answer, as soon as its log has one newer than the message.
                 if (state.HasAgent && state.State is not ("working" or "blocked")
-                    && _terminals.LastReply(uid) is { } reply && reply.Key != turn.ReplyBefore && reply.AtUtc >= turn.SinceUtc.AddSeconds(-2))
+                    && await _terminals.LastReplyAsync(uid) is { } reply && reply.Key != turn.ReplyBefore && reply.AtUtc >= turn.SinceUtc.AddSeconds(-2))
                 {
                     await EndTurnAsync(uid, turn, null, reply.Text);
                     continue;
@@ -150,7 +154,7 @@ public sealed class ChatGatewayCore : IDisposable
 
                 // Not working: an agent gets a grace for its answer to reach the log; a shell is done once its screen settles.
                 turn.QuietSinceUtc ??= now;
-                var screen = _terminals.Screen(uid);
+                var screen = await _terminals.ScreenAsync(uid);
                 if (screen != turn.LastScreen)
                 {
                     turn.LastScreen = screen;
@@ -171,7 +175,7 @@ public sealed class ChatGatewayCore : IDisposable
     private async Task EndTurnAsync(string uid, Turn turn, string? note, string? answer)
     {
         _turns.TryRemove(uid, out _);
-        var tab = _terminals.Find(uid);
+        var tab = await _terminals.FindAsync(uid);
         if (answer is not null && tab is not null)
         {
             foreach (var message in ChatScreen.Reply(tab, answer)) await _platform.SendAsync(turn.ThreadId, message);
@@ -179,7 +183,7 @@ public sealed class ChatGatewayCore : IDisposable
         }
         else
         {
-            await _platform.SendAsync(turn.ThreadId, SnapshotOf(uid, note is null ? "⌨" : "⌨ " + note));
+            await _platform.SendAsync(turn.ThreadId, await SnapshotOfAsync(uid, note is null ? "⌨" : "⌨ " + note));
             Note($"screen of {Short(uid)} after input{(note is null ? "" : " — " + note)}");
         }
         if (turn.MessageId is { } id)
@@ -219,11 +223,11 @@ public sealed class ChatGatewayCore : IDisposable
         switch (command.Name)
         {
             case "ws":
-                await command.Reply.RespondAsync(LobbyCard(), ephemeral: false);
+                await command.Reply.RespondAsync(await LobbyCardAsync(), ephemeral: false);
                 Note("lobby listed");
                 break;
             case "screen" when binding is not null:
-                await command.Reply.RespondAsync(SnapshotOf(binding.Uid), ephemeral: false);
+                await command.Reply.RespondAsync(await SnapshotOfAsync(binding.Uid), ephemeral: false);
                 Note($"screen of {Short(binding.Uid)}");
                 break;
             case "screen":
@@ -248,7 +252,7 @@ public sealed class ChatGatewayCore : IDisposable
 
         if (action.Id == ChatScreen.Ids.Lobby)
         {
-            await action.Reply.RespondAsync(LobbyCard(), ephemeral: false);
+            await action.Reply.RespondAsync(await LobbyCardAsync(), ephemeral: false);
             return;
         }
         if (action.Id.StartsWith(ChatScreen.Ids.Pick, StringComparison.Ordinal) && action.Values.Count > 0)
@@ -266,7 +270,7 @@ public sealed class ChatGatewayCore : IDisposable
             // The refresh button updates its own snapshot rather than adding one per press.
             var uid = action.Id[ChatScreen.Ids.ScreenPrefix.Length..];
             await action.Reply.DeferAsync(ephemeral: false);
-            await action.Reply.UpdateAsync(SnapshotOf(uid));
+            await action.Reply.UpdateAsync(await SnapshotOfAsync(uid));
             Note($"screen of {Short(uid)}");
             return;
         }
@@ -274,7 +278,7 @@ public sealed class ChatGatewayCore : IDisposable
         {
             // Under an answer: a new snapshot message, so the answer above stays as it was.
             var uid = action.Id[ChatScreen.Ids.ShowPrefix.Length..];
-            await action.Reply.RespondAsync(SnapshotOf(uid), ephemeral: false);
+            await action.Reply.RespondAsync(await SnapshotOfAsync(uid), ephemeral: false);
             Note($"screen of {Short(uid)}");
             return;
         }
@@ -299,7 +303,7 @@ public sealed class ChatGatewayCore : IDisposable
     private async Task OpenThreadAsync(string uid, IChatReply reply)
     {
         await reply.DeferAsync(ephemeral: true);
-        var tab = _terminals.Find(uid);
+        var tab = await _terminals.FindAsync(uid);
         if (tab is null)
         {
             await reply.RespondAsync(new ChatOutMessage("That terminal is closed. /az ws lists what is open."), ephemeral: true);
@@ -311,7 +315,7 @@ public sealed class ChatGatewayCore : IDisposable
         try
         {
             threadId = _bindings.ByUid(uid)?.ThreadId;
-            var snapshot = SnapshotOf(uid);
+            var snapshot = await SnapshotOfAsync(uid);
             if (threadId is not null && !await _platform.SendAsync(threadId, snapshot))
             {
                 Note($"thread {threadId} for {Short(uid)} is gone — opening a new one");
@@ -354,14 +358,14 @@ public sealed class ChatGatewayCore : IDisposable
             return;
         }
         await action.Reply.DeferAsync(ephemeral: false);
-        if (!_terminals.SendKey(uid, key.Key))
+        if (!await _terminals.SendKeyAsync(uid, key.Key))
         {
-            await action.Reply.UpdateAsync(SnapshotOf(uid, "⌨ Not sent — the terminal is not running"));
+            await action.Reply.UpdateAsync(await SnapshotOfAsync(uid, "⌨ Not sent — the terminal is not running"));
             return;
         }
         Note($"key {name} to {Short(uid)}");
         await _delay(AfterKey);
-        await action.Reply.UpdateAsync(SnapshotOf(uid, $"⌨ {key.Label}"));
+        await action.Reply.UpdateAsync(await SnapshotOfAsync(uid, $"⌨ {key.Label}"));
     }
 
     /// <summary>
@@ -378,7 +382,7 @@ public sealed class ChatGatewayCore : IDisposable
             return;
         }
         var (stamp, uid) = (parts[1], parts[2]);
-        var now = ChatScreen.Approval(_terminals.Screen(uid));
+        var now = ChatScreen.Approval(await _terminals.ScreenAsync(uid));
         if (now is null || now.Value.Stamp != stamp)
         {
             await action.Reply.RespondAsync(new ChatOutMessage(
@@ -389,13 +393,13 @@ public sealed class ChatGatewayCore : IDisposable
         await action.Reply.DeferAsync(ephemeral: false);
         if (!await _terminals.ChooseAsync(uid, index))
         {
-            await action.Reply.UpdateAsync(SnapshotOf(uid, "⌨ Not sent — the terminal is not running"));
+            await action.Reply.UpdateAsync(await SnapshotOfAsync(uid, "⌨ Not sent — the terminal is not running"));
             return;
         }
         var label = index < now.Value.Options.Count ? $"{now.Value.Options[index].Number}. {now.Value.Options[index].Text}" : $"#{index + 1}";
         Note($"approval option {index + 1} to {Short(uid)}");
         await _delay(AfterChoice);
-        await action.Reply.UpdateAsync(SnapshotOf(uid, $"✔ {Clip(label, 80)}"));
+        await action.Reply.UpdateAsync(await SnapshotOfAsync(uid, $"✔ {Clip(label, 80)}"));
     }
 
     // ── D3: terminals that do not run yet ──
@@ -414,14 +418,17 @@ public sealed class ChatGatewayCore : IDisposable
         // ➕ New terminal (lobby) → which workspace
         if (id == ChatScreen.Ids.New)
         {
-            await action.Reply.RespondAsync(ChatScreen.WorkspacePicker(_terminals.Workspaces()), ephemeral: true);
+            await action.Reply.RespondAsync(ChatScreen.WorkspacePicker(await _terminals.WorkspacesAsync()), ephemeral: true);
             return true;
         }
         // workspace chosen → which definition
-        if (id == ChatScreen.Ids.NewWorkspace)
+        // (one list per machine when a cluster's clients are in it: az:nw, az:nw:1, …)
+        if (id == ChatScreen.Ids.NewWorkspace || id.StartsWith(ChatScreen.Ids.NewWorkspace + ":", StringComparison.Ordinal))
         {
             var token = Remember(value, null);
-            await action.Reply.UpdateAsync(ChatScreen.DefinitionPicker(token, value, _terminals.Definitions()));
+            // A cluster client's definitions are a round trip away the first time.
+            await action.Reply.DeferAsync(ephemeral: true);
+            await action.Reply.UpdateAsync(ChatScreen.DefinitionPicker(token, value, await _terminals.DefinitionsAsync(value)));
             return true;
         }
         // definition chosen → an agent asks new-or-resume; a shell starts now
@@ -432,7 +439,7 @@ public sealed class ChatGatewayCore : IDisposable
                 await action.Reply.UpdateAsync(new ChatOutMessage("That choice expired — press ➕ New terminal again."));
                 return true;
             }
-            var def = _terminals.Definitions().FirstOrDefault(d => d.Id == defId);
+            var def = (await _terminals.DefinitionsAsync(ws.Workspace)).FirstOrDefault(d => d.Id == defId);
             if (def?.Agent is not null)
             {
                 await action.Reply.DeferAsync(ephemeral: true);
@@ -481,7 +488,7 @@ public sealed class ChatGatewayCore : IDisposable
         if (id.StartsWith(ChatScreen.Ids.ResumeListPrefix, StringComparison.Ordinal))
         {
             var uid = id[ChatScreen.Ids.ResumeListPrefix.Length..];
-            var tab = _terminals.Find(uid);
+            var tab = await _terminals.FindAsync(uid);
             await action.Reply.DeferAsync(ephemeral: true);
             var sessions = await _terminals.SessionsAsync(uid);
             await action.Reply.RespondAsync(ChatScreen.SessionPicker(ChatScreen.Ids.ResumePick(uid),
@@ -517,7 +524,7 @@ public sealed class ChatGatewayCore : IDisposable
         }
         Note($"new tab {Short(uid)} in a workspace, resume={(resume.SessionId is null ? "new" : "session")}");
         await _delay(AfterStart);
-        var tab = _terminals.Find(uid);
+        var tab = await _terminals.FindAsync(uid);
         string? threadId = null;
         if (tab is not null)
         {
@@ -526,7 +533,7 @@ public sealed class ChatGatewayCore : IDisposable
             if (threadId is not null)
             {
                 _bindings.Bind(new ChatBinding(threadId, uid, name, DateTime.UtcNow));
-                await _platform.SendAsync(threadId, SnapshotOf(uid, "▶ Started"));
+                await _platform.SendAsync(threadId, await SnapshotOfAsync(uid, "▶ Started"));
             }
         }
         await reply.UpdateAsync(new ChatOutMessage(threadId is null
@@ -540,12 +547,12 @@ public sealed class ChatGatewayCore : IDisposable
         var error = await _terminals.StartAsync(uid, choice);
         if (error is not null)
         {
-            await show(SnapshotOf(uid, "⚠ " + error));
+            await show(await SnapshotOfAsync(uid, "⚠ " + error));
             return;
         }
         Note($"start {Short(uid)} resume={(choice.SessionId is null ? "new" : "session")}");
         await _delay(AfterStart);
-        await show(SnapshotOf(uid, lead));
+        await show(await SnapshotOfAsync(uid, lead));
     }
 
     private string Remember(string workspace, int? definition)
@@ -587,7 +594,7 @@ public sealed class ChatGatewayCore : IDisposable
         var binding = _bindings.ByUid(alert.Uid);
         if (binding is not null)
         {
-            var message = SnapshotOf(alert.Uid, lead) with { MentionOwner = ping };
+            var message = (await SnapshotOfAsync(alert.Uid, lead)) with { MentionOwner = ping };
             if (await _platform.SendAsync(binding.ThreadId, message))
             {
                 Note($"{alert.Kind} → thread of {Short(alert.Uid)}");
@@ -608,14 +615,14 @@ public sealed class ChatGatewayCore : IDisposable
 
     public const string OwnerOnly = "Only the owner can operate the terminals here — you can watch.";
 
-    private ChatOutMessage LobbyCard()
-        => ChatScreen.Lobby(_terminals.Workspaces(), uid => _bindings.ByUid(uid) is not null);
+    private async Task<ChatOutMessage> LobbyCardAsync()
+        => ChatScreen.Lobby(await _terminals.WorkspacesAsync(), uid => _bindings.ByUid(uid) is not null);
 
-    private ChatOutMessage SnapshotOf(string uid, string? lead = null)
+    private async Task<ChatOutMessage> SnapshotOfAsync(string uid, string? lead = null)
     {
-        var tab = _terminals.Find(uid);
+        var tab = await _terminals.FindAsync(uid);
         if (tab is null) return new ChatOutMessage($"{lead}{(lead is null ? "" : " · ")}This terminal is closed.");
-        return ChatScreen.Snapshot(tab, tab.Started ? _terminals.Screen(uid) : null, S.ResolveScreenLines(), lead);
+        return ChatScreen.Snapshot(tab, tab.Started ? await _terminals.ScreenAsync(uid) : null, S.ResolveScreenLines(), lead);
     }
 
     /// <summary>"workspace/title" within Discord's 100 characters for a thread name.</summary>

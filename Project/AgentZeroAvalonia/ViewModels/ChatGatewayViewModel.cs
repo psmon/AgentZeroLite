@@ -106,14 +106,34 @@ public partial class ChatGatewayViewModel : ObservableObject
     private void OpenPortal() => OpenUrl?.Invoke("https://discord.com/developers/applications");
 
     /// <summary><c>-cli discord status|start|stop</c>.</summary>
-    public async Task<string> CliCommandAsync(string verb)
+    public async Task<string> CliCommandAsync(string verb, string arg = "")
     {
         switch (verb)
         {
             case "start": await _host.StartAsync(); break;
             case "stop": await _host.StopAsync(); break;
             case "" or "status": break;
-            default: return Agent.Common.Platform.CliIpcProtocol.ErrorJson($"unknown verb '{verb}' — status, start or stop");
+            // What the gateway would post — checked without Discord (E2E): the /az ws card, a tab's snapshot.
+            case "lobby": return Card(await Task.Run(_host.LobbyAsync));
+            case "screen":
+                if (arg.Trim().Length == 0) return Agent.Common.Platform.CliIpcProtocol.ErrorJson("which tab? discord screen <uid> (from discord lobby)");
+                return Card(await Task.Run(() => _host.SnapshotAsync(arg.Trim())));
+            // The input a thread's message or a key button gives, through the same terminals (a client's tab included).
+            case "send" or "key":
+            {
+                var space = arg.IndexOf(' ');
+                if (space <= 0 || arg[(space + 1)..].Trim().Length == 0)
+                    return Agent.Common.Platform.CliIpcProtocol.ErrorJson($"discord {verb} <uid> <{(verb == "send" ? "text" : "key")}>");
+                var (uid, rest) = (arg[..space], arg[(space + 1)..].Trim());
+                bool sent;
+                if (verb == "send") sent = await Task.Run(() => _host.SendTextAsync(uid, rest));
+                else if (Enum.TryParse<Agent.Common.Services.TerminalControl>(rest, ignoreCase: true, out var key) && Enum.IsDefined(key))
+                    sent = await Task.Run(() => _host.SendKeyAsync(uid, key));
+                else return Agent.Common.Platform.CliIpcProtocol.ErrorJson($"unknown key '{rest}'");
+                return sent ? new JsonObject { ["ok"] = true }.ToJsonString()
+                    : Agent.Common.Platform.CliIpcProtocol.ErrorJson("not sent — the terminal is not running or is gone");
+            }
+            default: return Agent.Common.Platform.CliIpcProtocol.ErrorJson($"unknown verb '{verb}' — status, start, stop, lobby, screen, send or key");
         }
         var s = _host.Settings;
         return new JsonObject
@@ -128,6 +148,22 @@ public partial class ChatGatewayViewModel : ObservableObject
             ["invite"] = _host.ApplicationId is { } app ? DiscordChatPlatform.InviteUrl(app) : null,
         }.ToJsonString();
     }
+
+    /// <summary>A message as the gateway would post it: its text, lists and buttons.</summary>
+    private static string Card(ChatOutMessage m) => new JsonObject
+    {
+        ["ok"] = true,
+        ["text"] = m.Text,
+        ["selects"] = new JsonArray(m.Selects.Select(s => (JsonNode?)new JsonObject
+        {
+            ["id"] = s.Id,
+            ["placeholder"] = s.Placeholder,
+            ["options"] = new JsonArray(s.Options.Select(o => (JsonNode?)new JsonObject
+                { ["value"] = o.Value, ["label"] = o.Label, ["description"] = o.Description }).ToArray()),
+        }).ToArray()),
+        ["buttons"] = new JsonArray(m.Buttons.Select(b => (JsonNode?)new JsonObject { ["id"] = b.Id, ["label"] = b.Label }).ToArray()),
+        ["file"] = m.File?.Name,
+    }.ToJsonString();
 
     private void LoadFields(ChatGatewaySettings s)
     {

@@ -25,6 +25,9 @@ public partial class RemoteTerminalView : UserControl
             {
                 if (e.PropertyName == nameof(RemoteTerminalViewModel.ScreenText))
                     Dispatcher.UIThread.Post(() => ScreenScroll.ScrollToEnd(), DispatcherPriority.Background);
+                // The name box opens ready to type over the old name.
+                if (e.PropertyName == nameof(RemoteTerminalViewModel.IsRenameMode) && vm.IsRenameMode)
+                    Dispatcher.UIThread.Post(() => { RenameBox.Focus(); RenameBox.SelectAll(); }, DispatcherPriority.Background);
             };
         };
     }

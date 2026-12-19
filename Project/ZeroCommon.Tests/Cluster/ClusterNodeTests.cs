@@ -139,6 +139,41 @@ public class ClusterNodeTests(ITestOutputHelper output) : IAsyncLifetime
         Assert.DoesNotContain(uid, (await server.AskAsync("client-1", ClusterCommandKinds.Workspaces)).Json);
         Assert.False((await server.AskAsync("client-1", ClusterCommandKinds.Close, uid)).Ok);
     }
+
+    /// <summary>2026-12-20: what the server's Discord gateway needs beyond the terminal view — start, sessions, the answer.</summary>
+    [Fact]
+    public async Task The_server_starts_a_clients_tab_and_reads_its_sessions_and_answer()
+    {
+        var port = ClusterRulesTests.FreeTcpPort();
+        var server = Server();
+        await server.StartServerAsync(ServerSettings(port));
+        var terminals = new FakeTerminals();
+        var client = Client(terminals);
+        await client.JoinAsync(ClientSettings(port));
+        await WaitFor(() => client.State == ClusterState.Connected, TimeSpan.FromSeconds(30), "client connected");
+
+        var sessions = await server.AskAsync("client-1", ClusterCommandKinds.Sessions, "u1");
+        Assert.True(sessions.Ok, sessions.Error);
+        Assert.Equal("fix the login", JsonSerializer.Deserialize<List<ChatSession>>(sessions.Json!)!.Single().Headline);
+
+        Assert.True((await server.AskAsync("client-1", ClusterCommandKinds.Start, "u1", "s1")).Ok);
+        Assert.True((await server.AskAsync("client-1", ClusterCommandKinds.Start, "u1")).Ok);
+        Assert.False((await server.AskAsync("client-1", ClusterCommandKinds.Start, "nope")).Ok);
+        lock (terminals.Inputs) Assert.Equal(["start:s1", "start:new"], terminals.Inputs.Where(i => i.StartsWith("start:")).ToArray());
+
+        var reply = await server.AskAsync("client-1", ClusterCommandKinds.Reply, "u1");
+        Assert.True(reply.Ok, reply.Error);
+        Assert.Equal("all 3 tests pass", JsonSerializer.Deserialize<AgentReply>(reply.Json!)!.Text);
+        Assert.Equal("null", (await server.AskAsync("client-1", ClusterCommandKinds.Reply, "nope")).Json);
+
+        // Right-click → Rename… on the server: the client renames its own tab; its checks come back as the error.
+        Assert.True((await server.AskAsync("client-1", ClusterCommandKinds.Rename, "u1", " build bot ")).Ok);
+        var blank = await server.AskAsync("client-1", ClusterCommandKinds.Rename, "u1", "  ");
+        Assert.Equal((false, "a tab needs a name"), (blank.Ok, blank.Error));
+        Assert.False((await server.AskAsync("client-1", ClusterCommandKinds.Rename, "nope", "x")).Ok);
+        lock (terminals.Inputs) Assert.Contains("rename:build bot", terminals.Inputs);
+    }
+
     [Fact]
     public async Task A_released_client_turns_off_and_tells_its_window()
     {
@@ -223,9 +258,23 @@ public class ClusterNodeTests(ITestOutputHelper output) : IAsyncLifetime
         {
             lock (_opened) return Task.FromResult<string?>(_opened.RemoveAll(t => t.Uid == uid) > 0 ? null : "no such tab");
         }
-        public Task<string?> StartAsync(string uid, ResumeChoice resume) => Task.FromResult<string?>("no");
-        public Task<IReadOnlyList<ChatSession>> SessionsAsync(string uid) => Task.FromResult<IReadOnlyList<ChatSession>>([]);
+        public Task<string?> RenameTabAsync(string uid, string title)
+        {
+            if (uid != "u1") return Task.FromResult<string?>("that terminal is closed");
+            if (title.Trim().Length == 0) return Task.FromResult<string?>("a tab needs a name");
+            lock (Inputs) Inputs.Add("rename:" + title.Trim());
+            return Task.FromResult<string?>(null);
+        }
+        public Task<string?> StartAsync(string uid, ResumeChoice resume)
+        {
+            if (uid != "u1") return Task.FromResult<string?>("that terminal is closed");
+            lock (Inputs) Inputs.Add("start:" + (resume.SessionId ?? "new"));
+            return Task.FromResult<string?>(null);
+        }
+        public Task<IReadOnlyList<ChatSession>> SessionsAsync(string uid) => Task.FromResult<IReadOnlyList<ChatSession>>(
+            uid == "u1" ? [new ChatSession("s1", "fix the login", new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc), null, true, null)] : []);
         public Task<IReadOnlyList<ChatSession>> SessionsAsync(string workspace, int definitionId) => Task.FromResult<IReadOnlyList<ChatSession>>([]);
-        public AgentReply? LastReply(string uid) => null;
+        public AgentReply? LastReply(string uid)
+            => uid == "u1" ? new AgentReply("all 3 tests pass", new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc), "k1") : null;
     }
 }

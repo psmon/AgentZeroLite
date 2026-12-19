@@ -35,8 +35,10 @@ public enum ClusterState
 /// from the server starts a new window. Stopping is the person's choice and is final — a stopped client does not
 /// listen for wake calls.</para>
 /// </summary>
-public sealed class ClusterNode : IAsyncDisposable
+public sealed class ClusterNode : IAsyncDisposable, IClusterDriver
 {
+    public bool IsServing => Mode == ClusterMode.Server && State == ClusterState.Serving;
+
     private readonly IChatTerminals? _terminals;
     private readonly Action<ClusterKnownNode>? _remember;
     private readonly Func<IReadOnlyList<ClusterKnownNode>>? _known;

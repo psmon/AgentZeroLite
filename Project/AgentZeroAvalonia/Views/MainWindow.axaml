@@ -425,6 +425,12 @@
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate x:DataType="vm:RemoteTabItem">
                                                                         <Border Classes="ws session" Classes.selected="{Binding IsActive}" Margin="12,0,6,0">
+                                                                            <Border.ContextMenu>
+                                                                                <ContextMenu>
+                                                                                    <MenuItem Header="Open" Command="{Binding GoCommand}" />
+                                                                                    <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                                                                </ContextMenu>
+                                                                            </Border.ContextMenu>
                                                                             <Button Classes="side" Command="{Binding GoCommand}" ToolTip.Tip="{Binding Tip}"
                                                                                     HorizontalContentAlignment="Stretch"
                                                                                     AutomationProperties.Name="{Binding Title, StringFormat='remote {0}'}">
@@ -504,6 +510,12 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RemoteTabItem">
                                     <Border Classes="ws session" Classes.selected="{Binding IsActive}">
+                                        <Border.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Open" Command="{Binding GoCommand}" />
+                                                <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
                                         <Button Classes="side" Command="{Binding GoCommand}" ToolTip.Tip="{Binding Tip}"
                                                 HorizontalContentAlignment="Stretch">
                                             <StackPanel Spacing="1">

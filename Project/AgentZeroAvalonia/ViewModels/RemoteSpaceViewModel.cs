@@ -14,13 +14,15 @@ namespace AgentZeroAvalonia.ViewModels;
 public sealed partial class RemoteTabItem : ObservableObject
 {
     private readonly Action<RemoteTabItem> _go;
+    private readonly Action<RemoteTabItem>? _rename;
 
-    public RemoteTabItem(string nodeId, string nodeName, ChatTab tab, Action<RemoteTabItem> go)
+    public RemoteTabItem(string nodeId, string nodeName, ChatTab tab, Action<RemoteTabItem> go, Action<RemoteTabItem>? rename = null)
     {
         NodeId = nodeId;
         NodeName = nodeName;
         Uid = tab.Uid;
         _go = go;
+        _rename = rename;
         Apply(tab);
     }
 
@@ -44,6 +46,9 @@ public sealed partial class RemoteTabItem : ObservableObject
     public bool HasStateLabel => StateLabel.Length > 0;
 
     [RelayCommand] private void Go() => _go(this);
+
+    /// <summary>Right-click → Rename… (the remote terminal view opens with the name box).</summary>
+    [RelayCommand] private void Rename() => _rename?.Invoke(this);
 
     public void Apply(ChatTab t)
     {
@@ -157,6 +162,9 @@ public sealed partial class RemoteSpaceViewModel : ObservableObject
     /// <summary>A remote tab was clicked (sidebar or ACTIVE SESSIONS).</summary>
     public event Action<RemoteTabItem>? OpenRequested;
 
+    /// <summary>Right-click → Rename… on a remote tab.</summary>
+    public event Action<RemoteTabItem>? RenameRequested;
+
     /// <summary>＋ on a node.</summary>
     public event Action<RemoteNodeItem>? NewTerminalRequested;
 
@@ -247,7 +255,7 @@ public sealed partial class RemoteSpaceViewModel : ObservableObject
             {
                 var tab = ws.Tabs.FirstOrDefault(t => t.Uid == src.Tabs[k].Uid);
                 if (tab is null)
-                    ws.Tabs.Insert(Math.Min(k, ws.Tabs.Count), tab = new RemoteTabItem(node.NodeId, node.Name, src.Tabs[k], t => OpenRequested?.Invoke(t))
+                    ws.Tabs.Insert(Math.Min(k, ws.Tabs.Count), tab = new RemoteTabItem(node.NodeId, node.Name, src.Tabs[k], t => OpenRequested?.Invoke(t), t => RenameRequested?.Invoke(t))
                     {
                         IsActive = Current is { } cur && cur.NodeId == node.NodeId && cur.Uid == src.Tabs[k].Uid,
                     });

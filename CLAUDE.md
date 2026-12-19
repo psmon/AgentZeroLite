@@ -391,7 +391,10 @@ state the client's own tracker detected — Claude / Codex working, blocked, don
 every second, a line to send, keys, approval 1/2/3, ＋ New terminal, ✕ Close). `RemoteSpaceViewModel` polls every 2 s
 while serving; it is compiled in every edition (bindings) and stays empty until a node is attached. The screen is the
 client's rendered text, read — not a live xterm stream. Remote **new / close** are commands too (`newtab` with
-`NewTabArg`, `close` → `IChatTerminals.CloseTabAsync`, a default-implemented member Discord does not use). Rules the
+`NewTabArg`, `close` → `IChatTerminals.CloseTabAsync`, a default-implemented member Discord does not use), and so is
+**rename** (2026-12-20: right-click a remote row → *Rename…*, or ✎ in the banner; `rename` → `IChatTerminals.RenameTabAsync`,
+the client checks the name; `-cli cluster rename <node> <uid> <name>`). A command added after a client was released is
+refused by it as "refused" — `ClusterCommandKinds.Explain` turns that into "update AgentZero on <node>". Rules the
 code holds:
 
 - **Internal networks only** (`LanAddress.IsInternal`: 10/8, 172.16/12, 192.168/16, 169.254/16, 127/8; no IPv6) —
@@ -758,7 +761,13 @@ evidence and rules: `harness/knowledge/_shared/worktree-detection-signals.md`. T
   `-cli workspace-list | terminal-new | terminal-start | terminal-sessions` (with `--resume`, default `new`: no dialog
   for a caller away from the screen) are its groundwork. A screen goes out rendered (`GetConsoleText` → `Tidy`), never
   the raw stream. Plan and decisions: `Docs/agent-hermes/01-discord-gateway-strategy.md`; E2E only in the `zero-test`
-  workspace (`harness/knowledge/test-runner/gui-e2e-display.md`).
+  workspace (`harness/knowledge/test-runner/gui-e2e-display.md`). **On a cluster server the gateway drives the clients
+  too** (2026-12-20, `Chat/ClusterChatTerminals`): a client's tab is `<nodeId>~<uid>` in `<node> ▸ <workspace>`, and the
+  gateway calls only `IChatTerminals`' **async** members (a client's tab is a round trip; the sync ones may run on the UI
+  thread) — a new gateway feature must too. `/az ws` lists running tabs first. Starting / resuming / reading the answer of
+  a client's tab are the cluster commands `start` / `sessions` / `reply` (`ClusterCommandKinds.Since2612`): the client
+  must be updated as well, an older one is named as the one to update. One server and one bot at a time: E2E takes both
+  over from the installed GUI and gives them back (`Docs/scripts/discord-cluster-e2e.ps1`, `-Restore`).
 - **macOS ships two ways** (`Docs/avalonia-v2/macos-distribution.md`): a Developer ID signed + notarized `.pkg`
   (`macos/build-app.sh` `SIGN_ID`, `build-pkg.sh`, `notarize.sh`; `release.yml` does it when the `MACOS_DEVID_*` /
   `ASC_*` secrets exist) and the **Mac App Store** build (`macos/appstore/build-appstore.sh`: App Sandbox, the

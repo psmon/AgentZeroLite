@@ -59,6 +59,31 @@ AgentZero Cluster처럼 한 PC에 AgentZero 두 대가 필요한 테스트는 **
 982×746px, ■ Leave(UIA), 서버가 클라이언트의 실제 CMD 탭에 입력·화면 읽기, 서버 중지 → reconnecting → 재시작 →
 자동 재연결, Leave 뒤 창 원래 크기, 재입장 → release.
 
+## 디스코드 × 클러스터 E2E — 운영자의 설정으로 Debug가 인수 (2026-12-20, 운영자 지침)
+
+클러스터 서버는 **하나**, 봇 토큰의 게이트웨이도 **하나**다. 그래서 운영자의 실제 클라이언트(rtx-note, MacMini)와 실제
+디스코드로 검증할 때는 설치판(Store/릴리즈)이 둘 다 내려놓고 Debug가 받는다: 릴리즈에 `-cli discord stop` ·
+`-cli cluster stop`(런타임만, 저장 설정은 그대로) → Debug 프로필(`AgentZeroLite-Debug`)에 릴리즈의 `chat-gateway-settings.json`
+· `chat-bindings.json` · `cluster-settings.json` · `cluster-known-nodes.json` 복사(원래 것은 `e2e-backup-discord-cluster\`에) →
+Debug GUI가 AutoStart/Enabled로 서버·봇을 올리고 클라이언트는 재시도 창 안에서 다시 붙는다. 같은 사용자 DPAPI라 봉인된 키·토큰이
+그대로 열린다. **실제 클라이언트 탭에는 입력하지 않는다**(읽기만) — 입력·키 검증은 이 PC에 띄운 임시 클라이언트
+(`--instance cli`, 빈 프로필 + `zero-test`)로. 끝나면 Debug 서버는 운영자가 디스코드에서 직접 볼 수 있게 남기고,
+`-Restore`가 Debug를 내리고 프로필 파일을 되돌리고 릴리즈의 서버·봇을 다시 켠다. 스크립트: `Docs/scripts/discord-cluster-e2e.ps1`.
+
+- **릴리즈를 끄지 못하면 아무것도 띄우지 않는다.** 실측(1차 실행): 스크립트 버그로 `-cli`가 빠져 릴리즈가 그대로인 채 Debug가
+  떴다 — 클러스터는 포트가 막혀 실패했지만 봇은 1~2분 **둘이 동시에** 붙어 있었다. 지금은 1단계 확인이 실패하면 종료.
+- PowerShell: `if`가 돌려준 원소 하나짜리 배열은 문자열로 풀린다 → `'-cli' + $args`가 문자열 결합(`-clicluster status`)이
+  된다. `@(if …)` + `@($pre) + @($args)`로.
+- 워크트리의 Debug exe는 방화벽 규칙이 없다 — LAN 주소로 서빙하면 Windows가 한 번 묻는다(허용해야 실제 클라이언트가 붙는다).
+  실측: 그 창이 떠 있는 동안 프로세스를 끝내자 **인바운드 차단(Block) 규칙 두 개(Private)**가 남았고, 다음 실행에서 서버는
+  `serving`인데 rtx-note·MacMini는 `known`에서 움직이지 않았다(같은 PC의 임시 클라이언트는 로컬이라 붙음). 확인:
+  `Get-NetFirewallApplicationFilter | ? Program -match '<worktree>'` → Action Block. 바꾸려면 관리자 권한.
+- **GUI는 WMI로 띄운다**(`Invoke-CimMethod Win32_Process Create`). 에이전트의 백그라운드 셸에서 `Start-Process`로 띄운 GUI는
+  셸의 콘솔 플래그("Ctrl+C 무시")를 물려받고, 탭 안의 프로그램이 다시 물려받는다 — 실측: 원격 `Interrupt`도, 클라이언트 자신의
+  `terminal-key ctrlc`도 CMD의 ping을 멈추지 못했다. 같은 클라이언트를 WMI로 띄우자 `Control-C` `^C`로 멈췄다. 사람이 시작
+  메뉴로 띄운 앱에는 없는 일이니 Ctrl+C 실패를 기능 결함으로 읽기 전에 띄운 방식을 본다.
+- 좁은 탭에서는 긴 프롬프트 뒤의 명령 줄이 접힌다(`echo PR` / `OBE-123`) — 화면에서 마커를 셀 때는 출력 **줄**(`(?m)^마커$`)로.
+
 ## 모든 E2E는 agent-desk-test와 함께 (2026-12-06, 운영자 지침)
 
 GUI를 띄우는 E2E는 **헤드리스(CLI)든 실제 마우스든 예외 없이** `agent-desk-test` 패널을 함께 돌린다 — 운영자가

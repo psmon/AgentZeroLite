@@ -579,7 +579,7 @@ public partial class ClusterViewModel : ObservableObject
                 if (reply.Json is not null) o["result"] = JsonNode.Parse(reply.Json);
                 return o.ToJsonString();
             }
-            case "tabs" or "screen" or "send" or "key" or "choose" or "ping" or "release" or "defs" or "close":
+            case "tabs" or "screen" or "send" or "key" or "choose" or "ping" or "release" or "defs" or "close" or "rename":
             {
                 if (Nodes.Count == 0) await RefreshNodesAsync();   // the list fills when the page is shown; the CLI may come first
                 var id = ResolveNode(node);
@@ -587,7 +587,8 @@ public partial class ClusterViewModel : ObservableObject
                 var kind = verb switch { "tabs" => ClusterCommandKinds.Workspaces, "defs" => ClusterCommandKinds.Definitions, _ => verb };
                 var reply = await _node.AskAsync(id, kind, uid, arg);
                 var o = new JsonObject { ["ok"] = reply.Ok, ["node"] = id };
-                if (reply.Error is not null) o["error"] = reply.Error;
+                if (reply.Error is not null)
+                    o["error"] = ClusterCommandKinds.Explain(kind, reply.Error, Nodes.FirstOrDefault(n => n.NodeId == id)?.Name ?? node);
                 if (reply.Json is not null) o["result"] = JsonNode.Parse(reply.Json);
                 return o.ToJsonString();
             }

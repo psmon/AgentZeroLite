@@ -193,6 +193,44 @@ AgentZeroAvalonia (GUI 프로세스)
 - 빌드 플래그 `IncludeChatGateway`(기본 true, MSIX 포함), Mac App Store publish 는 false + 스크립트 검사.
 - 실제 Discord 연결은 위 "실서버 검증" 에서 확인.
 
+### 클러스터 연동 + 실행 중 우선 로비 (2026-12-20)
+
+운영자 요구: 이 PC 가 AgentZero Cluster **서버**일 때 디스코드 로비에 클라이언트 노드(rtx-note, MacMini)의 터미널도 나오고
+제어도 되게. 그리고 `/az ws` 는 워크스페이스 묶음보다 **실행 중인 것을 먼저**.
+
+- **`ClusterChatTerminals`** (ZeroCommon `Chat/`): 이 PC 의 `IChatTerminals` + 서버의 `IClusterDriver`(=`ClusterNode`)를
+  하나의 `IChatTerminals` 로. 클라이언트 탭 uid 는 `<nodeId>~<uid>`, 워크스페이스 이름은 `<노드> ▸ <워크스페이스>`
+  (`ChatWorkspace.Node` / `ShortName`). 모든 조작은 서버 터미널 뷰가 이미 쓰는 클러스터 명령으로 간다. 클라이언트 목록은
+  2초 넘으면 다시 묻는다(`Fresh`).
+- **게이트웨이는 비동기 멤버만 부른다**: `IChatTerminals` 에 `WorkspacesAsync / FindAsync / ScreenAsync / SendTextAsync /
+  SendKeyAsync / DefinitionsAsync(workspace) / LastReplyAsync` (기본 구현 = 동기 쌍둥이 → 기존 구현체는 그대로). 원격 탭은
+  네트워크 왕복이고, 동기 멤버는 UI 스레드에서 불릴 수 있어서다. 원격 탭에 대해 동기 멤버는 캐시만 보거나 null.
+- **턴 추적**: 창의 감지 패스에는 원격 탭이 없다 → `OnPassAsync` 가 패스에 없는 uid 를 `FindAsync` 로 찾아 상태를 만든다
+  (예전 같으면 "this terminal is closed" 로 바로 끝났다). 에이전트 여부 = 정의가 resumable.
+- **알림**: `ChatGatewayHost` 가 연결·서빙 중 3초마다 `PollAlertsAsync` — 원격 탭이 blocked / done 으로 바뀌면 알림(첫 회는 학습만).
+- **새 클러스터 명령** `start` / `sessions` / `reply` (`ClusterCommandKinds.Since2612`): 시작 안 한 원격 탭 ▶ 시작 · ⟲ 이어 열기 ·
+  에이전트 답변 읽기. **클라이언트도 업데이트해야** 동작한다 — 1.34 이하 클라이언트는 모르는 명령을 `refused` 로 거절하고,
+  어댑터가 "rtx-note 의 AgentZero 를 업데이트하라" 로 바꿔 보여 준다. reply 를 거절한 노드에는 같은 버전 동안 다시 묻지 않고,
+  그 탭에 입력한 턴은 화면이 멈추면 화면으로 끝난다. 화면·입력·키·승인·새 터미널·닫기는 기존 명령이라 **서버만** 업데이트하면 된다.
+- **로비** (`ChatScreen.Lobby`): `▶ Active (n)` — 실행 중인 탭을 워크스페이스·노드 구분 없이(blocked → done → working → idle,
+  같은 상태 안에서는 창 순서 = 이 PC 먼저), 그다음 `○ Not started (n)` — 워크스페이스마다 한 줄. 선택 목록도 같은 순서.
+  원격은 `🔗 rtx-note ▸ infra/Claude`. **새 터미널의 워크스페이스 선택**은 머신마다 목록 하나(`az:nw`, `az:nw:1`, …, 최대 5개) —
+  서버 + 클라이언트 둘이면 25개를 넘는다.
+- **보안**: 디스코드 소유자는 이제 서버가 조작하는 LAN 클라이언트들도 조작한다. 클라이언트는 이미 서버에 조작을 맡긴 상태라
+  권한이 새로 생기지는 않지만, 소유자 계정이 뚫리면 클러스터 전체가 걸린다.
+- **E2E 도구**: `-cli discord lobby | screen <uid> | send <uid> <text> | key <uid> <key>` — 게이트웨이가 올릴/입력할 것을
+  디스코드 없이. `Docs/scripts/discord-cluster-e2e.ps1`: 릴리즈의 서버·봇 끄기(런타임만) → Debug 프로필에 현재 설정 복사 →
+  Debug 서버 + 봇 → 실제 클라이언트 재접속 → 로비·원격 스냅샷(읽기만) → 임시 클라이언트(`--instance cli`, zero-test)로
+  입력·키 제어. Debug 서버는 사람이 디스코드에서 `/az ws` 를 해 볼 수 있게 남기고, `-Restore` 가 되돌린다.
+- 테스트: `ClusterChatTerminalsTests`(가짜 드라이버, 게이트웨이 통과 포함), `ClusterNodeTests` 루프백 2노드에 start/sessions/reply.
+- **실측 E2E (2026-12-20, 3차 16/16)**: Store 1.34 에서 서버·봇 인수 → Debug 서버 `192.168.0.77:25520` + 봇 connected →
+  rtx-note(Windows)·MacMini(macOS **다운로드판** — Developer ID, 샌드박스 없음; Mac App Store판에는 클러스터가 없다) 1.34
+  클라이언트가 3초 안에 재접속 → `/az ws` 카드 `▶ Active (9)` 에 두 노드의 실행 중 탭이
+  이 PC 의 것과 섞여 상태순(✅ done → 💤 idle), `○ Not started (13)` 은 워크스페이스마다 한 줄, 선택 목록 22개 중 클라이언트 14개 →
+  MacMini 의 Claude 탭 스냅샷(읽기) → 임시 클라이언트로 `send` 출력 줄 확인 · `Interrupt` 로 ping 중단(`^C`) · 없는 원격 uid 거절.
+  같은 디버그 서버에서 MacMini에 새 터미널: zsh는 `pwd` = 워크스페이스 폴더 · `ls` 정상, Claude는 `hi`에 4초 만에 인사 답변(done).
+  1·2차의 실패는 스크립트 쪽이었다(인자 배열 풀림, 방화벽 Block 규칙, 백그라운드 셸이 물려준 Ctrl+C 무시 — `gui-e2e-display.md`).
+
 ## 단계
 
 | 단계 | 내용 | 완료 기준 |

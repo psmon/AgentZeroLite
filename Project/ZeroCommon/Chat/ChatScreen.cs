@@ -70,36 +70,44 @@ public static class ChatScreen
     }
 
     /// <summary>
-    /// The lobby card: every workspace with its tabs, and the lists to pick a terminal from (blocked
-    /// and finished ones first, since that is why someone opens the lobby).
+    /// The lobby card: the running terminals first, across workspaces (and cluster clients), the ones that want
+    /// their person on top (blocked, then finished); then the tabs that have not started, one line per workspace —
+    /// a running terminal is why someone opens the lobby (operator, 2026-12-20: grouping by workspace mixed the
+    /// running ones in among the stopped ones). The lists to pick from follow the same order.
     /// </summary>
     public static ChatOutMessage Lobby(IReadOnlyList<ChatWorkspace> workspaces, Func<string, bool> hasThread)
     {
         var sb = new StringBuilder("**AgentZero terminals**\n");
-        var tabs = new List<ChatTab>();
-        foreach (var ws in workspaces)
+        var all = workspaces.SelectMany(w => w.Tabs.Select(t => (Ws: w, Tab: t))).ToList();
+        // OrderBy is stable: within one state the window's order stays, this PC before the cluster's clients.
+        var active = all.Where(x => x.Tab.Started).OrderBy(x => Urgency(x.Tab.State)).ToList();
+        var stopped = all.Where(x => !x.Tab.Started).ToList();
+
+        if (all.Count == 0) sb.Append("\nNo terminals are open.");
+        if (active.Count > 0)
         {
-            if (ws.Tabs.Count == 0) continue;
-            sb.Append($"\n**{Escape(ws.Name)}**\n");
-            foreach (var t in ws.Tabs)
-            {
-                sb.Append($"{StateMark(t.State)} {Escape(t.Title)} · {t.Definition} · {t.State}{(hasThread(t.Uid) ? " 🧵" : "")}\n");
-                tabs.Add(t);
-            }
+            sb.Append($"\n**▶ Active ({active.Count})**\n");
+            foreach (var (ws, t) in active)
+                sb.Append($"{StateMark(t.State)} {Escape(Place(ws))}/{Escape(t.Title)} · {t.Definition} · {t.State}{(hasThread(t.Uid) ? " 🧵" : "")}\n");
         }
-        if (tabs.Count == 0) sb.Append("\nNo terminals are open.");
+        if (stopped.Count > 0)
+        {
+            sb.Append($"\n**○ Not started ({stopped.Count})**\n");
+            foreach (var group in stopped.GroupBy(x => x.Ws.Name))
+                sb.Append($"{Escape(Place(group.First().Ws))}: {string.Join(", ", group.Select(x => Escape(x.Tab.Title)))}\n");
+        }
         var text = sb.ToString();
         if (text.Length > MessageLimit) text = text[..(MessageLimit - 2)] + "\n…";
 
-        var ordered = tabs.OrderBy(t => Urgency(t.State)).ToList();
+        var ordered = active.Concat(stopped).ToList();
         var selects = new List<ChatSelect>();
         for (var i = 0; i < ordered.Count && selects.Count < SelectsPerCard; i += SelectLimit)
         {
             var page = ordered.Skip(i).Take(SelectLimit).ToList();
             selects.Add(new ChatSelect(Ids.Pick + ":" + selects.Count,
                 selects.Count == 0 ? "Open a terminal in a thread…" : "More terminals…",
-                page.Select(t => new ChatSelectOption(t.Uid, Clip($"{t.Workspace}/{t.Title}", 100),
-                    Clip($"{StateMark(t.State)} {t.Definition} · {t.State}", 100))).ToList()));
+                page.Select(x => new ChatSelectOption(x.Tab.Uid, Clip($"{Place(x.Ws)}/{x.Tab.Title}", 100),
+                    Clip($"{StateMark(x.Tab.State)} {x.Tab.Definition} · {x.Tab.State}", 100))).ToList()));
         }
         return new ChatOutMessage(text)
         {
@@ -166,15 +174,34 @@ public static class ChatScreen
 
     // ── D3 pickers: workspace → definition → session ──
 
+    /// <summary>
+    /// Where a tab is, as the lobby says it: the workspace, and for a cluster client's tab the node in front
+    /// (<c>🔗 rtx-note ▸ infra</c>).
+    /// </summary>
+    public static string Place(ChatWorkspace ws) => ws.Node is null ? ws.Name : "🔗 " + ws.Name;
+
+    /// <summary>Lists a picker message may carry (Discord: five rows; the picker has no buttons).</summary>
+    public const int PickerSelects = 5;
+
+    /// <summary>
+    /// Which workspace a new terminal goes in: one list per machine (this PC, then each cluster client), 25 a list —
+    /// a server with clients has more workspaces than one list holds.
+    /// </summary>
     public static ChatOutMessage WorkspacePicker(IReadOnlyList<ChatWorkspace> workspaces)
-        => workspaces.Count == 0
-            ? new ChatOutMessage("No workspace is open — add a folder in AgentZero first.")
-            : new ChatOutMessage("**New terminal** — which workspace?")
+    {
+        if (workspaces.Count == 0) return new ChatOutMessage("No workspace is open — add a folder in AgentZero first.");
+        var selects = new List<ChatSelect>();
+        foreach (var machine in workspaces.GroupBy(w => w.Node))
+            for (var i = 0; i < machine.Count() && selects.Count < PickerSelects; i += SelectLimit)
             {
-                Selects = [new ChatSelect(Ids.NewWorkspace, "Workspace…", workspaces.Take(SelectLimit)
-                    // The name (unique in the window) rather than a position, which a closed workspace would shift.
-                    .Select(w => new ChatSelectOption(Clip(w.Name, 100), Clip(w.Name, 100), Clip(w.Directory, 100))).ToList())],
-            };
+                var label = machine.Key is null ? (workspaces.Any(w => w.Node is not null) ? "This PC" : "") : "🔗 " + machine.Key;
+                selects.Add(new ChatSelect(selects.Count == 0 ? Ids.NewWorkspace : $"{Ids.NewWorkspace}:{selects.Count}",
+                    label.Length == 0 ? "Workspace…" : $"{label} — workspace…", machine.Skip(i).Take(SelectLimit)
+                        // The name (unique across machines) rather than a position, which a closed workspace would shift.
+                        .Select(w => new ChatSelectOption(Clip(w.Name, 100), Clip(w.ShortName, 100), Clip(w.Directory, 100))).ToList()));
+            }
+        return new ChatOutMessage("**New terminal** — which workspace?") { Selects = selects };
+    }
 
     public static ChatOutMessage DefinitionPicker(string token, string workspace, IReadOnlyList<ChatDefinition> definitions)
         => new($"**New terminal** in **{Escape(workspace)}** — run what?")

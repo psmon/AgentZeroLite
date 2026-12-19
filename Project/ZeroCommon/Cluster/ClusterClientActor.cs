@@ -210,6 +210,28 @@ public sealed class ClusterClientActor : ReceiveActor, IWithTimers
                 var error = await _terminals.CloseTabAsync(cmd.Uid).ConfigureAwait(false);
                 return error is null ? (Ok(), $"server closed {what}") : (Fail(error), "");
             }
+            case ClusterCommandKinds.Start:
+            {
+                var what = Describe(cmd.Uid);
+                if (_terminals.Find(cmd.Uid) is null) return (Fail("that terminal is closed"), "");
+                var choice = cmd.Arg.Length == 0 ? Agents.ResumeChoice.New : Agents.ResumeChoice.Session(cmd.Arg);
+                var error = await _terminals.StartAsync(cmd.Uid, choice).ConfigureAwait(false);
+                return error is null
+                    ? (Ok(), $"server started {what}{(cmd.Arg.Length == 0 ? "" : " (reopened a conversation)")}")
+                    : (Fail(error), "");
+            }
+            case ClusterCommandKinds.Rename:
+            {
+                var what = Describe(cmd.Uid);
+                if (_terminals.Find(cmd.Uid) is null) return (Fail("that terminal is closed"), "");
+                var error = await _terminals.RenameTabAsync(cmd.Uid, cmd.Arg).ConfigureAwait(false);
+                return error is null ? (Ok(), $"server renamed {what} to {Short(cmd.Arg.Trim())}") : (Fail(error), "");
+            }
+            case ClusterCommandKinds.Sessions:
+                return (Ok(JsonSerializer.Serialize(await _terminals.SessionsAsync(cmd.Uid).ConfigureAwait(false))), "");
+            case ClusterCommandKinds.Reply:
+                // Reads the agent's own log — this runs on the pool already (Task.Run above).
+                return (Ok(JsonSerializer.Serialize(_terminals.LastReply(cmd.Uid))), "");
             case ClusterCommandKinds.Send:
                 return _terminals.SendText(cmd.Uid, cmd.Arg)
                     ? (Ok(), $"server typed into {Describe(cmd.Uid)}: {Short(cmd.Arg)}")

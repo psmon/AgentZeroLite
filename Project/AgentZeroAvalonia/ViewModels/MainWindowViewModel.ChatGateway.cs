@@ -25,7 +25,9 @@ public partial class MainWindowViewModel
     {
         try
         {
-            _chatHost = new ChatGatewayHost(new GuiChatTerminals(this));
+            // This window's tabs, and — while it serves an AgentZero Cluster — every connected client's (2026-12-20).
+            // The cluster page is built after this one, so the node is looked up on each use.
+            _chatHost = new ChatGatewayHost(new ClusterChatTerminals(new GuiChatTerminals(this), () => ChatClusterDriver()));
             ChatGateway = new ChatGatewayViewModel(_chatHost);
         }
         catch (Exception ex)
@@ -34,8 +36,18 @@ public partial class MainWindowViewModel
         }
     }
 
+    /// <summary>The cluster node the gateway drives clients through — null in an edition without the Cluster page.</summary>
+    private Agent.Common.Cluster.IClusterDriver? ChatClusterDriver()
+    {
+#if AGENT_CLUSTER
+        return Cluster?.Node;
+#else
+        return null;
+#endif
+    }
+
     /// <summary><c>-cli discord status|start|stop|open</c>.</summary>
-    public Task<string> DiscordCommandAsync(string verb)
+    public Task<string> DiscordCommandAsync(string verb, string arg = "")
     {
         if (ChatGateway is null) return Task.FromResult(CliIpcError("the Discord page failed to start — see the app log"));
         if (verb == "open")
@@ -43,7 +55,7 @@ public partial class MainWindowViewModel
             Page = AppPage.ChatGateway;
             verb = "status";
         }
-        return ChatGateway.CliCommandAsync(verb);
+        return ChatGateway.CliCommandAsync(verb, arg);
     }
 
     private static string CliIpcError(string message) => Agent.Common.Platform.CliIpcProtocol.ErrorJson(message);

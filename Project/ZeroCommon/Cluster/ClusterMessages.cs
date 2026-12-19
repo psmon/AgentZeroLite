@@ -57,8 +57,32 @@ public static class ClusterCommandKinds
     /// <summary>Close the tab <see cref="ClusterCommand.Uid"/> (its terminal ends).</summary>
     public const string Close = "close";
 
+    // 2026-12-20 — for the Discord gateway on the server, which drives a client's tabs the way it drives its own.
+    // A client older than these refuses them ("refused"); the server says which node needs updating (Since2612).
+
+    /// <summary>Start the not-started tab <see cref="ClusterCommand.Uid"/>: <see cref="ClusterCommand.Arg"/> = a session id to reopen, or empty for a new one.</summary>
+    public const string Start = "start";
+    /// <summary>The conversations tab <see cref="ClusterCommand.Uid"/>'s agent can reopen (JSON array of <see cref="Chat.ChatSession"/>).</summary>
+    public const string Sessions = "sessions";
+    /// <summary>The last finished answer of tab <see cref="ClusterCommand.Uid"/>'s agent (JSON <see cref="Agents.AgentReply"/>, or <c>null</c>).</summary>
+    public const string Reply = "reply";
+    /// <summary>Rename tab <see cref="ClusterCommand.Uid"/> to <see cref="ClusterCommand.Arg"/> (the server's right-click → Rename…).</summary>
+    public const string Rename = "rename";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>
-        { Workspaces, Screen, Send, Key, Choose, Ping, Release, Definitions, NewTab, Close };
+        { Workspaces, Screen, Send, Key, Choose, Ping, Release, Definitions, NewTab, Close, Start, Sessions, Reply, Rename };
+
+    /// <summary>The kinds a client before 2026-12-20 does not know.</summary>
+    public static readonly IReadOnlySet<string> Since2612 = new HashSet<string> { Start, Sessions, Reply, Rename };
+
+    /// <summary>
+    /// What to tell the person when a client refused <paramref name="kind"/>: a client that predates the command
+    /// answers "refused" (it checks the kind against its own list), which says nothing about what to do.
+    /// </summary>
+    public static string Explain(string kind, string? error, string nodeName)
+        => error == "refused" && Since2612.Contains(kind)
+            ? $"{nodeName} runs an older AgentZero that cannot do this — update AgentZero on {nodeName}"
+            : error ?? "no answer";
 }
 
 /// <summary>The argument of <see cref="ClusterCommandKinds.NewTab"/>: which workspace, which CLI definition.</summary>

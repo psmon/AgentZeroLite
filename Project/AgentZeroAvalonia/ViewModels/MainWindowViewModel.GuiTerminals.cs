@@ -97,6 +97,20 @@ public partial class MainWindowViewModel
                 return null;
             });
 
+        public async Task<string?> RenameTabAsync(string uid, string title)
+            => await Dispatcher.UIThread.InvokeAsync<string?>(() =>
+            {
+                if (vm.FindTab(uid) is not { } found) return "that terminal is closed";
+                var name = title.Trim();
+                if (name.Length == 0) return "a tab needs a name";
+                if (name == found.Tab.Title) return null;
+                // RenameTab only reports a clash on the status line; a remote caller needs it as the answer.
+                if (found.Workspace.Tabs.Any(t => !ReferenceEquals(t, found.Tab) && t.Title == name))
+                    return $"a tab named '{name}' already exists in '{found.Workspace.DisplayName}'";
+                vm.RenameTab(found.Workspace, found.Tab, name);
+                return null;
+            });
+
         public async Task<string?> StartAsync(string uid, ResumeChoice resume)
             => await Dispatcher.UIThread.InvokeAsync(() =>
                 vm.FindTab(uid) is { } found ? vm.StartTabWith(found.Tab, resume) : "that terminal is closed");

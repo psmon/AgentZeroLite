@@ -24,6 +24,11 @@ public partial class MainWindowViewModel
             RemoteTerminal.Show(tab);
             Page = AppPage.RemoteTerminal;
         };
+        space.RenameRequested += tab =>
+        {
+            RemoteTerminal.ShowRename(tab);
+            Page = AppPage.RemoteTerminal;
+        };
         space.NewTerminalRequested += node =>
         {
             RemoteTerminal.ShowNew(node);

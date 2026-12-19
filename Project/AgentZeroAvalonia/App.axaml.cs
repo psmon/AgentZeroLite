@@ -178,7 +178,7 @@ public partial class App : Application
                 RemoteCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.RemoteCommand(verb)).GetTask(),
 #endif
 #if CHAT_GATEWAY
-                DiscordCommand = verb => Dispatcher.UIThread.InvokeAsync(() => vm.DiscordCommandAsync(verb)),
+                DiscordCommand = (verb, arg) => Dispatcher.UIThread.InvokeAsync(() => vm.DiscordCommandAsync(verb, arg)),
 #endif
 #if DESKTOP_CONTROL
                 CaptureCommand = (verb, arg, up, down, from, to, all) => Dispatcher.UIThread.InvokeAsync(

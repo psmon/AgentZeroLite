@@ -100,8 +100,8 @@ internal sealed class CliCommandRouter
     /// <summary><c>terminal-sessions</c>: (group, tab) → the conversations that tab's agent can reopen.</summary>
     public Func<int, int, Task<string>>? TerminalSessions { get; set; }
 
-    /// <summary>The Discord page: <c>discord status|start|stop|open</c> (verb) → reply; null where it is compiled out (Mac App Store) and in tests.</summary>
-    public Func<string, Task<string>>? DiscordCommand { get; set; }
+    /// <summary>The Discord page: <c>discord status|start|stop|open|lobby|screen</c> (verb, arg) → reply; null where it is compiled out (Mac App Store) and in tests.</summary>
+    public Func<string, string, Task<string>>? DiscordCommand { get; set; }
 
     /// <summary>The Cluster page: <c>cluster …</c> (verb, node, uid, arg) → reply; null where it is compiled out (Mac App Store) and in tests.</summary>
     public Func<string, string, string, string, Task<string>>? ClusterCommand { get; set; }
@@ -261,7 +261,7 @@ internal sealed class CliCommandRouter
                     case "discord":
                         return DiscordCommand is null
                             ? Task.FromResult(CliIpcProtocol.ErrorJson("the Discord remote is not part of this edition"))
-                            : DiscordCommand(Str(root, "verb").ToLowerInvariant());
+                            : DiscordCommand(Str(root, "verb").ToLowerInvariant(), Str(root, "arg"));
 
                     case "cluster":
                         return ClusterCommand is null
