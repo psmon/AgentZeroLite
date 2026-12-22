@@ -3,6 +3,8 @@
 > Quick-reference map of the load-bearing pieces. Agents use this to anchor file:line
 > findings and to know where invariants live.
 
+> Detail per area (measured traps, design reasons): `codebase/` beside this file; the root `CLAUDE.md` has the index.
+
 > **Default host: Avalonia** (`Project/AgentZeroAvalonia`, since 2026-12-06). WPF below is the reference
 > build, changed only when asked — see `default-host.md` beside this file.
 
@@ -73,13 +75,11 @@ EF Core + SQLite. DB: `%LOCALAPPDATA%\AgentZeroLite\agentZeroLite.db`. Migrated 
 - Seeded `CliDefinition` rows (CMD, PW5, PW7, Claude) have `IsBuiltIn = true` and
   must not be UI-deletable.
 
-## Native DLL pinning
+## Native DLLs
 
-`conpty.dll` and `Microsoft.Terminal.Control.dll` are pulled from the
-`CI.Microsoft.*` NuGet packages via hard-coded `$(NuGetPackageRoot)` paths in
-`AgentZeroWpf.csproj`. Bumping those packages requires updating the version segments in
-the two `<Content Include=...>` entries — otherwise the copy step silently drops, and
-the app runs but ConPTY tabs do not start.
+The app ships **no native terminal DLLs** (checked 2026-12-22: no `conpty.dll` / `Microsoft.Terminal.Control.dll`
+item is left in `AgentZeroWpf.csproj`). The terminal is xterm.js over our own pseudo-console host; see
+`codebase/platform-internals.md` → *Terminal*.
 
 Self-built `llama.dll` / `ggml-*.dll` for Gemma 4 are a documented temporary workaround
 (see `Docs/llm/index.md`) until LLamaSharp NuGet ships official Gemma 4 support. Do not

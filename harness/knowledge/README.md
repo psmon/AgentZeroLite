@@ -13,6 +13,7 @@ that every agent reads sit in `_shared/`.
 harness/knowledge/
 ├── _shared/
 │   ├── agentzerolite-architecture.md       # project map every agent anchors against
+│   ├── codebase/                           # per-area design notes moved out of CLAUDE.md (13 files; index in root CLAUDE.md)
 │   ├── worktree-detection-signals.md       # which signal says what worktree a tab's agent is in (applied 2026-12-04, still observed)
 │   ├── turn-checkpoints.md                 # ADE-4 turn snapshots: shadow git contract, turn boundaries, measured rules, E2E
 │   └── ms-store-package-flight.md          # MS Store package flight (Insiders): group, flight, upload, testers, no SmartScreen
@@ -74,7 +75,10 @@ itself + `harness/engine/release-build-pipeline.md`).
    `.claude/skills/`, and `harness/first-world.md` (the harness-internal
    welcome pointer).
 
-5. **The viewer reads recursively.** `harness/knowledge/**/*.md` is
+5. **`CLAUDE.md` is an index, not a store.** It is loaded into every session, so findings about the code go to
+   `_shared/codebase/<area>.md` (or the owner's folder); `CLAUDE.md` gets at most a one-line rule. Keep it under ~15 KB.
+
+6. **The viewer reads recursively.** `harness/knowledge/**/*.md` is
    scanned by `Home/harness-view/scripts/build-indexes.js`, so new
    subdirectories don't need any indexer change — they show up in the
    Knowledge → Expert tree automatically.
