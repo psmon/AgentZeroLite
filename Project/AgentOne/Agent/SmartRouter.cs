@@ -592,7 +592,10 @@ public sealed class SmartRouter(IDecisionEngine engine, double confidenceFloor, 
         // The browser is the web's tool when a page needs one, and the workspace's
         // when the work is done on a site (generate a track, upload a video).
         Route.Web => new HashSet<string> { ToolCatalog.WebFamily, ToolCatalog.BrowserFamily },
-        Route.Files => new HashSet<string> { ToolCatalog.FilesFamily, ToolCatalog.EditFamily, ToolCatalog.ExecFamily, ToolCatalog.BrowserFamily },
+        // The web is research on a building turn: a library's documentation, an error message. Measured (2026-12-18,
+        // PDSA cycles 5-7): eight 3D-game turns made zero web calls and drew 3D by hand each time; on this route the
+        // first web call of a turn was refused.
+        Route.Files => new HashSet<string> { ToolCatalog.FilesFamily, ToolCatalog.EditFamily, ToolCatalog.ExecFamily, ToolCatalog.BrowserFamily, ToolCatalog.WebFamily },
         _ => new HashSet<string>()
     };
 
@@ -606,7 +609,7 @@ public sealed class SmartRouter(IDecisionEngine engine, double confidenceFloor, 
             "[route: workspace] This is about the project in the workspace. Look with list_files, find_files, grep and read_file; " +
             "create files with write_file and change part of an existing one with edit_file; run builds, tests and commands with run_command; " +
             "work on a web site in the browser with browser_*. " +
-            "Web tools are not available on this turn.",
+            "web_search and web_read are for research: a well-known library's official documentation, an error message.",
         _ =>
             "[route: answer] No lookup is needed. Answer directly from what you know and what is already in this conversation; " +
             "no tool is available on this turn, so reply with the final envelope."

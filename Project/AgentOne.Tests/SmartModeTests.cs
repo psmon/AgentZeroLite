@@ -95,7 +95,9 @@ public class SmartRouterTests
         Assert.True(route.Steers);
         Assert.Equal(expected, route.Route);
         Assert.Contains(family, route.Families!);
-        Assert.DoesNotContain(expected == Route.Web ? ToolCatalog.FilesFamily : ToolCatalog.WebFamily, route.Families!);
+        // The web route rules the workspace out; the workspace route keeps the web for research (PDSA cycle 8).
+        if (expected == Route.Web) Assert.DoesNotContain(ToolCatalog.FilesFamily, route.Families!);
+        else Assert.Contains(ToolCatalog.WebFamily, route.Families!);
         Assert.Contains(expected == Route.Web ? "[route: web]" : "[route: workspace]", route.Guidance("a request long enough"));
     }
 

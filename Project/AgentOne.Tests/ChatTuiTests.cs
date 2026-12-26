@@ -297,26 +297,26 @@ public class ChatSessionTests : IDisposable
     [Fact]
     public async Task AConfidentRouteSteersAndRulesOutTheOtherFamily()
     {
-        // Routed to files, the model tries the web anyway: the call is refused,
-        // not run, and the model is told so — then it answers.
+        // Routed to the web, the model tries the workspace anyway: the call is refused,
+        // not run, and the model is told so — then it answers. (The workspace route
+        // keeps the web for research since PDSA cycle 8, so the web route is the one
+        // that still rules a family out.)
         var provider = new ScriptedChatProvider(
-            """{"tool":"web_search","args":{"query":"x"}}""",
             """{"tool":"read_file","args":{"path":"README.md"}}""",
             """{"tool":"final","args":{"text":"it says hello"}}""");
-        var engine = new ScriptedDecisionEngine(Choose(SmartRouter.WorkInWorkspace, 0.9));
+        var engine = new ScriptedDecisionEngine(Choose(SmartRouter.SearchWeb, 0.9));
         using var session = Session(provider, engine, smart: true);
 
         var notes = new List<SmartNote>();
         session.Decided += notes.Add;
 
-        var run = await session.SubmitAsync("what does the readme say?", CancellationToken.None);
+        var run = await session.SubmitAsync("what is the weather today?", CancellationToken.None);
 
         Assert.Equal("it says hello", run!.Text);
-        Assert.Contains(provider.Calls[0], m => m.Role == "user" && m.Content.Contains("[route: workspace]"));
+        Assert.Contains(provider.Calls[0], m => m.Role == "user" && m.Content.Contains("[route: web]"));
         Assert.Contains(provider.Calls[1], m => m.Content.Contains("not available on this turn"));
-        Assert.Contains(provider.Calls[2], m => m.Content.StartsWith("[tool:read_file]"));
         Assert.Equal("route", notes[0].Kind);
-        Assert.Contains("workspace", notes[0].Verdict);
+        Assert.Contains("web", notes[0].Verdict);
         Assert.Equal(1, engine.Calls);                       // no reasoning model: no escalation question
     }
 

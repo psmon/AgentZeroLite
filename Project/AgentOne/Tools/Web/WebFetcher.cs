@@ -60,10 +60,27 @@ public sealed partial class WebFetcher : IDisposable
 
         var hits = ParseResults(page.Text, max);
 
+        // Measured (2026-12-19, PDSA cycle 8): every search got DuckDuckGo's bot check — a puzzle page, ~15 KB — and the
+        // model read "no results parsed" as "nothing found". It is a refusal, and the way around it is a person's
+        // browser, not another wording (nor a disguised client).
+        if (hits.Count == 0 && IsBotCheck(page.Text))
+            return (false, BotCheckMessage(query), []);
+
         return hits.Count == 0
             ? (false, $"no results parsed for '{query}' — the search page returned {page.Text.Length} bytes but nothing matched", [])
             : (true, $"{hits.Count} results for '{query}'", hits);
     }
+
+    /// <summary>A search engine's "are you a robot?" page instead of results.</summary>
+    internal static bool IsBotCheck(string html) =>
+        html.Contains("anomaly-modal", StringComparison.OrdinalIgnoreCase)
+        || (html.Contains("challenge-form", StringComparison.OrdinalIgnoreCase) && !html.Contains("result__a", StringComparison.OrdinalIgnoreCase));
+
+    internal static string BotCheckMessage(string query) =>
+        $"search REFUSED for '{query}': the search service answered this automated client with its bot check, not " +
+        "results — this is not \"nothing found\", and another wording will be refused the same way. To search, use the " +
+        "browser (a person's real browser): browser_open https://duckduckgo.com/?q=" + Uri.EscapeDataString(query) +
+        " and browser_read the results; or web_read a page whose address you already know (a project's official docs).";
 
     /// <summary>Exposed for tests: parsing someone else's markup deserves fixtures.</summary>
     internal static List<SearchHit> ParseResults(string html, int max)

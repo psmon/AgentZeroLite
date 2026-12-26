@@ -123,7 +123,7 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
         // The tree comes back with the page, so the model can act next without another step.
         var page = await RunAsync(["snapshot"], ct);
         return page.Ok
-            ? ToolResult.Success($"opened {url} in {Where()}\n{page.Text}\n{DataNote}")
+            ? ToolResult.Success($"opened {url} in {Where()}\n{page.Text}{await PageErrorsAsync(ct)}\n{DataNote}")
             : page;
     }
 
@@ -226,10 +226,69 @@ public sealed class BrowserToolbelt(IBrowserDriver driver, string cdpUrl) : IToo
         (_lastLook, _lastLookUrl) = (image, url);
 
         var noCanvas = canvases.Count == 0 && probe.Ok ? "\n(the page has no canvas element)" : "";
-        return ToolResult.Success($"{url ?? CurrentUrl}\n{ScreenFacts.Describe(image, before, canvases)}{outside}{noCanvas}\n" +
+        var errors = await PageErrorsAsync(ct);
+        return ToolResult.Success($"{url ?? CurrentUrl}\n{ScreenFacts.Describe(image, before, canvases)}{outside}{noCanvas}{errors}\n" +
                                   $"(measured from a screenshot of the tab, saved at {file}. These are measurements, not a verdict: " +
                                   "compare them with what the page is MEANT to show — how big, where, which colours, what should " +
                                   "have moved.)");
+    }
+
+    /// <summary>
+    /// What went wrong while the page loaded and ran, read from the page itself: each module script (and the imports of
+    /// inline ones) imported again — a module that failed fails again, with its message, and one that loaded is cached, so
+    /// nothing runs twice — resources that answered 400+, and errors caught since the last look (a listener installed on
+    /// the first one). Measured (2026-12-19, PDSA cycle 8, turn B): the page imported a CDN build that throws on load;
+    /// the model looked at the blank canvas twice, never saw the error, and hunted the cause in its own code.
+    /// </summary>
+    private const string LoadProbe = """
+        (async () => {
+          const w = window;
+          if (!w.__aoErrs) {
+            w.__aoErrs = [];
+            addEventListener('error', e => w.__aoErrs.push((e.message || (e.target && (e.target.src || e.target.href) && 'failed to load ' + (e.target.src || e.target.href)) || String(e.error)).slice(0, 300)), true);
+            addEventListener('unhandledrejection', e => w.__aoErrs.push(('unhandled rejection: ' + (e.reason && e.reason.message || e.reason)).slice(0, 300)));
+          }
+          const specs = new Set();
+          for (const s of document.querySelectorAll('script[type=module]')) {
+            if (s.src) specs.add(s.src);
+            else for (const m of s.textContent.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g))
+              specs.add(/^(\.{0,2}\/|[a-z]+:)/i.test(m[1]) ? new URL(m[1], location.href).href : m[1]);
+          }
+          const failed = [];
+          const late = ms => new Promise((_, no) => setTimeout(() => no(new Error('no answer in ' + ms / 1000 + ' s')), ms));
+          for (const sp of [...specs].slice(0, 20)) {
+            try { await Promise.race([import(sp), late(5000)]); }
+            catch (e) { failed.push(sp + ' — ' + String(e && e.message || e).slice(0, 300)); }
+          }
+          for (const r of performance.getEntriesByType('resource'))
+            if (r.responseStatus >= 400) failed.push(r.name + ' — HTTP ' + r.responseStatus);
+          return JSON.stringify({ checked: specs.size, failed: failed.slice(0, 8), errs: w.__aoErrs.splice(0).slice(0, 8) });
+        })()
+        """;
+
+    /// <summary>The page's load and run errors as lines for a result; "" when there are none or the probe could not run.</summary>
+    private async Task<string> PageErrorsAsync(CancellationToken ct)
+    {
+        var probe = await ExecAsync(["eval", LoadProbe], ct, raw: true);
+        if (!probe.Ok) return "";
+        try
+        {
+            using var doc = JsonDocument.Parse(Unquote(probe.Output.Trim()));
+            return PageErrorsText(doc.RootElement);
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
+    }
+
+    internal static string PageErrorsText(JsonElement root)
+    {
+        var failed = root.GetProperty("failed").EnumerateArray().Select(e => e.GetString() ?? "").Where(s => s.Length > 0).ToList();
+        var errs = root.GetProperty("errs").EnumerateArray().Select(e => e.GetString() ?? "").Where(s => s.Length > 0).ToList();
+        if (failed.Count == 0 && errs.Count == 0) return "";
+        var sb = new StringBuilder("\n[page errors] The page FAILED while loading or running — what is drawn (or not drawn) may be ");
+        sb.Append("this, not your drawing code. Fix these first:");
+        foreach (var f in failed) sb.Append("\n- load: ").Append(f);
+        foreach (var e in errs) sb.Append("\n- error: ").Append(e);
+        return sb.ToString();
     }
 
     private async Task<ToolResult> FindAsync(string text, CancellationToken ct)

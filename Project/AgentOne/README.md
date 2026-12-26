@@ -1286,6 +1286,37 @@ sentence about the screen; numbers without an expectation are not a judgement. A
 (a global package is invisible to an ESM import even with `NODE_PATH`), it fell back to a headless script that presses
 two keys and checks nothing, and reported "1/1" — the request said "not headless".
 
+**Adopt before building** (PDSA cycle 8, tests in `AdoptBeforeBuildTests`). In cycles 5-7 every 3D game was drawn by
+hand — CSS transforms once, a projection written from memory the next time, upside down — and eight turns made no web
+call at all: on the workspace route the first web call of a turn was refused. Now:
+- the workspace route (`SmartRouter.FamiliesFor(Route.Files)`) includes the web family, for research — a library's
+  documentation, an error message;
+- the system prompt (ADOPT BEFORE YOU BUILD) and the design prompt (a design that opens with `ADOPT:` and a research
+  step) say that a capability a well-known library does well — 3D rendering, physics, charts, maps, parsing a format —
+  is adopted, not hand-written: search, read the official getting-started, choose one and say why, build on it the way
+  its documentation shows. No library is named anywhere; which one comes from the search;
+- `Agent/LibraryAdoption`: the web searches and reads before the turn's first write are recorded as step `research`;
+  a request in such an area whose first page file is written with no research gets a note on that write (`handmade`);
+  an answer whose written pages load a library (a CDN URL, an import map, a bare import, node_modules, a lib/vendor
+  file the turn did not write) that no page read this turn names is sent back once (`unread-library`).
+Measured on the cycle 5-7 request, two turns from the same memory: both adopted Three.js and wrote down why, neither
+wrote projection code. One is the first game of the cycles the operator called a normal Tetris (pixel referee 11/12);
+the other read the official manual and still wrote a Skypack import that cannot build that version — the page throws
+on load, and the model looked at the blank canvas twice without ever seeing the error, which nothing it receives
+carries. Every `web_search` got DuckDuckGo's bot check ("no results parsed"), and `research` counted only the
+searches that succeeded. Both turns again failed to start an e2e runner.
+Fixed before cycle 9, from those turns: a search answered with the service's bot check is reported as
+`search REFUSED …` with the way to search in the person's browser (`WebFetcher.IsBotCheck`; the check is not
+worked around), `browser_open` / `browser_look` carry `[page errors]` — each module script imported again (a failed one
+fails again with its message, a loaded one is cached and does not run twice), 400+ responses, and errors caught since
+the first look; on cycle 8's pages it reports Skypack's build error for turn B and nothing for turn A — and `research`
+counts tries and answers apart.
+Cycle 9 (WebMCP + a Jev player on that game) found the worst parse defect so far: gemma's own call syntax with an
+unfenced value was read up to the first `,` or `}`, so a `}` inside code closed the arguments and a comma turned the
+rest into new arguments — and the cut file was written as a success, 43 times (a working game's `main.js` became the
+13 bytes `import { Game`). `GemmaNativeCall` now refuses a call that does not end where its arguments close, and a
+`write_file` / `edit_file` carrying an argument name the tool does not take (`PhaseOneFixesTests`).
+
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the
 walk used to skip every dot-folder — `.claude/skills` was invisible and plugin
