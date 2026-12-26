@@ -80,6 +80,71 @@ public class GemmaNativeCallTests
         Assert.Equal("src/a.js", call.Arg("path"));
     }
 
+    // Shapes measured on 2026-12-26 (PDSA cycle 9 again): the calls were whole, only their quotes did not match.
+    private const string Js = "const { a } = require('b');\nconsole.log(`x ${a}`, { name: 'n', path: 'p' });\nrun(\"y\");\n";
+
+    [Theory]
+    [InlineData("{path:\"t/a.cjs\",content:<|\"|>", "`}")]
+    [InlineData("{path:\"t/a.cjs\",content:`", "`}")]
+    [InlineData("{path:\"t/a.cjs\",content:\"", "\"}")]
+    [InlineData("{path:\"t/a.cjs\",content:\"", "`}")]
+    [InlineData("{path:<|\"|>t/a.cjs<|\"|>,content:<|\"|>", "`}")]
+    [InlineData("{content:<|\"|>", "`,path:<|\"|>t/a.cjs<|\"|>}")]
+    [InlineData("{args:{content:<|\"|>", "`, path:<|\"|>t/a.cjs<|\"|>}}")]
+    [InlineData("{args:{content:<|\"|>", "`, path: `t/a.cjs`}}")]
+    public void AWholeCallWithQuotesThatDoNotMatchIsRead(string before, string after)
+    {
+        foreach (var tail in new[] { "", "<|tool_call>call:run_command{command:<|\"|>node t/a.cjs<|\"|>}<tool_call|>" })
+        {
+            var raw = "<|tool_call>call:write_file" + before + Js + after + "<tool_call|>" + tail;
+            Assert.True(ToolCall.TryParse(raw, out var call, out var error), error);
+            Assert.Equal("write_file", call.Tool);
+            Assert.Equal("t/a.cjs", call.Arg("path"));
+            Assert.Equal(Js, call.Arg("content"));
+        }
+    }
+
+    [Fact]
+    public void AWellFormedCallWithAnotherBehindItIsRead()
+    {
+        const string raw = "<|tool_call>call:write_file{path:<|\"|>a.txt<|\"|>,content:<|\"|>one\ntwo<|\"|>}<tool_call|>"
+                           + "<|tool_call>call:run_command{command:<|\"|>type a.txt<|\"|>}<tool_call|>";
+        Assert.True(ToolCall.TryParse(raw, out var call, out var error), error);
+        Assert.Equal("write_file", call.Tool);
+        Assert.Equal("one\ntwo", call.Arg("content"));
+    }
+
+    [Fact]
+    public void ASearchClosedWithAnotherQuoteIsRead()
+    {
+        Assert.True(ToolCall.TryParse("<|tool_call>call:web_search{query:<|\"|>global playwright import\"}<tool_call|>", out var call, out var error), error);
+        Assert.Equal("global playwright import", call.Arg("query"));
+    }
+
+    [Fact]
+    public void BackticksEscapedForTheBackticksAroundThemAreDecoded()
+    {
+        Assert.True(ToolCall.TryParse("<|tool_call>call:write_file{path:\"a.js\",content:`\nlog(\\`v \\${v}\\`);\n`}<tool_call|>", out var call, out var error), error);
+        Assert.Equal("\nlog(`v ${v}`);\n", call.Arg("content"));
+    }
+
+    [Theory]
+    // Never closed: the last quote belongs to the file, and taking it for the end would drop "} from it.
+    [InlineData("<|tool_call>call:write_file{path:\"a.json\",content:<|\"|>{\n\"a\":\"b\"}<tool_call|>")]
+    [InlineData("<|tool_call>call:write_file{path:\"a.json\",content:<|\"|>{\n\"a\":\"b\"}}<tool_call|>")]
+    [InlineData("<|tool_call>call:write_file{path:\"a.js\",content:<|\"|>f(`x`)}<tool_call|>")]
+    // Cut off before the call ended.
+    [InlineData("<|tool_call>call:write_file{path:\"a.js\",content:`const a = 'b'; if (a) { f('c')}")]
+    // Not quoted at all, closed by accident.
+    [InlineData("<|tool_call>call:write_file{path:\"a.mjs\",content: most import { chromium } from 'playwright';\n\"}<tool_call|>")]
+    // Two readings: which old_text is the argument?
+    [InlineData("<|tool_call>call:edit_file{path:\"a.js\",new_text:`f({ x: 'a', old_text: 'b' })\n`,old_text:`z\n`, }<tool_call|>")]
+    public void ACallThatMayBeCutIsStillRefused(string raw)
+    {
+        Assert.False(ToolCall.TryParse(raw, out _, out var error));
+        Assert.Contains("<|tool_call>", error);
+    }
+
     [Fact]
     public void AnUnreadableNativeCallIsAFailureNeverAnAnswer()
     {

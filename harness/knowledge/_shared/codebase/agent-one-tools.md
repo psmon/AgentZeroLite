@@ -50,7 +50,10 @@ so a bot check is now said as `search REFUSED` with the browser route, and `brow
 `[page errors]` (module scripts re-imported, 400+ responses, errors since the first look), `AdoptBeforeBuildTests`;
 cycle 9: a gemma native call whose unfenced value was cut at a `}` or a comma was written as a success 43 times —
 a working game's main.js became 13 bytes — so `GemmaNativeCall` refuses a call that does not end where its arguments
-close and a file write with an argument name the tool does not take) — both on
+close and a file write with an argument name the tool does not take;
+cycle 9 again (2026-12-26): that refusal also caught whole calls — a value opened with `<|"|>` and closed with a
+backtick, or a second call behind the first — 22 refusals, 34 of 104 minutes; so a second pass reads mismatched quotes
+only when exactly one reading fits, `GemmaNativeCallTests`) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh

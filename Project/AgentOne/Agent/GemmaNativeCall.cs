@@ -29,7 +29,10 @@ public static class GemmaNativeCall
     public static bool Contains(string text) => text.Contains(OpenMarker, StringComparison.Ordinal);
 
     /// <summary>The first native call in <paramref name="text"/> as <c>{"tool":…,"args":{…}}</c>; false when there is none or it does not parse.</summary>
-    public static bool TryConvert(string text, out string envelopeJson)
+    public static bool TryConvert(string text, out string envelopeJson) =>
+        TryConvertStrict(text, out envelopeJson) || TryConvertMixedQuotes(text, out envelopeJson);
+
+    private static bool TryConvertStrict(string text, out string envelopeJson)
     {
         envelopeJson = "";
         var at = text.IndexOf(OpenMarker, StringComparison.Ordinal);
@@ -55,9 +58,11 @@ public static class GemmaNativeCall
             // the arguments at the `}` inside the code; the rest was dropped, and main.js (1,288 bytes) was rewritten
             // as the 13 bytes "import { Game". Four files of a working game were cut the same way. A call that does
             // not end there is not read at all: the model is asked for the JSON envelope instead.
+            // What follows the close marker is another call, not this one's rest. Measured (2026-12-26, cycle 9 again):
+            // a whole write_file with a run_command behind it was refused, because the marker was skipped as space.
             var after = i;
-            SkipSpace(text, ref after);
-            if (after < text.Length && string.CompareOrdinal(text, after, CloseMarker, 0, CloseMarker.Length) != 0) return false;
+            while (after < text.Length && char.IsWhiteSpace(text[after])) after++;
+            if (after < text.Length && !At(text, after, CloseMarker)) return false;
             // {args:{…}} and {…} both occur; the first is the envelope's own shape.
             if (obj.TryGetValue("args", out var inner) && inner is Dictionary<string, object?> nested)
             {
@@ -77,6 +82,12 @@ public static class GemmaNativeCall
             && args.Keys.Any(k => !spec.Args.Contains(k, StringComparer.OrdinalIgnoreCase)))
             return false;
 
+        envelopeJson = Envelope(name, args);
+        return true;
+    }
+
+    private static string Envelope(string name, Dictionary<string, object?> args)
+    {
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
         {
@@ -86,8 +97,138 @@ public static class GemmaNativeCall
             WriteValue(writer, args);
             writer.WriteEndObject();
         }
-        envelopeJson = Encoding.UTF8.GetString(buffer.ToArray());
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    // ------------------------------------------------------------- mixed quotes
+
+    private static readonly string[] QuoteMarks = [StringFence, "`", "\"", "'"];
+
+    private static bool At(string s, int i, string mark) => string.CompareOrdinal(s, i, mark, 0, mark.Length) == 0;
+
+    private static string? MarkAt(string s, int i) => Array.Find(QuoteMarks, m => At(s, i, m));
+
+    /// <summary>
+    /// A complete call whose quotes do not match. Measured (2026-12-26, PDSA cycle 9 again): writing JavaScript, gemma
+    /// opened a value with <c>&lt;|"|&gt;</c> and closed it with a backtick, or used backticks for both, or left the
+    /// quotes inside a <c>"</c> string bare. Twenty-odd whole calls were refused, each one sent again as JSON at
+    /// 60–110 s, about half an hour of a 104-minute turn.
+    ///
+    /// A partial file is still worse than no write, so a value here must start with a quote mark and end at one that is
+    /// followed by the tool's next argument or by the call's own end — braces counted, close marker present — and the
+    /// closing mark must not be the partner of one inside the value. When more than one reading fits, or none does, the
+    /// call is refused as before.
+    /// </summary>
+    private static bool TryConvertMixedQuotes(string text, out string envelopeJson)
+    {
+        envelopeJson = "";
+        var at = text.IndexOf(OpenMarker, StringComparison.Ordinal);
+        if (at < 0) return false;
+        var end = text.IndexOf(CloseMarker, at, StringComparison.Ordinal);
+        if (end < 0) return false;
+        var s = text[(at + OpenMarker.Length)..end].Trim();
+
+        if (s.StartsWith(CallPrefix, StringComparison.Ordinal)) s = s[CallPrefix.Length..].TrimStart();
+        var brace = s.IndexOf('{');
+        if (brace <= 0 || ToolCatalog.Find(s[..brace].Trim()) is not { } spec) return false;
+
+        var i = brace + 1;
+        var depth = 1;
+        var inner = i;
+        if (ReadName(s, ref inner) == "args")
+        {
+            while (inner < s.Length && char.IsWhiteSpace(s[inner])) inner++;
+            if (inner < s.Length && s[inner] == '{') { i = inner + 1; depth = 2; }
+        }
+
+        List<Dictionary<string, object?>> readings = [];
+        // A write with an argument missing is a reading that swallowed it, not another way to read the call.
+        string[] needed = !ToolCatalog.IsFileWrite(spec.Name) ? []
+            : [.. spec.Args.Where(a => a is "path" or "content" or "old_text" or "new_text")];
+        ReadArguments(s, i, depth, spec.Args, needed, [], readings);
+        if (readings.Count != 1) return false;
+        envelopeJson = Envelope(spec.Name, readings[0]);
         return true;
+    }
+
+    /// <summary>Every way the rest of the arguments can be read, up to two: one is an answer, two are a guess.</summary>
+    private static void ReadArguments(string s, int i, int depth, string[] names, string[] needed,
+        Dictionary<string, object?> soFar, List<Dictionary<string, object?>> readings)
+    {
+        if (ReadName(s, ref i) is not { } key || !names.Contains(key) || soFar.ContainsKey(key)) return;
+        while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+        if (i >= s.Length) return;
+
+        if (MarkAt(s, i) is not { } open)
+        {
+            // Unquoted: a number or a word, never text that could hold a separator of its own.
+            var start = i;
+            while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] is '_' or '-' or '.' or '/')) i++;
+            if (i > start) Continue(i, s[start..i]);
+            return;
+        }
+
+        var from = i + open.Length;
+        for (var j = from; j < s.Length && readings.Count < 2; j++)
+        {
+            if (MarkAt(s, j) is not { } close) continue;
+            if (ValueBetween(key, s[from..j], open, close) is { } value) Continue(j + close.Length, value);
+            j += close.Length - 1;
+        }
+
+        void Continue(int next, string value)
+        {
+            while (next < s.Length && char.IsWhiteSpace(s[next])) next++;
+            if (next >= s.Length) return;
+            var read = new Dictionary<string, object?>(soFar) { [key] = value };
+            if (s[next] == ',') ReadArguments(s, next + 1, depth, names, needed, read, readings);
+            else if (needed.All(read.ContainsKey) && string.Concat(s[next..].Where(c => !char.IsWhiteSpace(c))) == new string('}', depth)) readings.Add(read);
+        }
+    }
+
+    /// <summary>The value two quote marks hold, or null when the second cannot be the end of what the first began.</summary>
+    private static string? ValueBetween(string key, string body, string open, string close)
+    {
+        if (body.Contains(StringFence, StringComparison.Ordinal)) return null;
+        if (key == "path" && (body.Length == 0 || body.AsSpan().IndexOfAny("\r\n`\"'") >= 0)) return null;
+        // An odd mark inside is this one's partner: `{"a":"b"}` left unclosed would lose its last characters.
+        if (close != StringFence && Unescaped(body, close[0]) % 2 != 0) return null;
+        if (open == StringFence) return body;
+        if (!body.Contains('\n')) return Unescape(body);
+
+        // Real line breaks: text as it is, unless the marks inside were escaped for the quotes around it.
+        var escaped = "\\" + open;
+        if (!body.Contains(escaped, StringComparison.Ordinal)) return body;
+        if (open != "`" || Unescaped(body, '`') > 0) return null;
+        return body.Replace(escaped, open, StringComparison.Ordinal).Replace("\\${", "${", StringComparison.Ordinal);
+    }
+
+    private static int Unescaped(string body, char mark)
+    {
+        var count = 0;
+        for (var k = 0; k < body.Length; k++)
+        {
+            if (body[k] == '\\') k++;
+            else if (body[k] == mark) count++;
+        }
+        return count;
+    }
+
+    /// <summary>An argument's name and the <c>:</c>, <c>=</c> or <c>:=</c> behind it; null when that is not what is there.</summary>
+    private static string? ReadName(string s, ref int i)
+    {
+        while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+        var quoted = i < s.Length && s[i] == '"';
+        if (quoted) i++;
+        var start = i;
+        while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] is '_' or '-')) i++;
+        var name = s[start..i];
+        if (quoted && (i >= s.Length || s[i++] != '"')) return null;
+        while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+        if (name.Length == 0 || i >= s.Length || s[i] is not (':' or '=')) return null;
+        i++;
+        if (i < s.Length && s[i] == '=') i++;
+        return name;
     }
 
     // ------------------------------------------------------------- reader
@@ -152,6 +293,10 @@ public static class GemmaNativeCall
         }
         if (s[i] == '{')
             return (value = ReadObject(s, ref i)) is not null;
+
+        // Opened with a quote and never closed is not a bare word: read as one, `content:`const a = … would be written
+        // up to the first comma or brace of the code (found 2026-12-26 by the test of a call cut off mid-file).
+        if (s[i] is '`' or '\'') return false;
 
         // A number, true/false/null, or a bare word: up to the next separator.
         var start = i;
