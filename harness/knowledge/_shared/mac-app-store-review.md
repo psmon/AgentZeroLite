@@ -22,7 +22,8 @@ Windows 쪽 선례는 `Docs/avalonia-v2/microsoft-store.md` §6(4차 만에 통�
 | 차수 | 버전(빌드) | 결과 | 사유 → 조치 |
 |---|---|---|---|
 | 1 | 0.25.8 (2), 10-21 제출 | **반려** 2026-10-28 (MacBook Pro 14 Nov 2024) | **2.4.5(i)** 임시 예외 `home-relative-path.read-write "/"`·`absolute-path.read-write "/usr/local/"` 거부(`/opt/homebrew/`는 지적 없음) → 두 예외 삭제, 폴더 선택 + security-scoped bookmark(`SandboxFolderAccess`, `files.bookmarks.app-scope`). **5 Legal(중국)** 메타데이터의 "OpenAI" → 단어 삭제 + 중국 본토 판매 제외. Resolution Center에 조치 답변 |
-| 2 | 0.26.6 (3), 10-30 재제출 | 제출 `38e8bb1c` `COMPLETE`, 항목 `REMOVED` | 11-03 이 submission으로 빌드 교체 재제출 기록만 남음(세부 미기록) |
+| 2 | 0.26.6 (3), 10-30 재제출 `38e8bb1c` | **반려** 2026-10-31 (자동 분석, 사람 심사 전) | **2.4.5** `com.apple.security.network.server`에 맞는 기능이 안 보인다 → 실측(샌드박스 + 이 엔타이틀먼트 없음: `127.0.0.1` bind가 `EPERM`) 결과 터미널 렌더러(`LocalAssetServer`)·Markdown 미리보기·플러그인(`PluginAssetServer`)의 loopback 서버에 필수라 **삭제하지 않고 설명**: 심사 메모(`listing.md`)에 용도·검증법(`lsof`) 추가, Resolution Center 답변. 최신 소스 0.26.7 빌드 4로 재제출 |
+| 2-1 | 0.26.7 (4), 11-03 같은 submission `38e8bb1c` 재제출 | **운영자 철회** 2026-11-14 (11일간 `WAITING_FOR_REVIEW`, 심사 시작 전) | 대기 중 개정 Apple Developer Program License Agreement 미수락으로 API·공증이 403("A required agreement is missing or has expired") → 계정 소유자가 developer.apple.com/account에서 수락. 수락 후 운영자 지시로 최신 소스로 교체: `asc review submissions-cancel`(→ `DEVELOPER_REJECTED`) → 버전 문자열 0.27.1 → 빌드 5 첨부 → 제출 |
 | 3 | 0.27.1 (5), 11-14 제출 `fe965f27` | **운영자 철회** 2026-11-27 (13일 대기 중) | TestFlight에서 탭의 대화형 CLI가 샌드박스에서 동작하지 않음을 발견(claude `/tmp` EPERM, codex raw 모드 실패, Ctrl+C 무시, bash `/etc/profile`) → 0.27.2/0.27.3에서 수정 |
 | 4 | 0.27.3 (7), 11-27 제출 `470c4654` | 대기 | 빌드 6·7 모두 **TestFlight 베타 심사 통과 + 내부 테스트** 후 제출. 새 예외 3종(`~/.local/` 읽기 전용, `/private/etc` 셸 시작 파일 읽기 전용, tty `sbpl`)을 심사 메모 맨 앞 재제출 문단과 함께 설명. **sbpl이 정식 심사에서 받아들여지는지가 관건** — 반려되면 §3의 2.4.5(i) 행처럼 Resolution Center 답변이 1차 대응(없으면 터미널 키 입력 자체가 불가) |
 
@@ -79,6 +80,7 @@ Playwright로 연다: 스크래치패드의 `apple-pw/browser.mjs`(정식 Chrome
 | **2.1 / 4.2 (기능)** | 심사자가 claude/codex가 안 돈다고 지적 | 해당 도구는 사용자가 설치·인증하는 외부 CLI이며 앱의 핵심은 터미널(zsh) 호스트임을 설명(운영자 결정 2026-10-21: AgentZero는 동작하는 터미널을 띄우는 역할) | 설명문·심사 메모에 제약을 더 명확히 |
 | **2.3 (메타데이터)** | 스크린샷·설명 불일치(예: 플러그인·봇이 설정 없이 비어 보임) | 해당 문구 수정 후 재제출(빌드 불필요) | 스크린샷 교체(`macos/appstore/screenshots/`, 1440×900, 알파 없음) |
 | **5.1.1 (개인정보)** | "데이터 수집 안 함"과 외부 LLM 전송 | 프롬프트는 사용자가 설정한 엔드포인트로만 가고 개발자는 받지 않음을 설명 | — |
+| **2.4.5 엔타이틀먼트 자동 분석** | `network.server` 등 "맞는 기능이 없다"(자동 메시지) | 쓰는 엔타이틀먼트면 Resolution Center 답변 + 심사 메모(App Review Information)에 용도 기재 — 메시지가 두 곳 모두 요구한다. `network.server`의 근거: loopback 서버(2차 반려 참고) | 정말 안 쓰면 삭제 |
 | 2.4.5(viii) 등 기타 | — | 사유 원문을 `macos-distribution.md` §4.4에 그대로 기록 후 판단 | — |
 
 원칙: **반려 원문 → 기록 → 답변으로 풀리는지 먼저 → 안 되면 최소 변경**. 메타데이터만 바꾸면 빌드 재업로드 없이
@@ -122,7 +124,12 @@ asc review submissions-submit --id <반려된 submission ID> --confirm       # �
 ```
 버전 문자열을 새 빌드에 맞춘 뒤(`asc versions update --version-id … --version <ver>`) 빌드를 붙이고, 그다음 위 세 줄.
 
-- 빌드 번호는 실패한 업로드까지 포함해 매번 올린다(1: ITMS-90296, 2: 1차 반려, 3: 2차 제출 → 다음은 **4**).
+- 빌드 번호는 실패한 업로드까지 포함해 매번 올린다. 마지막 업로드는 TestFlight 빌드 9(0.29.1, 2026-12-08) → 다음은 **10**
+  (올리기 전에 §0-1의 현재 빌드를 확인).
+- 제출한 빌드의 소스 커밋에 `mas-<버전>-b<빌드>` 태그를 단다(`git tag -a … && git push origin <태그>` — `v*`·`ci-*`가 아니라
+  어떤 워크플로도 돌지 않는다). 재제출 때 `git log --oneline <태그>..origin/main`으로 그 사이 변경을 본다. 있는 태그: `mas-0.27.1-b5`.
+- 대기 중인 제출을 철회하고 새 빌드로 바꾸면 대기 순서는 처음부터 다시 시작한다.
+- 심사 맥에서 `.secret/`은 메인 체크아웃(`~/code/AgentZeroLite/.secret`)에만 있다 — 워크트리에서 빌드하면 절대 경로로 넘긴다.
 - `dotnet publish`가 `Project/version.txt`나 `Project/AgentOne/version.txt`를 올리면 커밋 전에 되돌린다.
 - 반려 대응으로 엔타이틀먼트를 바꾸면 `MAS_SANDBOX_TEST=1` 번들로 GUI 기동·`-cli status`·zsh 탭을 먼저 확인한다
   (워크스페이스는 컨테이너 DB `CliGroups`에 한 줄 넣으면 된다). 확인 뒤 테스트 데이터는 지운다.
