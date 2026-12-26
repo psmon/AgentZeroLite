@@ -115,7 +115,10 @@ public class ToolSurveyTests : IDisposable
         // A tool is often not named after its job: no match is said, with the inventory still below.
         var none = ToolSurvey.Render(ToolSurvey.Gather(Machine()), "spreadsheet");
         Assert.Contains("nothing by these words — read the inventory below", none);
-        Assert.Contains("Node packages installed globally (2)", none);
+        // Not a count: the survey also reads the real /usr/local/lib/node_modules, which a Linux CI runner has filled.
+        Assert.Contains("Node packages installed globally (", none);
+        Assert.Contains("playwright 1.60.0", none);
+        Assert.Contains("@playwright/cli 0.1.22", none);
     }
 
     [Fact]
