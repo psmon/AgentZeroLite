@@ -187,6 +187,8 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
 
         // Paths this turn actually put on disk, to check the answer against.
         var wrote = new List<string>();
+        var ranCommands = new List<string>();
+        var unrunHolds = 0;
         // Paths it read, listed or ran without writing — named back by basename just as often.
         var touched = new List<string>();
         // Commands by shape (quoted values blanked), to see values being guessed.
@@ -497,6 +499,16 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     continue;
                 }
 
+                // A program written this turn that nothing ran: run it, or say it was not run. Twice at most.
+                var unrun = Root is null || wrote.Count == 0 || UnrunScript.Admits(answer) ? [] : UnrunScript.Find(Root, wrote, ranCommands);
+                if (unrun.Count > 0 && unrunHolds < UnrunScript.MaxHolds)
+                {
+                    Emit(steps, step, "unrun", UnrunScript.Fact(unrun), ok: false, stepClock.ElapsedMilliseconds);
+                    _messages.Add(ChatMessage.Assistant(raw));
+                    _messages.Add(ChatMessage.User(UnrunScript.Note(unrun, unrunHolds++)));
+                    continue;
+                }
+
                 // More results reported as passed than the last test run printed as passed (TestReport). Once a run:
                 // the second answer goes out as it is, and the claim check still reads it.
                 if (!reportChecked && lastTest is { } test && TestReport.Overstated(answer, test.Command, test.Output, lastUnchecked) is { } overstated)
@@ -610,6 +622,8 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                     Emit(steps, step, "missing", note, ok: false);
                     answer += "\n\n⚠ " + note;
                 }
+
+                if (unrun.Count > 0) answer += "\n\n⚠ " + UnrunScript.Fact(unrun);
 
                 // Asked twice to look and never looked: said with the answer, as a fact.
                 if (unseenHolds >= 2 && !lookedAtScreen && !pixelTestPassed)
@@ -799,6 +813,7 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
             {
                 guards.CommandRan();
                 var ranCommand = call.Arg("command").Trim();
+                ranCommands.Add(ranCommand);
                 if (TestReport.IsTestCommand(ranCommand) || TestReport.LooksLikeTestOutput(result.Text))
                 {
                     testCommandRuns++;

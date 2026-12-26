@@ -146,6 +146,11 @@ a checkout; each item below is one measured failure of that run.
   `Tools/ModuleLinks` (2026-12-26) notes a relative import whose name the target no longer exports, in both
   directions: a module rewritten without an export its neighbour used stopped a whole page, each file parsing on
   its own. CommonJS, `export *`, destructured exports and files not written yet are left unmentioned (`ModuleLinksTests`).
+- **A program written is a program run**: `Agent/UnrunScript` (2026-12-26) holds the answer, twice at most, when a
+  command-line program written this turn was named by no command (a 393-byte stub was reported as the finished e2e tool,
+  never run, the playing left as "next steps"). An answer that says it was not run goes out; one that stays silent gets
+  the fact appended. Page modules, test specs, configs and modules another written file uses are not programs
+  (`UnrunScriptTests`). Node's own modules (`fs`, `path`…) no longer count as libraries to read about.
 - **Loop guards corrected**: a successful `write_file` makes earlier commands runnable again
   (`AgentLoopGuards.WorkspaceChanged` — fix-the-file-then-rerun was answered "you already made that call" and ended
   two turns), and a command that ran makes earlier reads and listings new looks (`CommandRan`, 2026-12-16: an e2e

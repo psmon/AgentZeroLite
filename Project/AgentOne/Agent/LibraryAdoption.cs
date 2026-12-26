@@ -108,7 +108,7 @@ public static partial class LibraryAdoption
         // A bare import specifier ("three", "three/addons/…", "@scope/pkg") is a package resolved by an import map or a
         // bundler — a module cannot import its own files without ./ or /. A script src of "js/game.js" is a relative file.
         if (fromImport && !slashed.StartsWith('.') && !slashed.StartsWith('/') && !slashed.Contains(':') && !Path.HasExtension(slashed.Split('/')[0]))
-            return Package(slashed);
+            return NodeBuiltIn.Contains(slashed.Split('/')[0]) ? null : Package(slashed);
         // A local file in a lib / vendor folder that this turn did not write is someone else's code.
         if (VendorFolder().IsMatch(slashed))
         {
@@ -117,6 +117,15 @@ public static partial class LibraryAdoption
         }
         return null;
     }
+
+    // Part of Node itself, not a library to adopt. Measured (2026-12-26): `import fs from 'fs'` in a test tool held the
+    // answer in both reruns of PDSA cycle 9, asking for the "official getting-started" of fs.
+    private static readonly HashSet<string> NodeBuiltIn = new(StringComparer.Ordinal)
+    {
+        "assert", "async_hooks", "buffer", "child_process", "cluster", "console", "crypto", "dgram", "dns", "events", "fs",
+        "http", "http2", "https", "inspector", "module", "net", "os", "path", "perf_hooks", "process", "querystring",
+        "readline", "stream", "string_decoder", "timers", "tls", "tty", "url", "util", "v8", "vm", "worker_threads", "zlib",
+    };
 
     /// <summary>The loaded libraries no page or search result of this turn mentions by name.</summary>
     public static IReadOnlyList<string> Unread(IEnumerable<string> loaded, IEnumerable<string> readSources)
