@@ -143,6 +143,9 @@ a checkout; each item below is one measured failure of that run.
   already present (a script ended `full()"` — the envelope's quote — and was rewritten identically three times);
   `Tools/MediaCheck` samples frames of media a command wrote (a 223 s 1080p video of one flat colour was reported
   as passed on duration and size). No interpreter or ffmpeg means no check, never an install.
+  `Tools/ModuleLinks` (2026-12-26) notes a relative import whose name the target no longer exports, in both
+  directions: a module rewritten without an export its neighbour used stopped a whole page, each file parsing on
+  its own. CommonJS, `export *`, destructured exports and files not written yet are left unmentioned (`ModuleLinksTests`).
 - **Loop guards corrected**: a successful `write_file` makes earlier commands runnable again
   (`AgentLoopGuards.WorkspaceChanged` — fix-the-file-then-rerun was answered "you already made that call" and ended
   two turns), and a command that ran makes earlier reads and listings new looks (`CommandRan`, 2026-12-16: an e2e

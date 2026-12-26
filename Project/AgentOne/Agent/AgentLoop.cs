@@ -926,6 +926,10 @@ public sealed partial class AgentLoop(IChatProvider provider, IToolbelt toolbelt
                 // (A "[note]" means the check repaired it itself: nothing to send again.)
                 if (unparsable.StartsWith("[check]", StringComparison.Ordinal)) guards.Forget(call);
             }
+            // It parses, but a name it shares with its neighbours no longer matches: the page would not load at all.
+            else if (result.Ok && Root is not null && ToolCatalog.IsFileWrite(call.Tool) && call.Arg("path") is { Length: > 0 } linkedPath
+                && Tools.ModuleLinks.Note(Root, linkedPath) is { } unlinked)
+                guessNote = guessNote is null ? unlinked : guessNote + "\n\n" + unlinked;
             // A fix written while a command's failure is the latest news: say what to run next. Measured (2026-12-17,
             // PDSA cycle 4, turn A): the e2e test failed, its import was fixed with edit_file, and the model sent the
             // same edit again instead of running the test — the repeat ended the turn with the fix never tried.
