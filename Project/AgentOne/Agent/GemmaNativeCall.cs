@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using AgentOne.Tools;
 
 namespace AgentOne.Agent;
 
@@ -49,6 +50,14 @@ public static class GemmaNativeCall
         if (i < text.Length && text[i] == '{')
         {
             if (ReadObject(text, ref i) is not { } obj) return false;
+            // The call must END where its arguments close: only space and the close marker may follow. Measured
+            // (2026-12-20, PDSA cycle 9): `content:import { Game } from './game.js'; …` — an unfenced value — closed
+            // the arguments at the `}` inside the code; the rest was dropped, and main.js (1,288 bytes) was rewritten
+            // as the 13 bytes "import { Game". Four files of a working game were cut the same way. A call that does
+            // not end there is not read at all: the model is asked for the JSON envelope instead.
+            var after = i;
+            SkipSpace(text, ref after);
+            if (after < text.Length && string.CompareOrdinal(text, after, CloseMarker, 0, CloseMarker.Length) != 0) return false;
             // {args:{…}} and {…} both occur; the first is the envelope's own shape.
             if (obj.TryGetValue("args", out var inner) && inner is Dictionary<string, object?> nested)
             {
@@ -59,6 +68,14 @@ public static class GemmaNativeCall
             }
             else args = obj;
         }
+
+        // A file write whose arguments include a name the tool does not take was split, not written that way: an
+        // unfenced value cut at a comma and its rest read as more arguments. Measured (2026-12-20, PDSA cycle 9):
+        // `content=<meta … content="width=device-width, initial-scale=1.0">…` became an argument "initial-scale", and
+        // index.html was rewritten as its first 120 bytes. A partial file is worse than no write.
+        if (ToolCatalog.IsFileWrite(name) && ToolCatalog.Find(name) is { } spec
+            && args.Keys.Any(k => !spec.Args.Contains(k, StringComparer.OrdinalIgnoreCase)))
+            return false;
 
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))

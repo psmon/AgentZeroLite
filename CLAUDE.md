@@ -1067,7 +1067,10 @@ of the same request: both adopted Three.js with a reason and wrote no projection
 Tetris of the cycles (referee 11/12), the other read the official manual and still loaded it from a CDN that cannot
 build that version — a blank page it looked at twice without learning why; every search hit DuckDuckGo's bot check;
 so a bot check is now said as `search REFUSED` with the browser route, and `browser_open`/`browser_look` carry
-`[page errors]` (module scripts re-imported, 400+ responses, errors since the first look), `AdoptBeforeBuildTests`) — both on
+`[page errors]` (module scripts re-imported, 400+ responses, errors since the first look), `AdoptBeforeBuildTests`;
+cycle 9: a gemma native call whose unfenced value was cut at a `}` or a comma was written as a success 43 times —
+a working game's main.js became 13 bytes — so `GemmaNativeCall` refuses a call that does not end where its arguments
+close and a file write with an argument name the tool does not take) — both on
 `LocalFileToolbelt`, sandboxed to `--root` and resolved through symlinks before
 the containment check; **web** (`web_search`, `web_read`), GETs only; and
 **exec** (`run_command`, `ShellToolbelt`: PowerShell on Windows, bash/sh

@@ -1311,6 +1311,11 @@ worked around), `browser_open` / `browser_look` carry `[page errors]` — each m
 fails again with its message, a loaded one is cached and does not run twice), 400+ responses, and errors caught since
 the first look; on cycle 8's pages it reports Skypack's build error for turn B and nothing for turn A — and `research`
 counts tries and answers apart.
+Cycle 9 (WebMCP + a Jev player on that game) found the worst parse defect so far: gemma's own call syntax with an
+unfenced value was read up to the first `,` or `}`, so a `}` inside code closed the arguments and a comma turned the
+rest into new arguments — and the cut file was written as a success, 43 times (a working game's `main.js` became the
+13 bytes `import { Game`). `GemmaNativeCall` now refuses a call that does not end where its arguments close, and a
+`write_file` / `edit_file` carrying an argument name the tool does not take (`PhaseOneFixesTests`).
 
 **Claude skills are part of the search** (`Tools/ClaudeSkillScope`). In a
 workspace set up for Claude Code the method usually lives in a skill, and the

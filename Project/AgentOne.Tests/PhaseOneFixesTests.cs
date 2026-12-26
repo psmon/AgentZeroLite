@@ -60,6 +60,26 @@ public class GemmaNativeCallTests
         if (arg.Length > 0) Assert.Equal(value, call.Arg(arg));
     }
 
+    // Measured (2026-12-20, PDSA cycle 9): an unfenced value holding code closed the arguments at its own `}`, and the
+    // write went through with the 13 bytes before it — main.js of a working game became "import { Game".
+    [Theory]
+    [InlineData("<|tool_call>call:write_file{path:<|\"|>src/main.js<|\"|>,content:import { Game } from './game.js';\nnew Game();\n}<tool_call|>")]
+    [InlineData("<|tool_call>call:write_file{path:\"t/a.js\",content:const { chromium } = require('playwright');}<tool_call|>")]
+    [InlineData("<|tool_call>call:write_file{path:\"index.html\",content=<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>T</title>}<tool_call|>")]
+    public void ACallCutShortByABraceInsideAValueIsNotWritten(string raw)
+    {
+        Assert.False(ToolCall.TryParse(raw, out _, out var error));
+        Assert.Contains("<|tool_call>", error);
+        Assert.True(ToolCall.LooksLikeEnvelope(raw));
+    }
+
+    [Fact]
+    public void ABareValueThatEndsWithTheCallStillParses()
+    {
+        Assert.True(ToolCall.TryParse("<|tool_call>call:read_file{path:src/a.js}<tool_call|>", out var call, out var error), error);
+        Assert.Equal("src/a.js", call.Arg("path"));
+    }
+
     [Fact]
     public void AnUnreadableNativeCallIsAFailureNeverAnAnswer()
     {
